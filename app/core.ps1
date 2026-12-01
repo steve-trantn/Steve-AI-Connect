@@ -274,8 +274,16 @@ function Get-CadsToStart([string[]]$Cads) {
   return $list
 }
 
-function Find-Codex {
+# Codex CLI (npm / winget links / PATH). Not the exe inside the Microsoft Store package: Windows often
+# answers "Access is denied" when a .cmd file starts that one.
+function Find-CodexCli {
   $cx = Find-Exe 'codex'
+  if (-not $cx) { $f = Join-Path $env:APPDATA 'npm\codex.cmd'; if (Test-Path -LiteralPath $f) { $cx = $f } }
+  if ($cx -and (Test-Path -LiteralPath $cx)) { return $cx }
+  return $null
+}
+function Find-Codex {
+  $cx = Find-CodexCli
   if (-not $cx) {
     $pkg = Get-AppxPackage OpenAI.Codex -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($pkg) { $cx = Join-Path $pkg.InstallLocation 'app\resources\codex.exe' }
@@ -351,7 +359,7 @@ function Get-ClientStatus {
   $s = @{}
   $s.claude     = @{ ok = (@(Get-ClaudeDesktopConfigs).Count -gt 0); hint = 'Cài Claude Desktop: claude.ai/download' }
   $s.claudecode = @{ ok = [bool](Find-Exe 'claude'); hint = 'Cài Claude Code: claude.com/claude-code' }
-  $s.codex      = @{ ok = [bool](Find-Codex); hint = 'Cài app Codex (Microsoft Store), đăng nhập ChatGPT' }
+  $s.codex      = @{ ok = [bool](Find-Codex); hint = 'Cài Codex CLI (npm.cmd i -g @openai/codex) hoặc app Codex, đăng nhập ChatGPT' }
   $s.gemini     = @{ ok = [bool](Find-Exe 'gemini'); hint = 'Chưa có - sẽ tự cài Gemini CLI khi Connect' }
   return $s
 }
@@ -548,22 +556,38 @@ function Install-ClaudeCode {
   if (-not (Find-Exe 'claude')) { throw 'Chưa cài được Claude Code (kiểm tra Internet, phần mềm diệt virus). Tải tại claude.com/claude-code rồi mở lại công cụ.' }
   Write-Log '  Đã cài Claude Code.' 'ok'
 }
-function Install-CodexCli {
-  if (Find-Codex) { return }
-  Write-Log '  Đang cài ChatGPT Codex (từ kho chính thức của Microsoft winget, khoảng 1-3 phút)...'
-  if (-not (Install-WithWinget 'OpenAI.Codex')) { throw 'Máy không có winget. Cài app Codex từ Microsoft Store rồi mở lại công cụ.' }
-  if (-not (Find-Codex)) { throw 'Chưa cài được Codex (kiểm tra Internet). Cài app Codex từ Microsoft Store rồi mở lại công cụ.' }
-  Write-Log '  Đã cài ChatGPT Codex.' 'ok'
-}
-function Install-GeminiCli {
-  if (Find-Exe 'gemini') { return }
-  if (-not $script:NoAsk -and -not (Confirm-User "Máy chưa có Gemini CLI. Cài Gemini CLI (và Node.js nếu thiếu) ngay bây giờ?")) { throw "Bỏ qua Gemini." }
+# npm.cmd (not npm.ps1, which "running scripts is disabled" blocks); installs Node.js LTS when missing
+function Get-NpmCmd {
   if (-not (Find-Exe 'npm.cmd')) {
     $wg = Find-Exe 'winget'; if (-not $wg) { throw "Không có winget. Cài Node.js LTS từ nodejs.org rồi thử lại." }
     Write-Log "  Đang cài Node.js..."
     Invoke-Exe $wg @('install', '--id', 'OpenJS.NodeJS.LTS', '-e', '--accept-source-agreements', '--accept-package-agreements') | Out-Null
   }
   $npm = Find-Exe 'npm.cmd'; if (-not $npm) { throw "Cài Node.js chưa xong. Đóng công cụ, mở lại rồi thử." }
+  return $npm
+}
+function Install-CodexCli {
+  if (Find-CodexCli) { return }
+  # winget's OpenAI.Codex is only the desktop app (Store package): its codex.exe cannot be started from a
+  # command window ("Access is denied"). The command-line Codex comes from npm.
+  $store = Find-Codex
+  try {
+    if (-not $script:NoAsk -and -not (Confirm-User "Máy chưa có Codex CLI (bản trong app Codex không chạy được từ cửa sổ lệnh). Cài Codex CLI (và Node.js nếu thiếu) ngay bây giờ?")) { throw "Bỏ qua Codex CLI." }
+    $npm = Get-NpmCmd
+    Write-Log '  Đang cài ChatGPT Codex CLI (npm, khoảng 1-3 phút)...'
+    Invoke-Exe $npm @('install', '-g', '@openai/codex') | Out-Null
+    if (-not (Find-CodexCli)) { throw 'Cài Codex CLI chưa xong. Đóng công cụ, mở lại rồi thử.' }
+  } catch {
+    if (-not $store) { throw }
+    Write-Log "  $($_.Exception.Message) Tạm dùng Codex trong app; nếu cửa sổ AI báo 'Access is denied', mở PowerShell gõ: npm.cmd i -g @openai/codex" 'warn'
+    return
+  }
+  Write-Log '  Đã cài ChatGPT Codex CLI.' 'ok'
+}
+function Install-GeminiCli {
+  if (Find-Exe 'gemini') { return }
+  if (-not $script:NoAsk -and -not (Confirm-User "Máy chưa có Gemini CLI. Cài Gemini CLI (và Node.js nếu thiếu) ngay bây giờ?")) { throw "Bỏ qua Gemini." }
+  $npm = Get-NpmCmd
   Write-Log "  Đang cài Gemini CLI..."
   Invoke-Exe $npm @('install', '-g', '@google/gemini-cli') | Out-Null
   if (-not (Find-Exe 'gemini')) { throw "Cài Gemini CLI chưa xong. Đóng công cụ, mở lại rồi thử." }

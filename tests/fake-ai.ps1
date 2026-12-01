@@ -9,12 +9,14 @@ function Get-MockState {
 function Save-MockState($s) { [IO.File]::WriteAllText($env:STEVECAD_MOCKSTATE, ($s | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $false)) }
 function Find-Exe([string]$name) { $n = $name -replace '\.(exe|cmd)$', ''; if (@((Get-MockState).have) -contains $n) { return "C:\mock\$n.exe" } return $null }
 function Find-Codex { return (Find-Exe 'codex') }
+function Find-CodexCli { return (Find-Exe 'codex') }
 function Get-ClaudeDesktopConfigs { return @() }
 function Invoke-Exe([string]$File, [string[]]$ArgList = @(), [switch]$Quiet) {
   $s = Get-MockState; $line = "$File $($ArgList -join ' ')"
   $s.calls = @($s.calls) + $line
   if ($line -match '--id Anthropic\.ClaudeCode') { $s.have = @($s.have) + 'claude' }
-  if ($line -match '--id OpenAI\.Codex') { $s.have = @($s.have) + 'codex' }
+  if ($line -match '--id OpenJS\.NodeJS\.LTS') { $s.have = @($s.have) + 'npm' }
+  if ($line -match 'install -g @openai/codex') { $s.have = @($s.have) + 'codex' }
   Save-MockState $s; return 0
 }
 function Install-Server { }

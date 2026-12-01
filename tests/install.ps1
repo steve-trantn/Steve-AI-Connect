@@ -8,6 +8,7 @@ function Check($n, [bool]$ok, $info = '') { if ($ok) { Write-Host "PASS  $n" } e
 $script:have = @{}; $script:calls = @(); $script:after = @{}
 function Find-Exe([string]$n) { if ($script:have[$n]) { return "C:\x\$n.exe" } return $null }
 function Find-Codex { return (Find-Exe 'codex') }
+function Find-CodexCli { return (Find-Exe 'codex') }
 function Invoke-Exe([string]$File, [string[]]$ArgList = @(), [switch]$Quiet) { $line = "$File $($ArgList -join ' ')"; $script:calls += $line; foreach ($k in $script:after.Keys) { if ($line -match $k) { $script:have[$script:after[$k]] = $true } }; return 0 }
 function Reset($h, $a) { $script:have = $h; $script:after = $a; $script:calls = @() }
 Reset @{ winget = 1; claude = 1 } @{}; Install-ClaudeCode; Check 'da co thi khong cai' ($script:calls.Count -eq 0)
@@ -15,8 +16,10 @@ Reset @{ winget = 1 } @{ 'Anthropic\.ClaudeCode' = 'claude' }; Install-ClaudeCod
 Reset @{} @{ 'claude\.ai/install\.ps1' = 'claude' }; Install-ClaudeCode; Check 'khong co winget: bo cai cua Anthropic' ($script:calls.Count -eq 1 -and $script:calls[0] -match 'https://claude\.ai/install\.ps1')
 Reset @{ winget = 1 } @{ 'claude\.ai/install\.ps1' = 'claude' }; Install-ClaudeCode; Check 'winget loi: thu bo cai cua Anthropic' ($script:calls.Count -eq 2)
 Reset @{ winget = 1 } @{}; $e = ''; try { Install-ClaudeCode } catch { $e = "$_" }; Check 'cai khong duoc thi bao ro' ($e -match 'claude\.com')
-Reset @{ winget = 1 } @{ 'OpenAI\.Codex' = 'codex' }; Install-CodexCli; Check 'Codex qua winget' ($script:calls.Count -eq 1)
-Reset @{} @{}; $e = ''; try { Install-CodexCli } catch { $e = "$_" }; Check 'Codex khong co winget thi bao' ($e -match 'winget')
+$script:NoAsk = $true
+Reset @{ winget = 1; 'npm.cmd' = 1 } @{ '@openai/codex' = 'codex' }; Install-CodexCli; Check 'Codex CLI qua npm.cmd, khong qua winget app Store' ($script:calls.Count -eq 1 -and $script:calls[0] -match 'npm\.cmd.*install -g @openai/codex')
+Reset @{ codex = 1 } @{}; Install-CodexCli; Check 'Codex CLI da co thi khong cai' ($script:calls.Count -eq 0)
+Reset @{} @{}; $e = ''; try { Install-CodexCli } catch { $e = "$_" }; Check 'Codex khong co winget/npm thi bao' ($e -match 'winget')
 $script:ConfirmSink = { param($q) throw 'khong duoc hoi' }; $script:NoAsk = $true
 Reset @{ winget = 1; 'npm.cmd' = 1 } @{ 'gemini-cli' = 'gemini' }; Install-GeminiCli; Check 'Gemini: da chon thi khong hoi lai' ($script:calls.Count -eq 1)
 # the KCS package that a release build carries in kcs\ goes to %LOCALAPPDATA%\SteveCADConnect\kcs with the server

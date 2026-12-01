@@ -90,7 +90,7 @@ Chi tiết: [server/README.md](server/README.md).
 |---|---|---|
 | **Claude Desktop** | [Claude Desktop](https://claude.ai/download), đăng nhập | Hỗ trợ cả bản Microsoft Store và bản cài thường |
 | **Claude Code** | Claude Code | Nối ở phạm vi user, dùng được ở mọi thư mục |
-| **ChatGPT (Codex)** | App **Codex** (Microsoft Store), đăng nhập ChatGPT | Mở thư mục làm việc `Steve-CAD-AI` trong Codex |
+| **ChatGPT (Codex)** | **Codex CLI** (công cụ tự cài qua npm: `npm.cmd i -g @openai/codex`; app Codex bản Microsoft Store không chạy được từ cửa sổ lệnh), đăng nhập ChatGPT | Mở thư mục làm việc `Steve-CAD-AI` trong Codex |
 | **Gemini CLI** | **API key** miễn phí tại <https://aistudio.google.com/apikey> | Công cụ tự cài Node.js và Gemini CLI. Dán key vào ô *Gemini API key*. Mở bằng nút **Mở Steve AI** hoặc shortcut **Steve AI** |
 
 ChatGPT bản web không dùng được vì chỉ nhận MCP server từ xa qua HTTPS.
@@ -115,8 +115,8 @@ ChatGPT bản web không dùng được vì chỉ nhận MCP server từ xa qua 
 ## Dòng lệnh (cho IT, cài hàng loạt)
 
 ```bat
-Steve-AI-Connect-Setup-v1.10.0.exe                                                   :: cai het, khong mo cong cu (bam dup cung vay)
-Steve-AI-Connect-Setup-v1.10.0.exe -Connect                                          :: cai + ket noi, ghi nhat ky ra man hinh
+Steve-AI-Connect-Setup-v1.10.1.exe                                                   :: cai het, khong mo cong cu (bam dup cung vay)
+Steve-AI-Connect-Setup-v1.10.1.exe -Connect                                          :: cai + ket noi, ghi nhat ky ra man hinh
 powershell -ExecutionPolicy Bypass -File app\SteveCADConnect.ps1 -Connect                 :: moi CAD + moi tro ly co tren may
 powershell -ExecutionPolicy Bypass -File app\SteveCADConnect.ps1 -Connect -Cad zwcad -Client codex,claude -Test
 powershell -ExecutionPolicy Bypass -File app\SteveCADConnect.ps1 -Connect -Ads2026 -GeminiKey <key>

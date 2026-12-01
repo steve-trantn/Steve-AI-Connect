@@ -116,7 +116,7 @@ cl = {c['id']: c for c in r.get('clients', [])}
 check('sau khi cài: Claude Code "đã kết nối", Codex vẫn "chưa cài"', cl['claudecode']['installed'] and cl['claudecode']['connected'] and not cl['codex']['installed'], r)
 r = mcall('connect', install='codex', key='')
 st = mstate()
-check('bấm Cài Codex: qua winget, nối với CAD', r.get('ok') is True and any('--id OpenAI.Codex' in x for x in st['calls']) and 'codex/zwcad' in st['conn'], (r, st))
+check('bấm Cài Codex: CLI qua npm (không phải app Store), nối với CAD', r.get('ok') is True and any('install -g @openai/codex' in x for x in st['calls']) and not any('--id OpenAI.Codex' in x for x in st['calls']) and 'codex/zwcad' in st['conn'], (r, st))
 s = json.load(open(os.path.join(os.environ['LOCALAPPDATA'], 'SteveCADConnect', 'settings.json'), encoding='utf-8-sig'))
 check('trợ lý vừa cài thành trợ lý mặc định', s.get('DefaultAI') == 'codex', s.get('DefaultAI'))
 

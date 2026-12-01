@@ -204,9 +204,9 @@ const Ui = typeof document === 'undefined' ? null : (() => {
         const done = c.connected && c.key;
         let s = done ? '✓ đã kết nối' : c.installed ? (c.key ? 'đã cài, chưa kết nối' : 'cần API key') : 'chưa cài';
         const b = btn(done ? 'Kết nối lại' : c.installed ? 'Kết nối' : 'Cài và kết nối', () => connect(c), done ? '' : 'pri');
-        // without winget: Claude Code still has Anthropic's own installer, Codex has none (Microsoft Store)
+        // without winget: Claude Code still has Anthropic's own installer, Codex has none (its CLI comes from npm, which needs Node.js)
         b.disabled = !st.access || !cads.length || (!c.installed && !st.winget && c.id === 'codex'); acts.push(b);
-        if (!c.installed && !st.winget && c.id === 'codex') s += ' (cài app Codex từ Microsoft Store)';
+        if (!c.installed && !st.winget && c.id === 'codex') s += ' (cài Node.js từ nodejs.org rồi gõ: npm.cmd i -g @openai/codex)';
         parts.push(el('div', { className: 'ubtn' }, el('span', { style: 'min-width:110px;align-self:center', textContent: c.label }), el('span', { className: 'dim', style: 'align-self:center;flex:1', textContent: s }), b));
         if (c.id === 'gemini' && !c.key) parts.push(field('Gemini API key (lấy miễn phí tại aistudio.google.com/apikey)', key));
       }
