@@ -1,4 +1,4 @@
-// Steve AI Connect for Revit: external application that opens a named pipe for the Steve CAD MCP server.
+// Steve AI MCP Connect for Revit: external application that opens a named pipe for the Steve CAD MCP server.
 // Revit's API only runs on Revit's own thread, so every request is handed to an ExternalEvent handler.
 using System;
 using System.Collections.Concurrent;
@@ -36,7 +36,7 @@ namespace SteveRevit
             }
             catch (Exception e)
             {
-                TaskDialog.Show("Steve AI Connect", "Không khởi động được cầu nối Revit: " + e.Message);
+                TaskDialog.Show("Steve AI MCP Connect", "Không khởi động được cầu nối Revit: " + e.Message);
                 return Result.Failed;
             }
         }
@@ -72,7 +72,7 @@ namespace SteveRevit
                     j.Done.Set();
                 }
             }
-            public string GetName() { return "Steve AI Connect"; }
+            public string GetName() { return "Steve AI MCP Connect"; }
         }
 
         static void Serve()

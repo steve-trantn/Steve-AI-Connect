@@ -7,7 +7,7 @@ description: Chuyển số liệu trắc ngang TDT (vnroad, file .tdtn) sang fil
 
 # Skill: TDT (.tdtn) sang NTD cho ADSCivil
 
-Bộ chuyển đi kèm Steve AI Connect, chạy bằng Python của chương trình (không cần cài thêm gì):
+Bộ chuyển đi kèm Steve AI MCP Connect, chạy bằng Python của chương trình (không cần cài thêm gì):
 
 ```
 "%LOCALAPPDATA%\SteveCADConnect\venv\Scripts\python.exe" -I -X utf8 "%LOCALAPPDATA%\SteveCADConnect\tool\server\skills\tdtn2ntd\scripts\tdtn2ntd.py" <file.tdtn | thư mục> [-o THƯ_MỤC_RA] [--re-trai D2,D5] [--dao-ben] [--xem]

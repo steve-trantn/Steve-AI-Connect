@@ -1,4 +1,4 @@
-﻿# Steve AI Connect - Revit add-in install helpers. Functions only (no parameters), dot-sourced by core.ps1 and by revit.ps1.
+﻿# Steve AI MCP Connect - Revit add-in install helpers. Functions only (no parameters), dot-sourced by core.ps1 and by revit.ps1.
 $script:RevitRoot = Split-Path $PSScriptRoot
 $script:RevitHome = Join-Path $env:LOCALAPPDATA 'SteveCADConnect\revit'
 $script:AddinId = '6f0b7a52-3c1d-4e85-9a0e-5d4b1c7e2f31'
@@ -36,7 +36,7 @@ function Install-RevitAddin([int]$year) {
 <?xml version="1.0" encoding="utf-8"?>
 <RevitAddIns>
   <AddIn Type="Application">
-    <Name>Steve AI Connect</Name>
+    <Name>Steve AI MCP Connect</Name>
     <Assembly>$dll</Assembly>
     <AddInId>$script:AddinId</AddInId>
     <FullClassName>SteveRevit.App</FullClassName>

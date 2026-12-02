@@ -1,4 +1,4 @@
-﻿// Steve AI Connect - Setup.exe
+﻿// Steve AI MCP Connect - Setup.exe
 // One file to send to other people. It carries the whole tool (payload.zip, embedded resource),
 // unpacks it into %LOCALAPPDATA%\SteveCADConnect\tool (per user, no admin rights) and installs everything without
 // the tool's window (v1.10: app\SteveCADConnect.ps1 -Setup). Registration and the AI assistant are set up inside the CAD.
@@ -17,10 +17,10 @@ using System.Web.Script.Serialization;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("Steve AI Connect")]
-[assembly: AssemblyDescription("Cài đặt Steve AI Connect: nối ZWCAD, AutoCAD, ADSCivil với Claude, ChatGPT, Gemini")]
+[assembly: AssemblyTitle("Steve AI MCP Connect")]
+[assembly: AssemblyDescription("Cài đặt Steve AI MCP Connect: nối ZWCAD, AutoCAD, ADSCivil với Claude, ChatGPT, Gemini")]
 [assembly: AssemblyCompany("Steve Tran")]
-[assembly: AssemblyProduct("Steve AI Connect")]
+[assembly: AssemblyProduct("Steve AI MCP Connect")]
 [assembly: AssemblyCopyright("© 2026 Steve Tran · 0987 779 228")]
 [assembly: AssemblyVersion("@VERSION@.0")]
 [assembly: AssemblyFileVersion("@VERSION@.0")]
@@ -48,9 +48,16 @@ static class Program
                 psi.UseShellExecute = false;
                 var p = Process.Start(psi); p.WaitForExit(); return p.ExitCode;
             }
+            // v1.12: the customer ticks which of the programs found on this PC to connect (nothing is ticked for them)
+            status.Text = "Đang tìm phần mềm trên máy…";
+            var found = Detect(ps, script, tool);
+            splash.Hide();
+            List<string> picked = found.Count == 0 ? new List<string>() : PickSoftware(found);
+            if (found.Count > 0 && picked == null) return 0;   // cancelled
+            splash.Show(); status.Text = "Đang cài đặt…"; Application.DoEvents();
             // v1.10: install without the tool's window. Progress shows here; registration and the assistant are chosen
             // later inside the CAD panel. The last line of the script is "@@DONE {json}".
-            var si = new ProcessStartInfo(ps, "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File \"" + script + "\" -Setup");
+            var si = new ProcessStartInfo(ps, "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File \"" + script + "\" -Setup" + (picked.Count > 0 ? " -Cad " + string.Join(",", picked.ToArray()) : ""));
             si.UseShellExecute = false; si.CreateNoWindow = true; si.WorkingDirectory = tool;
             si.RedirectStandardOutput = true; si.RedirectStandardInput = true; si.StandardOutputEncoding = new UTF8Encoding(false);
             var g = Process.Start(si);
@@ -82,11 +89,68 @@ static class Program
         catch (Exception ex)
         {
             if (splash != null) splash.Hide();
-            MessageBox.Show("Không cài được Steve AI Connect:\n\n" + ex.Message + "\n\nCần hỗ trợ: " + Contact,
-                "Steve AI Connect", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show("Không cài được Steve AI MCP Connect:\n\n" + ex.Message + "\n\nCần hỗ trợ: " + Contact,
+                "Steve AI MCP Connect", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
         finally { if (splash != null) splash.Close(); }
+    }
+
+    // programs found on this PC: @@DETECT [{cad,label,info,running}]; empty when the script fails (the picker is skipped)
+    static List<Dictionary<string, object>> Detect(string ps, string script, string tool)
+    {
+        var res = new List<Dictionary<string, object>>();
+        try
+        {
+            var si = new ProcessStartInfo(ps, "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + script + "\" -Detect");
+            si.UseShellExecute = false; si.CreateNoWindow = true; si.WorkingDirectory = tool;
+            si.RedirectStandardOutput = true; si.RedirectStandardInput = true; si.StandardOutputEncoding = new UTF8Encoding(false);
+            var p = Process.Start(si); p.StandardInput.Close();
+            string line, json = null;
+            while ((line = p.StandardOutput.ReadLine()) != null) if (line.StartsWith("@@DETECT ")) json = line.Substring(9);
+            if (!p.WaitForExit(60000)) { try { p.Kill(); } catch { } }
+            if (json == null) return res;
+            var arr = new JavaScriptSerializer().Deserialize<System.Collections.ArrayList>(json);
+            foreach (object o in arr) { var d = o as Dictionary<string, object>; if (d != null) res.Add(d); }
+        }
+        catch { }
+        return res;
+    }
+
+    // the picker: one box per program found, none ticked; "Cài và kết nối" needs at least one. null = cancelled
+    static List<string> PickSoftware(List<Dictionary<string, object>> found)
+    {
+        var f = new Form();
+        f.Text = "Steve AI MCP Connect"; f.StartPosition = FormStartPosition.CenterScreen; f.FormBorderStyle = FormBorderStyle.FixedDialog;
+        f.MaximizeBox = false; f.MinimizeBox = false; f.AutoScaleMode = AutoScaleMode.Dpi; f.BackColor = Color.White; f.TopMost = true;
+        try { f.Icon = Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location); } catch { }
+        var h = new Label(); h.Font = new Font("Segoe UI Semibold", 13f); h.Text = "Chọn phần mềm muốn kết nối với AI"; h.SetBounds(22, 18, 470, 30); f.Controls.Add(h);
+        var sub = new Label(); sub.Font = new Font("Segoe UI", 9.5f); sub.ForeColor = Color.FromArgb(75, 85, 99); sub.AutoSize = false;
+        sub.Text = "Đây là các phần mềm tìm thấy trên máy này. Tích cái nào cần dùng với AI; muốn thêm phần mềm khác thì chạy lại file cài này."; sub.SetBounds(22, 50, 470, 40); f.Controls.Add(sub);
+        int y = 100;
+        var boxes = new List<CheckBox>(); var keys = new List<string>();
+        foreach (var d in found)
+        {
+            var cb = new CheckBox(); cb.Font = new Font("Segoe UI", 10.5f); cb.AutoSize = false; cb.SetBounds(26, y, 460, 28);
+            string info = d.ContainsKey("info") ? (string)d["info"] : "";
+            cb.Text = (string)d["label"] + (info.Length > 0 && info != (string)d["label"] ? "   ·   " + info : "") + (d.ContainsKey("running") && (bool)d["running"] ? "   (đang mở)" : "");
+            f.Controls.Add(cb); boxes.Add(cb); keys.Add((string)d["cad"]); y += 32;
+        }
+        y += 8;
+        var all = new LinkLabel(); all.Text = "Chọn tất cả"; all.Font = new Font("Segoe UI", 9.5f); all.SetBounds(26, y + 8, 120, 22);
+        all.LinkClicked += delegate { foreach (var b in boxes) b.Checked = true; }; f.Controls.Add(all);
+        var ok = new Button(); ok.Text = "Cài và kết nối"; ok.Font = new Font("Segoe UI", 10f); ok.SetBounds(262, y, 130, 34); ok.Enabled = false;
+        ok.FlatStyle = FlatStyle.Flat; ok.BackColor = Color.FromArgb(0, 104, 236); ok.ForeColor = Color.White; ok.FlatAppearance.BorderSize = 0;
+        ok.DialogResult = DialogResult.OK; f.Controls.Add(ok); f.AcceptButton = ok;
+        var no = new Button(); no.Text = "Hủy"; no.Font = new Font("Segoe UI", 10f); no.SetBounds(402, y, 90, 34); no.DialogResult = DialogResult.Cancel; f.Controls.Add(no); f.CancelButton = no;
+        EventHandler upd = delegate { bool any = false; foreach (var b in boxes) if (b.Checked) any = true; ok.Enabled = any; ok.BackColor = any ? Color.FromArgb(0, 104, 236) : Color.FromArgb(156, 163, 175); };
+        foreach (var b in boxes) b.CheckedChanged += upd;
+        upd(null, null);
+        f.ClientSize = new Size(514, y + 56);
+        if (f.ShowDialog() != DialogResult.OK) return null;
+        var res = new List<string>();
+        for (int i = 0; i < boxes.Count; i++) if (boxes[i].Checked) res.Add(keys[i]);
+        return res;
     }
 
     static void Unpack(string tool)
@@ -136,7 +200,7 @@ static class Program
         }
         catch { }
         var f = new Form();
-        f.Text = "Steve AI Connect " + ver; f.StartPosition = FormStartPosition.CenterScreen; f.FormBorderStyle = FormBorderStyle.FixedDialog;
+        f.Text = "Steve AI MCP Connect " + ver; f.StartPosition = FormStartPosition.CenterScreen; f.FormBorderStyle = FormBorderStyle.FixedDialog;
         f.MaximizeBox = false; f.MinimizeBox = false; f.AutoScaleMode = AutoScaleMode.Dpi; f.BackColor = Color.White; f.TopMost = true;
         try { f.Icon = Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location); } catch { }
         int y = 18;
@@ -144,11 +208,12 @@ static class Program
         var h = new Label(); h.Font = new Font("Segoe UI Semibold", 13f); h.AutoSize = false; h.SetBounds(22, y, 460, 30);
         h.Text = ok ? "✓  Đã cài xong" : "Đã cài, có lỗi cần xem";
         h.ForeColor = ok ? Color.FromArgb(22, 128, 61) : Color.FromArgb(180, 83, 9); f.Controls.Add(h); y += 38;
-        string msg;
-        if (cads.Count == 0) msg = "Máy chưa có ZWCAD, AutoCAD hoặc ADSCivil. Cài một phần mềm CAD rồi chạy lại file cài này.";
+        string msg; bool hasRevit = false; foreach (var c0 in cads) if ((string)c0["cad"] == "revit") hasRevit = true;
+        if (cads.Count == 0) msg = "Chưa có phần mềm nào được chọn, hoặc máy chưa có ZWCAD, AutoCAD, ADSCivil, Revit. Chạy lại file cài này khi đã chọn phần mềm.";
         else msg = "Mở CAD, sang tab Steve AI trên ribbon rồi bấm Steve AI (hoặc gõ lệnh AI).\n" +
                    (nAi > 0 ? "Lần đầu: đăng ký (miễn phí) ngay trong khung chat." : "Lần đầu: đăng ký (miễn phí) và chọn trợ lý AI cần cài, ngay trong khung chat.") +
-                   "\nCAD đang mở thì lưu bản vẽ, đóng hẳn rồi mở lại.";
+                   "\nCAD đang mở thì lưu bản vẽ, đóng hẳn rồi mở lại." +
+                   (hasRevit ? "\n\nRevit: chưa có khung chat trong Revit. Dùng Claude Code hoặc Codex bên ngoài; lần đầu mở Revit hãy chọn Always Load cho add-in Steve AI." : "");
         if (errs.Count > 0) msg += "\n\n⚠ " + string.Join("\n⚠ ", errs.GetRange(0, Math.Min(3, errs.Count)).ToArray()) + "\nCần hỗ trợ: " + Contact;
         var m = new Label(); m.Font = new Font("Segoe UI", 10f); m.AutoSize = false; m.Text = msg;
         int mh = TextRenderer.MeasureText(msg, m.Font, new Size(460, 0), TextFormatFlags.WordBreak).Height + 8;
@@ -166,7 +231,7 @@ static class Program
                     si.UseShellExecute = false; si.CreateNoWindow = true; si.RedirectStandardInput = true;
                     Process.Start(si).StandardInput.Close();
                 }
-                catch (Exception ex) { MessageBox.Show(ex.Message, "Steve AI Connect"); }
+                catch (Exception ex) { MessageBox.Show(ex.Message, "Steve AI MCP Connect"); }
                 f.Close();
             };
             f.Controls.Add(b); y += 42;
@@ -189,11 +254,11 @@ static class Program
     {
         var f = new Form();
         f.FormBorderStyle = FormBorderStyle.None; f.StartPosition = FormStartPosition.CenterScreen;
-        f.ShowInTaskbar = true; f.Text = "Steve AI Connect"; f.TopMost = true;
+        f.ShowInTaskbar = true; f.Text = "Steve AI MCP Connect"; f.TopMost = true;
         f.BackColor = Color.FromArgb(15, 23, 42); f.AutoScaleMode = AutoScaleMode.Dpi;
         f.ClientSize = new Size(440, 120);
         try { f.Icon = Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location); } catch { }
-        var t1 = new Label(); t1.Text = "Steve AI Connect"; t1.ForeColor = Color.White; t1.Font = new Font("Segoe UI Semibold", 14f);
+        var t1 = new Label(); t1.Text = "Steve AI MCP Connect"; t1.ForeColor = Color.White; t1.Font = new Font("Segoe UI Semibold", 14f);
         t1.SetBounds(24, 18, 400, 32); t1.BackColor = Color.Transparent;
         var t2 = new Label(); t2.Text = "Đang cài đặt…"; t2.ForeColor = Color.FromArgb(255, 196, 0);
         t2.Font = new Font("Segoe UI", 10f); t2.SetBounds(26, 56, 400, 24); t2.BackColor = Color.Transparent;

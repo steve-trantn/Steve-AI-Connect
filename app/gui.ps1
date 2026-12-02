@@ -1,4 +1,4 @@
-﻿# Steve AI Connect - giao diện (WinForms). Dot-sourced by SteveCADConnect.ps1 after core.ps1.
+﻿# Steve AI MCP Connect - giao diện (WinForms). Dot-sourced by SteveCADConnect.ps1 after core.ps1.
 # Three pages:
 #   Bắt đầu        - daily use: start a CAD (pick the version when several are installed), open Steve AI
 #   Kết nối        - one-time setup: which CAD talks to which assistant, log
@@ -248,7 +248,7 @@ function New-SmallDialog([string]$title, [int]$w, [int]$h) {
 }
 function Show-Coffee {
   $d = New-SmallDialog 'Mời Steve ly cà phê' 380 590
-  $t1 = Put (New-Label 'Steve AI Connect miễn phí cho mọi người.' $Fnt.b $Pal.text) 20 16 340 22
+  $t1 = Put (New-Label 'Steve AI MCP Connect miễn phí cho mọi người.' $Fnt.b $Pal.text) 20 16 340 22
   $t2 = Put (New-Label 'Nếu công cụ giúp ích cho công việc của bạn, có thể mời Steve một ly cà phê để có thêm động lực làm tiếp. Cảm ơn bạn!' $Fnt.n $Pal.muted) 20 40 340 56
   $qrFile = Join-Path $PSScriptRoot 'donate-qr.png'
   $pb = Put (New-Object Windows.Forms.PictureBox) 80 102 220 220; $pb.SizeMode = 'Zoom'; $pb.BackColor = [Drawing.Color]::White
@@ -264,7 +264,7 @@ function Show-Coffee {
   if ($pb.Image) { $pb.Image.Dispose() }
 }
 # credit text people paste when they reuse or share the tool (Apache 2.0 asks them to keep the NOTICE)
-function Get-CreditText { "Dựa trên Steve AI Connect $($script:Version) của Steve Tran - $($script:RepoUrl) (giấy phép Apache 2.0)." }
+function Get-CreditText { "Dựa trên Steve AI MCP Connect $($script:Version) của Steve Tran - $($script:RepoUrl) (giấy phép Apache 2.0)." }
 function Show-About {
   $d = New-SmallDialog 'Giới thiệu & ghi nguồn' 480 318
   $logo2 = Put (New-Object Windows.Forms.PictureBox) 20 18 44 44; $logo2.SizeMode = 'Zoom'; try { $logo2.Image = (New-AppIcon).ToBitmap() } catch {}
@@ -289,7 +289,7 @@ $menu = New-Object Windows.Forms.ContextMenuStrip; $menu.Font = $Fnt.n; $menu.Sh
 $menu.BackColor = $Pal.surface; $menu.ForeColor = $Pal.text
 $mi26 = New-Object Windows.Forms.ToolStripMenuItem 'ADSCivil 2026: tự nạp trợ lý ADSAI khi khởi động'; $mi26.CheckOnClick = $true
 $miScript = New-Object Windows.Forms.ToolStripMenuItem 'Cho AI chạy script Python trong ZWCAD/AutoCAD (nâng cao)'; $miScript.CheckOnClick = $true
-$bUninstall = New-Object Windows.Forms.ToolStripMenuItem 'Gỡ cài đặt Steve AI Connect…'
+$bUninstall = New-Object Windows.Forms.ToolStripMenuItem 'Gỡ cài đặt Steve AI MCP Connect…'
 $miConn = New-Object Windows.Forms.ToolStripMenuItem 'Kết nối từng mục, kiểm tra, ngắt kết nối, nhật ký…'
 $miConn.ForeColor = $Pal.text; [void]$menu.Items.Add($miConn); [void]$menu.Items.Add((New-Object Windows.Forms.ToolStripSeparator))
 $miConn.add_Click({ $menu.Close(); Show-Page 'conn' })
@@ -300,7 +300,7 @@ $miTrust.add_Click({ Set-Trust ([bool]$miTrust.Checked) })
 function Set-Trust([bool]$on) {
   Set-Setting 'TrustAcad' $on; $miTrust.Checked = $on
   $done = Set-AcadTrust $on
-  if (-not $done) { [void][Windows.Forms.MessageBox]::Show($form, 'AutoCAD / Civil 3D đang mở. Đóng hết rồi mở lại Steve AI Connect để áp dụng.', $script:AppName, 'OK', 'Information') }
+  if (-not $done) { [void][Windows.Forms.MessageBox]::Show($form, 'AutoCAD / Civil 3D đang mở. Đóng hết rồi mở lại Steve AI MCP Connect để áp dụng.', $script:AppName, 'OK', 'Information') }
 }
 $miTerm = New-Object Windows.Forms.ToolStripMenuItem 'Mở Steve AI bằng cửa sổ terminal (kiểu cũ)'; $miTerm.CheckOnClick = $true; $miTerm.ForeColor = $Pal.text
 $miTerm.Checked = [bool](Get-Setting 'UseTerminal' $false); [void]$menu.Items.Add($miTerm)
@@ -1078,7 +1078,7 @@ $form.add_HandleCreated({
 $form.add_Shown({
   Set-DarkScroll $lv; Set-DarkScroll $log
   try { Update-View } catch { Write-Log "Lỗi đọc trạng thái: $($_.Exception.Message)" 'error' }
-  if ($script:FirstRun) { try { Install-Self; Write-Log 'Đã tạo shortcut Steve AI Connect và Steve AI trong menu Start.' 'detail' } catch {} }
+  if ($script:FirstRun) { try { Install-Self; Write-Log 'Đã tạo shortcut Steve AI MCP Connect và Steve AI trong menu Start.' 'detail' } catch {} }
   if ($script:FirstRun -and -not $env:STEVECAD_SELFTEST) { Invoke-Busy { Update-Installed } }
   try { Repair-CadAddon } catch {}
   try { Fill-Launchers } catch { Write-Log "Lỗi tìm phiên bản CAD: $($_.Exception.Message)" 'error' }

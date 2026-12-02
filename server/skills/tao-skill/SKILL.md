@@ -30,4 +30,4 @@ Không đưa vào skill: mật khẩu, thông tin cá nhân hay mật của dự
 
 ## Bước 4. Thử
 
-Chạy thử một lần trên bản vẽ nhỏ, sửa chỗ chưa rõ rồi lưu lại. Thấy hữu ích cho người khác thì gợi ý: Steve AI Connect → ⚙ Tùy chọn nâng cao → **Chia sẻ skill của tôi**.
+Chạy thử một lần trên bản vẽ nhỏ, sửa chỗ chưa rõ rồi lưu lại. Thấy hữu ích cho người khác thì gợi ý: Steve AI MCP Connect → ⚙ Tùy chọn nâng cao → **Chia sẻ skill của tôi**.

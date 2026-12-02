@@ -25,7 +25,7 @@ Set-Setting 'UpdateNotice' $true; Set-Setting 'NoticeLater' ''
 # the notice itself, against a saved release page
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('notice-' + [Guid]::NewGuid().ToString('N').Substring(0, 6))
 New-Item -ItemType Directory -Force $tmp | Out-Null
-$rel = @{ tag_name = 'v9.9.9'; body = "## Steve AI Connect v9.9.9`n### Mới trong v9.9.9`n- **Điểm một:** chữ đậm`n- Điểm hai [link](https://x)`n- Điểm ba`n- Điểm bốn"
+$rel = @{ tag_name = 'v9.9.9'; body = "## Steve AI MCP Connect v9.9.9`n### Mới trong v9.9.9`n- **Điểm một:** chữ đậm`n- Điểm hai [link](https://x)`n- Điểm ba`n- Điểm bốn"
           assets = @(@{ name = 'Steve-AI-Connect-Setup-v9.9.9.exe'; browser_download_url = "$($script:RepoUrl)/releases/download/v9.9.9/Steve-AI-Connect-Setup-v9.9.9.exe"; digest = 'sha256:' + ('a' * 64) }) }
 [IO.File]::WriteAllText("$tmp\rel.json", ($rel | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $false))
 $probe = "$tmp\probe.ps1"

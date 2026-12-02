@@ -1,10 +1,10 @@
-# Steve AI Connect
+# Steve AI MCP Connect
 
 **Kết nối ZWCAD · AutoCAD · ADSCivil với Claude · ChatGPT · Gemini bằng một cú bấm.**
 
 Sau khi kết nối, bạn chỉ cần trò chuyện với trợ lý AI và nó sẽ **điều khiển trực tiếp phần mềm CAD đang mở**: đọc layer và đối tượng, vẽ, sửa, chèn block, chạy lệnh, tra tiêu chuẩn TCVN (với ADSCivil)... Việc kết nối dùng **MCP** (Model Context Protocol).
 
-![Steve AI Connect](docs/screenshot.png)
+![Steve AI MCP Connect](docs/screenshot.png)
 
 > **Liên hệ hỗ trợ:** Steve Tran | 0987 779 228
 
@@ -19,7 +19,7 @@ Sau khi kết nối, bạn chỉ cần trò chuyện với trợ lý AI và nó 
    - Gõ yêu cầu bằng tiếng Việt, ví dụ *"Bản vẽ đang mở có những layer nào?"*.
 4. Mở lại trang Thiết lập bất cứ lúc nào: nút **Thiết lập** trên ribbon (lệnh `STEVECAD`) hoặc menu **⋯ → Thiết lập** trong khung chat.
 
-Cửa sổ **Steve AI Connect** cũ vẫn còn trong menu Start (và link *Tùy chọn nâng cao* ở cuối trang Thiết lập) cho người quen tay: tự chọn từng cặp CAD ⇄ trợ lý, kiểm tra, ngắt kết nối, xem nhật ký, gỡ cài đặt.
+Cửa sổ **Steve AI MCP Connect** cũ vẫn còn trong menu Start (và link *Tùy chọn nâng cao* ở cuối trang Thiết lập) cho người quen tay: tự chọn từng cặp CAD ⇄ trợ lý, kiểm tra, ngắt kết nối, xem nhật ký, gỡ cài đặt.
 
 Câu hỏi để thử (ZWCAD, AutoCAD):
 
@@ -36,13 +36,13 @@ Câu hỏi để thử (ZWCAD, AutoCAD):
 | IFC | "Đặt cống về toạ độ X=..., Y=..., góc 30°, đặt layer theo tên cống và lý trình rồi xuất IFC 4.3." |
 | PDF | "Đọc bản vẽ cống trong D:\cong.pdf và dựng mô hình 3D." |
 
-Khởi động lại máy cũng không mất kết nối. Từ v1.10 không còn shortcut trên Desktop (shortcut cũ được gỡ); **Steve AI Connect** và **Steve AI** nằm trong Start menu.
+Khởi động lại máy cũng không mất kết nối. Từ v1.10 không còn shortcut trên Desktop (shortcut cũ được gỡ); **Steve AI MCP Connect** và **Steve AI** nằm trong Start menu.
 
 | Muốn | Làm |
 |---|---|
 | Ngắt kết nối | Thẻ **Kết nối (nâng cao)**: tích chọn mục muốn ngắt, bấm **Ngắt kết nối** |
 | Kiểm tra | Mở phần mềm CAD, bấm **Kiểm tra**: công cụ đọc thử danh sách layer của bản vẽ đang mở |
-| Gỡ bỏ | **Tùy chọn nâng cao → Gỡ cài đặt**, hoặc chạy `Uninstall.cmd`, hoặc vào *Settings → Apps → Steve AI Connect → Uninstall* |
+| Gỡ bỏ | **Tùy chọn nâng cao → Gỡ cài đặt**, hoặc chạy `Uninstall.cmd`, hoặc vào *Settings → Apps → Steve AI MCP Connect → Uninstall* |
 
 > File exe chưa có chữ ký số nên Windows SmartScreen có thể cảnh báo "Windows protected your PC": bấm **More info → Run anyway** (Thông tin thêm → Vẫn chạy).
 
@@ -115,8 +115,8 @@ ChatGPT bản web không dùng được vì chỉ nhận MCP server từ xa qua 
 ## Dòng lệnh (cho IT, cài hàng loạt)
 
 ```bat
-Steve-AI-Connect-Setup-v1.11.0.exe                                                   :: cai het, khong mo cong cu (bam dup cung vay)
-Steve-AI-Connect-Setup-v1.11.0.exe -Connect                                          :: cai + ket noi, ghi nhat ky ra man hinh
+Steve-AI-Connect-Setup-v1.12.0.exe                                                   :: cai het, khong mo cong cu (bam dup cung vay)
+Steve-AI-Connect-Setup-v1.12.0.exe -Connect                                          :: cai + ket noi, ghi nhat ky ra man hinh
 powershell -ExecutionPolicy Bypass -File app\SteveCADConnect.ps1 -Connect                 :: moi CAD + moi tro ly co tren may
 powershell -ExecutionPolicy Bypass -File app\SteveCADConnect.ps1 -Connect -Cad zwcad -Client codex,claude -Test
 powershell -ExecutionPolicy Bypass -File app\SteveCADConnect.ps1 -Connect -Ads2026 -GeminiKey <key>
@@ -140,7 +140,7 @@ Cài bằng `-Connect` không cần đăng ký ngay: máy được dùng tạm 7
 | Kiểm tra báo "chưa đọc được bản vẽ" | Mở CAD và một bản vẽ, bấm Esc để thoát lệnh hoặc hộp thoại đang mở, rồi thử lại |
 | ADSCivil: "Cannot reach ADSCivil" | Mở ADSCivil (không phải ZWCAD thường) và một bản vẽ |
 | Mở nhiều phiên CAD cùng lúc | Server nối vào phiên mà Windows đăng ký trước. Nên chỉ mở một phiên |
-| Gõ `AI` báo *Unknown command* | Đóng hẳn CAD rồi chạy lại file cài (Setup.exe) và mở CAD từ nút trong cửa sổ cài xong. Hoặc mở **Steve AI Connect** trong Start menu |
+| Gõ `AI` báo *Unknown command* | Đóng hẳn CAD rồi chạy lại file cài (Setup.exe) và mở CAD từ nút trong cửa sổ cài xong. Hoặc mở **Steve AI MCP Connect** trong Start menu |
 | AI báo CAD "bị chặn bởi hộp thoại" | Đóng hộp thoại đang mở trong CAD (ví dụ hộp thoại bản quyền của AutoCAD), rồi thử lại |
 | Vẫn chưa được | Liên hệ **Steve Tran, 0987 779 228** |
 
@@ -169,12 +169,12 @@ Báo lỗi hoặc góp ý: gọi trực tiếp, hoặc mở [Issue](https://gith
 
 ## Bản quyền và ghi nguồn
 
-Steve AI Connect (gồm Steve AI và Steve CAD MCP trong thư mục `server/`) © 2026 **Steve Tran**, phát hành theo giấy phép [Apache 2.0](LICENSE).
+Steve AI MCP Connect (gồm Steve AI và Steve CAD MCP trong thư mục `server/`) © 2026 **Steve Tran**, phát hành theo giấy phép [Apache 2.0](LICENSE).
 
 Bạn được dùng miễn phí, sửa và chia sẻ lại, kể cả trong công việc thương mại, **với điều kiện ghi nguồn**: giữ nguyên file [NOTICE](NOTICE) trong mọi bản sao hoặc bản sửa, và ghi rõ tác giả khi giới thiệu. Dòng ghi nguồn có thể dán:
 
 ```text
-Dựa trên Steve AI Connect của Steve Tran - https://github.com/steve-trantn/Steve-AI-Connect (giấy phép Apache 2.0).
+Dựa trên Steve AI MCP Connect của Steve Tran - https://github.com/steve-trantn/Steve-AI-Connect (giấy phép Apache 2.0).
 ```
 
 Trong công cụ cũng có sẵn: **⚙ Tùy chọn nâng cao → Giới thiệu & ghi nguồn → Chép thông tin ghi nguồn**. Trích dẫn trong tài liệu, báo cáo: dùng nút **Cite this repository** ở trang GitHub (file [CITATION.cff](CITATION.cff)).

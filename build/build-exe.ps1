@@ -1,12 +1,13 @@
 ﻿<#
 .SYNOPSIS
-  Đóng gói Steve AI Connect thành MỘT file exe để gửi cho người khác:
+  Đóng gói Steve AI MCP Connect thành MỘT file exe để gửi cho người khác:
     dist\Steve-AI-Connect-Setup-<version>.exe
   Dùng trình biên dịch C# có sẵn trong Windows (.NET Framework 4.x), không cần cài thêm gì.
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File build\build-exe.ps1
 #>
 param([switch]$NoRegister,   # -NoRegister: test exe while $script:RegisterUrl is still empty
+      [switch]$Full,         # -Full: Setup for NEW customers, with the libraries and the Python installer inside (about 80 MB): dist\Steve-AI-MCP-Connect-<ver>-Full.exe
       [string]$Kcs = '')     # folder of the private Steve-AI-KCS repository: its stevekcs package goes into the payload as kcs\
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
@@ -44,6 +45,30 @@ try {
       Copy-Item $f.FullName (Join-Path $stage "kcs\stevekcs\$($f.Name)")
     }
     Write-Host "  + gói Kiểm tra KCS ($((Get-ChildItem $pk -File -Filter '*.py').Count) file)"
+  }
+  # offline\: the wheels of every library for Python 3.12 (win_amd64) and the official Python 3.12 installer, so a first
+  # install downloads nothing. Cached per requirements.txt; the installer is pinned by SHA-256 and signature (PSF).
+  if ($Full) {
+    $req = Join-Path $root 'server\requirements.txt'
+    $rh = (Get-FileHash $req -Algorithm SHA256).Hash.Substring(0, 12).ToLower()
+    $cache = Join-Path $env:LOCALAPPDATA "SteveAIBuild\offline-$rh"; $wh = Join-Path $cache 'wheels'
+    if (-not (Test-Path (Join-Path $cache '.ok'))) {
+      if (Test-Path $cache) { Remove-Item $cache -Recurse -Force }
+      New-Item -ItemType Directory -Force $wh | Out-Null
+      $py = (Get-Command python -ErrorAction Stop).Source
+      & $py -m pip download -q --disable-pip-version-check -r $req --only-binary=:all: --platform win_amd64 --python-version 3.12 --implementation cp -d $wh
+      if ($LASTEXITCODE) { throw 'pip download thất bại (thư viện cho Python 3.12).' }
+      New-Item (Join-Path $cache '.ok') -ItemType File | Out-Null
+    }
+    $pyExe = Join-Path $env:LOCALAPPDATA 'SteveAIBuild\python-3.12.10-amd64.exe'
+    $pySha = '67b5635e80ea51072b87941312d00ec8927c4db9ba18938f7ad2d27b328b95fb'
+    if (-not (Test-Path $pyExe)) { [Net.ServicePointManager]::SecurityProtocol = 'Tls12'; (New-Object Net.WebClient).DownloadFile('https://www.python.org/ftp/python/3.12.10/python-3.12.10-amd64.exe', $pyExe) }
+    if ((Get-FileHash $pyExe -Algorithm SHA256).Hash.ToLower() -ne $pySha) { Remove-Item $pyExe; throw 'Bộ cài Python sai mã SHA-256.' }
+    $sig = Get-AuthenticodeSignature $pyExe
+    if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Python Software Foundation') { throw 'Bộ cài Python không có chữ ký hợp lệ của PSF.' }
+    $off = Join-Path $stage 'offline'; New-Item -ItemType Directory -Force $off | Out-Null
+    Copy-Item $wh (Join-Path $off 'wheels') -Recurse; Copy-Item $pyExe $off
+    Write-Host "  + thư viện cài sẵn ($((Get-ChildItem $wh -Filter *.whl).Count) gói) và Python 3.12.10"
   }
   $zip = Join-Path $work 'payload.zip'
   [IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, [IO.Compression.CompressionLevel]::Optimal, $false)
@@ -84,7 +109,8 @@ try {
   $csc = Join-Path $fw 'csc.exe'
   $src = Join-Path $work 'SteveCADSetup.cs'
   [IO.File]::WriteAllText($src, ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'SteveCADSetup.cs')).Replace('@VERSION@', $num)), (New-Object Text.UTF8Encoding $true))
-  $out = Join-Path $dist "Steve-AI-Connect-Setup-$ver.exe"
+  # the small one keeps the old file name: installs before v1.12 look for Steve-AI-Connect-Setup-v*.exe when they update
+  $out = Join-Path $dist $(if ($Full) { "Steve-AI-MCP-Connect-$ver-Full.exe" } else { "Steve-AI-Connect-Setup-$ver.exe" })
   $cscArgs = @('/nologo', '/target:winexe', '/optimize+', '/platform:anycpu', "/out:$out", "/win32icon:$ico",
                "/resource:$zip,payload.zip", "/reference:$fw\System.IO.Compression.dll", "/reference:$fw\System.IO.Compression.FileSystem.dll",
                '/reference:System.Windows.Forms.dll', '/reference:System.Drawing.dll', "/reference:$fw\System.Web.Extensions.dll", $src)

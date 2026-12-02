@@ -26,3 +26,6 @@ kcs/
 
 # Revit add-in build output
 revit/bin/
+
+# offline libraries and Python installer (put in the Setup by build-exe.ps1)
+offline/

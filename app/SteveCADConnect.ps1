@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Steve AI Connect - kết nối ZWCAD, AutoCAD, ADSCivil với Claude, ChatGPT (Codex), Gemini qua MCP.
+  Steve AI MCP Connect - kết nối ZWCAD, AutoCAD, ADSCivil với Claude, ChatGPT (Codex), Gemini qua MCP.
 
 .DESCRIPTION
   Không tham số: mở giao diện (chọn CAD + trợ lý AI, Kết nối / Kiểm tra / Ngắt kết nối, mở Steve AI, xem danh sách tool).
@@ -13,13 +13,14 @@
     -AllowScript / -AllowScript:$false  (cho AI chạy script Python trong ZWCAD/AutoCAD - nâng cao)
     -Launch zwcad|autocad|adscivil|revit [-CadVersion <chữ trong tên bản, ví dụ 2026>]   khởi động CAD; nhiều bản thì hỏi chọn
     -ListVersions                        liệt kê các bản CAD đã cài
-    -Setup                               cài không cần cửa sổ (Setup.exe dùng): nối mọi CAD với các trợ lý đã có;
+    -Detect                              liệt kê phần mềm có trên máy (JSON, Setup.exe dùng để cho khách tích chọn)
+    -Setup [-Cad a,b]                    cài không cần cửa sổ (Setup.exe dùng): nối các phần mềm đã chọn (không có -Cad = mọi phần mềm tìm thấy) với các trợ lý đã có;
                                          đăng ký và chọn trợ lý làm trong khung chat của CAD
 #>
 param(
   [switch]$Connect, [switch]$Disconnect, [switch]$Test, [switch]$Uninstall,
   [string[]]$Cad, [string[]]$Client, [switch]$Ads2026, [string]$GeminiKey = '', [switch]$AllowScript,
-  [string]$Launch = '', [string]$CadVersion = '', [switch]$ListVersions, [switch]$FirstRun, [switch]$Setup,
+  [string]$Launch = '', [string]$CadVersion = '', [switch]$ListVersions, [switch]$FirstRun, [switch]$Setup, [switch]$Detect,
   [ValidateSet('', 'home', 'share', 'feature', 'diag', 'help', 'update', 'options')][string]$Open = ''   # used by the CAD ribbon
 )
 . (Join-Path $PSScriptRoot 'core.ps1')
@@ -29,12 +30,17 @@ Get-ChildItem $script:Root -Recurse -File -ErrorAction SilentlyContinue | Unbloc
 
 # ======================= Setup.exe (no window) =======================
 # Every line on stdout is progress for the Setup window; the last one is "@@DONE {json}".
+if ($Detect) {
+  $out = New-Object IO.StreamWriter ([Console]::OpenStandardOutput()), (New-Object Text.UTF8Encoding $false)
+  $out.WriteLine('@@DETECT ' + (ConvertTo-Json -InputObject @(Get-DetectedSoftware) -Compress)); $out.Flush()
+  exit 0
+}
 if ($Setup) {
   $out = New-Object IO.StreamWriter ([Console]::OpenStandardOutput()), (New-Object Text.UTF8Encoding $false)
   $out.AutoFlush = $true
   $script:LogSink = { param($m, $lvl) if ($m -and $lvl -ne 'detail') { $out.WriteLine(($m -replace '\s+', ' ').Trim()) } }
   $code = 0; $res = @{ cads = @(); clients = @(); errors = 1 }
-  try { $res = Invoke-Setup; if ($res.errors) { $code = 1 } }
+  try { $only = @($Cad -split ',' | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ }); $res = Invoke-Setup $only; if ($res.errors) { $code = 1 } }
   catch { Write-Log "LỖI: $($_.Exception.Message)" 'error'; Add-ErrorLog 'setup' $_.Exception.Message $_.ScriptStackTrace; $code = 1 }
   $res.version = [string]$script:Version
   $out.WriteLine('@@DONE ' + ($res | ConvertTo-Json -Depth 5 -Compress))
@@ -121,7 +127,7 @@ if ($ask) {
       if (Test-Path $script:OpenFile) {
         Remove-Item $script:OpenFile -Force
         Add-Type -AssemblyName System.Windows.Forms
-        [void][Windows.Forms.MessageBox]::Show('Steve AI Connect đang mở và đang bận hoặc chờ bạn trả lời một câu hỏi. Chuyển sang cửa sổ đó rồi thử lại.', $script:AppName, 'OK', 'Information')
+        [void][Windows.Forms.MessageBox]::Show('Steve AI MCP Connect đang mở và đang bận hoặc chờ bạn trả lời một câu hỏi. Chuyển sang cửa sổ đó rồi thử lại.', $script:AppName, 'OK', 'Information')
       }
     } catch { Add-ErrorLog 'open' $_.Exception.Message $_.ScriptStackTrace }
     exit 0

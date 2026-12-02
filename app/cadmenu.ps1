@@ -1,4 +1,4 @@
-﻿# Steve AI Connect - tab ribbon "Steve AI" cho ZWCAD / AutoCAD (file partial SteveAI.cuix).
+﻿# Steve AI MCP Connect - tab ribbon "Steve AI" cho ZWCAD / AutoCAD (file partial SteveAI.cuix).
 # Dot-sourced by core.ps1. The .cuix is a zip of XML parts (same layout as the ADSCivil menus).
 # Every button macro first loads SteveAI.lsp when the drawing does not have it yet (LISP is per drawing).
 
@@ -52,8 +52,8 @@ function Write-CadMenu {
   }
   Add-Btn 'SKILL'  'Chọn skill…'     'Chọn một skill trong danh sách rồi mở AI chạy skill đó (STEVEAI-SKILL)' 'STEVEAI-SKILL' '≡' $gold $dark
   Add-Btn 'CONN'   "Thiết lập"       'Đăng ký, chọn hoặc cài trợ lý AI, kết nối lại, ngay trong khung chat (STEVECAD)' 'STEVECAD' 'S' $blue $white
-  Add-Btn 'UPD'    'Cập nhật'        'Kiểm tra và cài bản mới của Steve AI Connect; cài xong cần đóng rồi mở lại CAD (STEVEAI-UPDATE)' 'STEVEAI-UPDATE' '^' $blue $white
-  Add-Btn 'OPT'    'Tùy chọn'        'Mở Tùy chọn nâng cao của Steve AI Connect (STEVEAI-OPTIONS)' 'STEVEAI-OPTIONS' 'O' $blue $white
+  Add-Btn 'UPD'    'Cập nhật'        'Kiểm tra và cài bản mới của Steve AI MCP Connect; cài xong cần đóng rồi mở lại CAD (STEVEAI-UPDATE)' 'STEVEAI-UPDATE' '^' $blue $white
+  Add-Btn 'OPT'    'Tùy chọn'        'Mở Tùy chọn nâng cao của Steve AI MCP Connect (STEVEAI-OPTIONS)' 'STEVEAI-OPTIONS' 'O' $blue $white
   Add-Btn 'SHARE'  'Chia sẻ skill'   'Gửi skill bạn tự tạo cho Steve duyệt (STEVEAI-SHARE)' 'STEVEAI-SHARE' 'S' $gold $dark
   Add-Btn 'FEAT'   'Đề xuất'         'Đề xuất tính năng mới hoặc góp ý (STEVEAI-FEATURE)' 'STEVEAI-FEATURE' '!' $gold $dark
   Add-Btn 'DIAG'   'Báo lỗi'         'Báo lỗi cho Steve: mô tả, xem trước thông tin chẩn đoán rồi gửi (STEVEAI-DIAG)' 'STEVEAI-DIAG' '+' $blue $white

@@ -1,4 +1,4 @@
-﻿# Steve AI Connect - small illustrated icons (drawn with GDI+, no image files). Dot-sourced by cadmenu.ps1.
+﻿# Steve AI MCP Connect - small illustrated icons (drawn with GDI+, no image files). Dot-sourced by cadmenu.ps1.
 # Every icon is drawn on a 32 x 32 grid and scaled, with mid tones that read on light and dark ribbons.
 function New-DrawnIcon([string]$name, [int]$size) {
   Add-Type -AssemblyName System.Drawing

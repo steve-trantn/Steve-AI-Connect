@@ -1,8 +1,8 @@
-﻿# Steve AI Connect - core logic shared by the GUI and the command line.
+﻿# Steve AI MCP Connect - core logic shared by the GUI and the command line.
 # Dot-source this file. Set $script:LogSink / $script:ConfirmSink to redirect messages and questions.
 
 $ErrorActionPreference = 'Stop'
-$script:AppName   = 'Steve AI Connect'
+$script:AppName   = 'Steve AI MCP Connect'
 $script:AppId     = 'SteveCADConnect'
 $script:Root      = Split-Path $PSScriptRoot
 $script:Version   = (Get-Content (Join-Path $script:Root 'VERSION') -ErrorAction SilentlyContinue | Select-Object -First 1)
@@ -417,7 +417,7 @@ function Get-Connections {
 }
 
 # ======================= servers =======================
-function Find-Python {
+function Find-Python([int]$Minor = 0) {
   Update-PathEnv
   $cands = @()
   $py = Find-Exe 'py'; if ($py) { $cands += , @($py, '-3') }
@@ -429,7 +429,7 @@ function Find-Python {
     try {
       $pre = @($c | Select-Object -Skip 1)
       $v = & $c[0] @pre -c "import sys;print('%d.%d' % sys.version_info[:2])" 2>$null
-      if ($LASTEXITCODE -eq 0 -and "$v" -match '^3\.(\d+)$' -and [int]$Matches[1] -ge 10) { return , $c }
+      if ($LASTEXITCODE -eq 0 -and "$v" -match '^3\.(\d+)$' -and [int]$Matches[1] -ge 10 -and ($Minor -eq 0 -or [int]$Matches[1] -eq $Minor)) { return , $c }
     } catch {}
   }
   return $null
@@ -445,7 +445,16 @@ function Install-PythonEnv {
     if ((Invoke-Exe $script:VenvPy @('-m', 'pip', 'install', '-q', '--disable-pip-version-check', '-r', $req)) -ne 0) { throw "Cài thư viện Python thất bại (kiểm tra Internet)." }
     [IO.File]::WriteAllText($mark, $want, $script:Utf8); return
   }
-  $py = Find-Python
+  # offline\ (put in the Setup by build-exe.ps1): the wheels of every library for Python 3.12 and the official 3.12 installer.
+  # With them nothing is downloaded, which is the slowest part of a first install.
+  $wheels = Join-Path $script:Root 'offline\wheels'
+  $haveWheels = (Test-Path $wheels) -and @(Get-ChildItem $wheels -Filter '*.whl').Count -gt 0
+  $py = $null
+  if ($haveWheels) {
+    $py = Find-Python 12
+    if (-not $py) { [void](Install-BundledPython); $py = Find-Python 12 }
+  }
+  if (-not $py) { $py = Find-Python }
   if (-not $py) {
     Write-Log "  Máy chưa có Python 3.10+ (cần cho ZWCAD/AutoCAD)." 'warn'
     if (-not (Find-Exe 'winget')) { throw "Không có winget. Cài Python 3.12 từ python.org rồi bấm Connect lại." }
@@ -456,11 +465,30 @@ function Install-PythonEnv {
     if (-not $py) { throw "Cài Python chưa xong. Đóng công cụ, mở lại rồi bấm Connect." }
   }
   Write-Log "  Python: $($py -join ' ')"
-  Write-Log "  Tạo môi trường Python riêng và cài thư viện (1-2 phút)..."
+  Write-Log "  Tạo môi trường Python riêng và cài thư viện..."
   $pre = @($py | Select-Object -Skip 1)
   if ((Invoke-Exe $py[0] ($pre + @('-m', 'venv', (Join-Path $script:AppHome 'venv'))) -Quiet) -ne 0) { throw "Tạo môi trường Python thất bại." }
-  if ((Invoke-Exe $script:VenvPy @('-m', 'pip', 'install', '-q', '--disable-pip-version-check', '-r', $req)) -ne 0) { throw "Cài thư viện Python thất bại (kiểm tra Internet)." }
+  $done = $false
+  if ($haveWheels) {
+    # --no-index: only the wheels in the Setup. Another Python version (no matching wheel) fails here and falls back to the Internet.
+    $done = ((Invoke-Exe $script:VenvPy @('-m', 'pip', 'install', '-q', '--disable-pip-version-check', '--no-index', '--find-links', $wheels, '-r', $req) -Quiet) -eq 0)
+    if (-not $done) { Write-Log "  Thư viện cài sẵn không dùng được, tải từ Internet..." 'warn' }
+  }
+  if (-not $done -and (Invoke-Exe $script:VenvPy @('-m', 'pip', 'install', '-q', '--disable-pip-version-check', '-r', $req)) -ne 0) { throw "Cài thư viện Python thất bại (kiểm tra Internet)." }
   [IO.File]::WriteAllText($mark, $want, $script:Utf8)
+  # the offline copies are not needed any more (the next Setup brings them again)
+  if ($done) { Remove-Item (Join-Path $script:Root 'offline') -Recurse -Force -ErrorAction SilentlyContinue }
+}
+# The official Python 3.12 installer that Setup carries (offline\python-*.exe): only used after its signature is checked
+# (Python Software Foundation, valid). Per-user, no admin, not added to PATH, no launcher.
+function Install-BundledPython {
+  $exe = @(Get-ChildItem (Join-Path $script:Root 'offline') -Filter 'python-3.12*-amd64.exe' -ErrorAction SilentlyContinue | Select-Object -First 1)
+  if (-not $exe) { return $false }
+  $sig = Get-AuthenticodeSignature $exe[0].FullName
+  if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Python Software Foundation') { Write-Log "  Bộ cài Python đi kèm không qua kiểm tra chữ ký: bỏ qua." 'warn'; return $false }
+  Write-Log "  Đang cài Python 3.12 (bộ cài có sẵn, khoảng 1 phút)..."
+  $rc = Invoke-Exe $exe[0].FullName @('/quiet', 'InstallAllUsers=0', 'PrependPath=0', 'Include_launcher=0', 'Include_test=0', 'Include_doc=0', 'Include_tcltk=0', 'Include_pip=1', 'Shortcuts=0', 'AssociateFiles=0') -Quiet
+  return ($rc -eq 0)
 }
 
 # Copies the Steve CAD MCP server (server\ of this tool) to %LOCALAPPDATA%\SteveCADConnect\server.
@@ -728,7 +756,7 @@ function Write-CadLisp {
   # SteveAI.mnl next to SteveAI.cuix: ZWCAD / AutoCAD load a menu's .mnl into every drawing together with the
   # menu, which the CAD remembers across restarts. Unlike the Startup Suite, the CAD never rewrites it on exit.
   $l = $script:CadLisp -replace '\\', '/'
-  [IO.File]::WriteAllText(($script:CadMenu -replace '\.cuix$', '.mnl'), ";; Steve AI Connect: lenh AI / STEVEAI, nap cung menu Steve AI`r`n;; *steveai-from-menu*: SteveAI.lsp must not load the menu again (it is loading now)`r`n(if (findfile `"$l`") (progn (setq *steveai-from-menu* T) (load `"$l`")))`r`n(princ)`r`n", [Text.Encoding]::ASCII)
+  [IO.File]::WriteAllText(($script:CadMenu -replace '\.cuix$', '.mnl'), ";; Steve AI MCP Connect: lenh AI / STEVEAI, nap cung menu Steve AI`r`n;; *steveai-from-menu*: SteveAI.lsp must not load the menu again (it is loading now)`r`n(if (findfile `"$l`") (progn (setq *steveai-from-menu* T) (load `"$l`")))`r`n(princ)`r`n", [Text.Encoding]::ASCII)
 }
 
 # AutoCAD / Civil 3D: Autodesk's own plug-in folder. It loads in every version and profile, also ones installed later,
@@ -751,9 +779,9 @@ function Write-AcadBundle {
     }
     $comp += "  <Components>`r`n    <RuntimeRequirements OS=`"Win64`" Platform=`"AutoCAD*`" SeriesMin=`"$($d[1])`" SeriesMax=`"$($d[2])`" />`r`n    <ComponentEntry AppName=`"SteveAIPanel`" ModuleName=`"./Contents/$($d[0])`" AppType=`".Net`" LoadOnAutoCADStartup=`"True`" />`r`n  </Components>`r`n"
   }
-  [IO.File]::WriteAllText((Join-Path $con 'SteveAI.lsp'), (";; Steve AI Connect: lenh AI / STEVEAI`r`n(if (findfile `"" + ($script:CadLisp -replace '\\', '/') + "`") (load `"" + ($script:CadLisp -replace '\\', '/') + "`"))`r`n(princ)`r`n"), [Text.Encoding]::ASCII)
+  [IO.File]::WriteAllText((Join-Path $con 'SteveAI.lsp'), (";; Steve AI MCP Connect: lenh AI / STEVEAI`r`n(if (findfile `"" + ($script:CadLisp -replace '\\', '/') + "`") (load `"" + ($script:CadLisp -replace '\\', '/') + "`"))`r`n(princ)`r`n"), [Text.Encoding]::ASCII)
   $comp += "  <Components>`r`n    <RuntimeRequirements OS=`"Win64`" Platform=`"AutoCAD*`" SeriesMin=`"R22.0`" SeriesMax=`"R26.9`" />`r`n    <ComponentEntry AppName=`"SteveAILisp`" ModuleName=`"./Contents/SteveAI.lsp`" AppType=`"Lisp`" LoadOnAutoCADStartup=`"True`" />`r`n  </Components>`r`n"
-  $xml = "<?xml version=`"1.0`" encoding=`"utf-8`"?>`r`n<ApplicationPackage SchemaVersion=`"1.0`" AutodeskProduct=`"AutoCAD`" ProductType=`"Application`" Name=`"Steve AI`" Description=`"Steve AI Connect`" AppVersion=`"$($script:Version -replace '^v', '')`" Author=`"$($script:Author)`" ProductCode=`"{5B0D7D63-2C1E-4B4E-9F0B-6F3B1A7C9E21}`" UpgradeCode=`"{B7C2A1E4-88D3-4E7A-A6F5-0D1C2E3F4A55}`">`r`n  <CompanyDetails Name=`"$($script:Author)`" Url=`"$($script:RepoUrl)`" />`r`n$comp</ApplicationPackage>`r`n"
+  $xml = "<?xml version=`"1.0`" encoding=`"utf-8`"?>`r`n<ApplicationPackage SchemaVersion=`"1.0`" AutodeskProduct=`"AutoCAD`" ProductType=`"Application`" Name=`"Steve AI`" Description=`"Steve AI MCP Connect`" AppVersion=`"$($script:Version -replace '^v', '')`" Author=`"$($script:Author)`" ProductCode=`"{5B0D7D63-2C1E-4B4E-9F0B-6F3B1A7C9E21}`" UpgradeCode=`"{B7C2A1E4-88D3-4E7A-A6F5-0D1C2E3F4A55}`">`r`n  <CompanyDetails Name=`"$($script:Author)`" Url=`"$($script:RepoUrl)`" />`r`n$comp</ApplicationPackage>`r`n"
   [IO.File]::WriteAllText((Join-Path $script:AcadBundle 'PackageContents.xml'), $xml, $script:Utf8)
 }
 function Remove-AcadBundle { if ($env:STEVECAD_DRYRUN) { return }; if (Test-Path $script:AcadBundle) { Remove-Item $script:AcadBundle -Recurse -Force -ErrorAction SilentlyContinue } }
@@ -839,6 +867,9 @@ function Repair-CadAddon {
   if (-not (Test-Path ($script:CadMenu -replace '\.cuix$', '.mnl'))) { try { Write-CadLisp } catch {} }
   $st = Get-CadStatus
   $cads = @(@('zwcad', 'autocad') | Where-Object { $st[$_].ok })
+  # v1.12: the customer picks which software to connect; once a choice exists, only those get the commands and ribbon
+  $chosen = @(Get-Setting 'CadChosen' @())
+  if ($chosen.Count) { $cads = @($cads | Where-Object { $_ -in $chosen -or ($_ -eq 'zwcad' -and 'adscivil' -in $chosen) }) }
   if (-not $cads) { return }
   Set-Setting 'CadAddon' $cads
   foreach ($cad in $cads) {
@@ -894,7 +925,7 @@ function Update-RunningZwcad {
 
 # what support needs to know; no personal data (no e-mail, name, phone, drawing names)
 function Get-Diagnostics {
-  $o = @("Steve AI Connect $($script:Version)", "Windows $([Environment]::OSVersion.Version) 64-bit=$([Environment]::Is64BitOperatingSystem)")
+  $o = @("Steve AI MCP Connect $($script:Version)", "Windows $([Environment]::OSVersion.Version) 64-bit=$([Environment]::Is64BitOperatingSystem)")
   $st = Get-CadStatus; foreach ($c in $script:CadListAll) { $o += "CAD $c`: $($st[$c].info)" }
   $con = Get-Connections; foreach ($c in $script:ClientList) { $o += "AI $c`: $(@($con[$c]) -join ',')" }
   $o += "lisp=$(Test-Path $script:CadLisp) cuix=$(Test-Path $script:CadMenu) mnl=$(Test-Path ($script:CadMenu -replace '\.cuix$', '.mnl')) venv=$(Test-Path $script:VenvPy) server=$(Test-Path (Join-Path $script:ServerDir 'panel.py')) bundle=$(Test-Path $script:AcadBundle)"
@@ -1001,7 +1032,7 @@ function Install-Self {
     # copy over the old files instead of deleting the folder: the GUI (or a CAD-launched Steve AI)
     # may be running from it, and Windows will not delete a folder that is a process's current directory
     New-Item -ItemType Directory -Force $script:ToolDir | Out-Null
-    $items = 'app', 'CAD', 'server', 'kcs', 'templates', 'chat', 'revit', 'VERSION', 'README.md', 'LICENSE', 'NOTICE', 'Uninstall.cmd', 'Steve AI Connect.cmd'   # kcs: only in the release build
+    $items = 'app', 'CAD', 'server', 'kcs', 'templates', 'chat', 'revit', 'offline', 'VERSION', 'README.md', 'LICENSE', 'NOTICE', 'Uninstall.cmd', 'Steve AI Connect.cmd'   # kcs, offline: only in the release build
     Get-ChildItem $script:ToolDir -Force | Where-Object { $items -notcontains $_.Name } | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
     foreach ($i in $items) {
       $p = Join-Path $script:Root $i
@@ -1019,6 +1050,8 @@ function Install-Self {
   # (repair, advanced options, AI outside the CAD). Shortcuts of earlier versions are taken off the Desktop.
   $desk = [Environment]::GetFolderPath('Desktop')
   foreach ($n in "$($script:AppName).lnk", 'Steve AI.lnk') { Remove-Item (Join-Path $desk $n) -Force -ErrorAction SilentlyContinue }
+  # renamed in v1.12 (Steve AI MCP Connect -> Steve AI MCP Connect): no second shortcut with the old name
+  Remove-Item (Join-Path ([Environment]::GetFolderPath('Programs')) 'Steve AI MCP Connect.lnk') -Force -ErrorAction SilentlyContinue
   $lnks = @((Join-Path ([Environment]::GetFolderPath('Programs')) "$($script:AppName).lnk"))
   foreach ($l in $lnks) {
     $s = $sh.CreateShortcut($l)
@@ -1168,12 +1201,22 @@ function Invoke-Connect([string[]]$Cads, [string[]]$Clients, [bool]$Ads2026 = $f
 # Setup.exe without arguments (v1.10): installs everything without a window. Registration and the choice of assistant
 # happen later inside the CAD panel (view "Thiết lập"), so the person never has to use this tool's own window.
 # Returns @{ cads = @(@{ cad; label; id }); clients; errors }
-function Invoke-Setup {
+# What the picker in Setup.exe shows: every program found on this PC (also Revit), without installing anything.
+# Returns @(@{ cad; label; info; running })
+function Get-DetectedSoftware {
+  $st = Get-CadStatus
+  return @(foreach ($c in $script:CadListAll) {
+    if ($st[$c].ok) { @{ cad = $c; label = [string]$script:CadLabel[$c]; info = [string]$st[$c].info; running = [bool]@(Get-CadProcess $c).Count } }
+  })
+}
+function Invoke-Setup([string[]]$Only = @()) {
   $script:NoAsk = $true; $script:ConfirmSink = { param($q) $true }   # running Setup.exe is the consent (e.g. Python from winget)
   Write-Log 'Đang chép chương trình…' 'title'
   Install-Self
   $st = Get-CadStatus
   $cads = @($script:CadListAll | Where-Object { $st[$_].ok })
+  # the customer ticked what to connect (Setup.exe); without a list (old command lines) it is every program found
+  if ($Only.Count) { $cads = @($cads | Where-Object { $_ -in $Only }); if (-not $env:STEVECAD_DRYRUN) { Set-Setting 'CadChosen' $cads } }
   $res = @{ cads = @(); clients = @(); errors = 0 }
   # found CADs are listed first: a later failure in the steps below must not make the window say there is no CAD
   $res.cads = @(foreach ($c in $cads) { try { $l = Get-CadLauncher $c; if ($l) { @{ cad = $c; label = [string]$l.label; id = [string]$l.id } } } catch {} })

@@ -262,7 +262,7 @@ class ChatForm : Form
                     int i = o.IndexOf('{');
                     if (i >= 0) res = json.Deserialize<Dictionary<string, object>>(o.Substring(i));
                     if (res != null && res.ContainsKey("error")) { err = (string)res["error"]; res = null; }
-                    else if (res == null) err = "Chưa mở được trợ lý AI. Xem thông báo vừa hiện, hoặc mở Steve AI Connect để kết nối.";
+                    else if (res == null) err = "Chưa mở được trợ lý AI. Xem thông báo vừa hiện, hoặc mở Steve AI MCP Connect để kết nối.";
                 }
             }
             catch (Exception ex) { err = ex.Message; }
@@ -349,7 +349,7 @@ class ChatForm : Form
     {
         string home = Path.Combine(LocalData, "SteveCADConnect");
         string py = Path.Combine(home, @"venv\Scripts\python.exe"), script = Path.Combine(home, @"server\panel.py");
-        if (!File.Exists(py) || !File.Exists(script)) throw new Exception("chưa kết nối. Mở Steve AI Connect, bước 1, bấm Kết nối tự động.");
+        if (!File.Exists(py) || !File.Exists(script)) throw new Exception("chưa kết nối. Mở Steve AI MCP Connect, bước 1, bấm Kết nối tự động.");
         var si = new ProcessStartInfo(py, "-I \"" + script + "\" --cad " + cad + " --pid " + cadPid);
         si.UseShellExecute = false; si.CreateNoWindow = true; si.RedirectStandardInput = true; si.RedirectStandardOutput = true; si.StandardOutputEncoding = Encoding.UTF8;
         var p = Process.Start(si); tools = p;

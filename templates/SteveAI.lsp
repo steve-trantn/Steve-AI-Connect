@@ -1,6 +1,6 @@
 ;; ========================================================
 ;; Steve AI - lenh mo tro ly AI tu ZWCAD / AutoCAD.
-;; File nay do Steve AI Connect tao va tu nap (Startup Suite).
+;; File nay do Steve AI MCP Connect tao va tu nap (Startup Suite).
 ;; Ho tro: Steve Tran | 0987 779 228
 ;;
 ;;   AI               lenh tat: mo ngay tro ly AI mac dinh
@@ -9,8 +9,8 @@
 ;;   STEVEAI-CLAUDE / STEVEAI-CODEX / STEVEAI-GEMINI
 ;;   STEVEAI-SKILL    chon mot skill roi mo AI chay skill do
 ;;   AI-<SKILL>       chay ngay mot skill, vi du AI-CONG-3D
-;;   STEVECAD         mo Steve AI Connect (ket noi, danh sach tool)
-;;   STEVEAI-SHARE / STEVEAI-FEATURE / STEVEAI-DIAG / STEVEAI-UPDATE / STEVEAI-OPTIONS   mo thang muc do trong Steve AI Connect
+;;   STEVECAD         mo Steve AI MCP Connect (ket noi, danh sach tool)
+;;   STEVEAI-SHARE / STEVEAI-FEATURE / STEVEAI-DIAG / STEVEAI-UPDATE / STEVEAI-OPTIONS   mo thang muc do trong Steve AI MCP Connect
 ;;   Tab ribbon "Steve AI" (file SteveAI.cuix) duoc nap tu dong.
 ;; ========================================================
 (setq *steveai-launcher* "@LAUNCHER@")
@@ -67,7 +67,7 @@
 )
 (defun steveai-window (client skill / args)
   (if (not (findfile *steveai-launcher*))
-    (princ "\nSteve AI: khong thay bo mo AI. Mo Steve AI Connect va bam Ket noi lai.")
+    (princ "\nSteve AI: khong thay bo mo AI. Mo Steve AI MCP Connect va bam Ket noi lai.")
     (progn
       (setq args "")
       (if client (setq args (strcat args " -Client " client)))
@@ -114,8 +114,8 @@
 ;; part: home | share | feature | diag (report a problem) | help | update | options. A window that is already open is reused.
 (defun steveai-open-part (part)
   (if (findfile *steveai-connect*)
-    (progn (steveai-ps *steveai-connect* (strcat " -Open " part)) (princ "\nSteve AI: dang mo Steve AI Connect..."))
-    (princ "\nSteve AI: khong thay Steve AI Connect. Cai lai tu GitHub steve-trantn/Steve-AI-Connect.")
+    (progn (steveai-ps *steveai-connect* (strcat " -Open " part)) (princ "\nSteve AI: dang mo Steve AI MCP Connect..."))
+    (princ "\nSteve AI: khong thay Steve AI MCP Connect. Cai lai tu GitHub steve-trantn/Steve-AI-Connect.")
   )
   (princ)
 )
@@ -170,7 +170,7 @@
   (vl-catch-all-apply 'steveai-menu nil)
 )
 
-;; New version of Steve AI Connect: once per CAD session, a hidden check that shows a small notice when there is one
+;; New version of Steve AI MCP Connect: once per CAD session, a hidden check that shows a small notice when there is one
 ;; (app\SteveAINotify.ps1 asks GitHub at most every 30 minutes and shows one notice at a time).
 (defun steveai-update-notice ( / f)
   (if (and (not (and vl-bb-ref (vl-bb-ref '*steveai-notice*)))
