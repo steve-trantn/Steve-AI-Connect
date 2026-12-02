@@ -1,7 +1,7 @@
 
 ## Revit: server `revit`
 
-Điều khiển Revit đang mở qua add-in Steve AI MCP Connect (cầu nối trong Revit) bằng Steve CAD MCP. Đơn vị vào/ra: chiều dài **mm**, diện tích m², thể tích m³, góc độ.
+Điều khiển Revit đang mở qua add-in Steve AI Connect (cầu nối trong Revit) bằng Steve CAD MCP. Đơn vị vào/ra: chiều dài **mm**, diện tích m², thể tích m³, góc độ.
 
 - **Bắt đầu:** `info` (dự án, đơn vị, view đang mở). "Phần tử này / đang chọn" → `get_selection`. Nhiều Revit cùng mở → `use_revit`.
 - **Đọc:** `list_documents`, `list_levels`, `list_views`, `list_categories` (xem có gì và bao nhiêu), `list_elements` (bắt buộc có bộ lọc: category, level, type, `where` theo tham số; có phân trang), `get_element` (toàn bộ tham số), `list_types`, `list_rooms`, `list_schedules`, `get_schedule`, `list_sheets`, `list_links`, `list_warnings`, `screenshot`

@@ -1,4 +1,4 @@
-﻿# Steve AI MCP Connect - update from GitHub Releases, and the "đề xuất tính năng" dialog. Dot-source after gui.ps1's helpers.
+﻿# Steve AI Connect - update from GitHub Releases, and the "đề xuất tính năng" dialog. Dot-source after gui.ps1's helpers.
 # The check only reads the public release page (no personal data is sent). The Setup.exe is run only when it comes
 # from this repository's releases AND its SHA-256 matches the one GitHub publishes.
 $script:UpdateApi = 'https://api.github.com/repos/steve-trantn/Steve-AI-Connect/releases/latest'
@@ -80,7 +80,7 @@ function Set-NoticeLater([string]$tag, [datetime]$now = (Get-Date)) { Set-Settin
 
 # ---------- GUI ----------
 function Show-Update($rel) {
-  $d = New-SmallDialog 'Cập nhật Steve AI MCP Connect' 480 372
+  $d = New-SmallDialog 'Cập nhật Steve AI Connect' 480 372
   $u1 = Put (New-Label "Có bản mới $($rel.tag)" $Fnt.h2 $Pal.text) 20 14 440 26
   $u2 = Put (New-Label "Bạn đang dùng $($script:Version). Cấu hình và đăng ký được giữ nguyên." $Fnt.n $Pal.muted) 20 42 440 20
   $tb = Put (New-Object Windows.Forms.TextBox) 20 70 440 176; $tb.Multiline = $true; $tb.ReadOnly = $true; $tb.ScrollBars = 'Vertical'; $tb.TabStop = $false
@@ -294,7 +294,7 @@ function Show-Report {
   $form.Cursor = 'WaitCursor'
   try {
     foreach ($l in ((Get-Diagnostics) -split '\r?\n')) { $x = Protect-Text $l; if (-not $x) { continue }; if ($x -match '^loi: ') { $rs.errs += $x } else { $rs.diag += $x } }
-  } catch { $rs.diag = @("Steve AI MCP Connect $($script:Version)", "Không đọc được chẩn đoán: $(Protect-Text $_.Exception.Message)") } finally { $form.Cursor = 'Default' }
+  } catch { $rs.diag = @("Steve AI Connect $($script:Version)", "Không đọc được chẩn đoán: $(Protect-Text $_.Exception.Message)") } finally { $form.Cursor = 'Default' }
   $r1 = Put (New-Label 'Bạn đang làm gì thì gặp lỗi?' $Fnt.h2 $Pal.text) 20 14 480 26
   $r2 = Put (New-Label 'Ví dụ: "Bấm Bóc khối lượng trong ZWCAD 2026, khung chat báo...". Đừng ghi thông tin mật của dự án.' $Fnt.s $Pal.muted) 20 42 480 34
   $mk = { param($max) $b = New-Object Windows.Forms.TextBox; $b.BackColor = $Pal.input; $b.ForeColor = $Pal.text; $b.BorderStyle = 'FixedSingle'; $b.MaxLength = $max; $b }
@@ -339,7 +339,7 @@ function Show-Help {
   $hs = @{ next = '' }
   $h1 = Put (New-Label 'Các lệnh trong ZWCAD / AutoCAD' $Fnt.h2 $Pal.text) 20 14 420 26
   $ctl = @($h1); $y = 48
-  foreach ($c in @(@('AI', 'Mở khung chat với trợ lý AI'), @('STEVEAI', 'Chọn trợ lý (Claude / Codex / Gemini) rồi mở'), @('STEVEAI-SKILL', 'Chạy một skill, ví dụ dựng cống 3D'), @('STEVECAD', 'Mở Steve AI MCP Connect: kết nối, danh sách tool'), @('STEVEAI-UPDATE', 'Kiểm tra bản mới'))) {
+  foreach ($c in @(@('AI', 'Mở khung chat với trợ lý AI'), @('STEVEAI', 'Chọn trợ lý (Claude / Codex / Gemini) rồi mở'), @('STEVEAI-SKILL', 'Chạy một skill, ví dụ dựng cống 3D'), @('STEVECAD', 'Mở Steve AI Connect: kết nối, danh sách tool'), @('STEVEAI-UPDATE', 'Kiểm tra bản mới'))) {
     $ctl += Put (New-Label $c[0] $Fnt.b $Pal.accent) 20 $y 136 20; $ctl += Put (New-Label $c[1] $Fnt.n $Pal.text) 160 $y 290 20; $y += 26
   }
   $ctl += Put (New-Label 'Gõ yêu cầu bằng tiếng Việt trong khung chat, ví dụ: "đếm block theo layer". AI sửa bản vẽ thì gõ U hoặc UNDO để hoàn tác.' $Fnt.s $Pal.muted) 20 184 420 36
@@ -364,7 +364,7 @@ function Show-Help {
 function Show-Feature {
   $d = New-SmallDialog 'Đề xuất tính năng' 480 496
   $fs = @{ busy = $false }
-  $f1 = Put (New-Label 'Bạn muốn Steve AI MCP Connect làm thêm việc gì?' $Fnt.h2 $Pal.text) 20 14 440 26
+  $f1 = Put (New-Label 'Bạn muốn Steve AI Connect làm thêm việc gì?' $Fnt.h2 $Pal.text) 20 14 440 26
   $f2 = Put (New-Label 'Nội dung gửi thẳng tới Steve Tran. Đừng ghi thông tin mật của dự án.' $Fnt.s $Pal.muted) 20 42 440 18
   $l1 = Put (New-Label 'Loại' $Fnt.s $Pal.muted) 20 68 210 18; $cKind = Put (New-Combo) 20 87 214 28
   foreach ($t0 in 'Tính năng mới', 'Cải tiến tính năng có sẵn', 'Báo lỗi') { [void]$cKind.Items.Add($t0) }; $cKind.SelectedIndex = 0

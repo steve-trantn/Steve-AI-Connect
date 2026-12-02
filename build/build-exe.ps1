@@ -1,13 +1,13 @@
 ﻿<#
 .SYNOPSIS
-  Đóng gói Steve AI MCP Connect thành MỘT file exe để gửi cho người khác:
+  Đóng gói Steve AI Connect thành MỘT file exe để gửi cho người khác:
     dist\Steve-AI-Connect-Setup-<version>.exe
   Dùng trình biên dịch C# có sẵn trong Windows (.NET Framework 4.x), không cần cài thêm gì.
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File build\build-exe.ps1
 #>
 param([switch]$NoRegister,   # -NoRegister: test exe while $script:RegisterUrl is still empty
-      [switch]$Full,         # -Full: Setup for NEW customers, with the libraries and the Python installer inside (about 80 MB): dist\Steve-AI-MCP-Connect-<ver>-Full.exe
+      [switch]$Full,         # -Full: Setup for NEW customers, with the libraries and the Python installer inside (about 80 MB): dist\Steve-AI-Connect-Full-<ver>.exe
       [string]$Kcs = '')     # folder of the private Steve-AI-KCS repository: its stevekcs package goes into the payload as kcs\
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
@@ -110,7 +110,7 @@ try {
   $src = Join-Path $work 'SteveCADSetup.cs'
   [IO.File]::WriteAllText($src, ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'SteveCADSetup.cs')).Replace('@VERSION@', $num)), (New-Object Text.UTF8Encoding $true))
   # the small one keeps the old file name: installs before v1.12 look for Steve-AI-Connect-Setup-v*.exe when they update
-  $out = Join-Path $dist $(if ($Full) { "Steve-AI-MCP-Connect-$ver-Full.exe" } else { "Steve-AI-Connect-Setup-$ver.exe" })
+  $out = Join-Path $dist $(if ($Full) { "Steve-AI-Connect-Full-$ver.exe" } else { "Steve-AI-Connect-Setup-$ver.exe" })
   $cscArgs = @('/nologo', '/target:winexe', '/optimize+', '/platform:anycpu', "/out:$out", "/win32icon:$ico",
                "/resource:$zip,payload.zip", "/reference:$fw\System.IO.Compression.dll", "/reference:$fw\System.IO.Compression.FileSystem.dll",
                '/reference:System.Windows.Forms.dll', '/reference:System.Drawing.dll', "/reference:$fw\System.Web.Extensions.dll", $src)

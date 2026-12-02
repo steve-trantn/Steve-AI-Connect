@@ -30,7 +30,7 @@ const Ui = typeof document === 'undefined' ? null : (() => {
   const field = (label, input) => el('label', { className: 'uf' }, label, input);
   const mail = () => el('input', { type: 'email', maxLength: 120, value: ctx ? ctx.email : '' });
   const okMail = v => /^[A-Za-z0-9][A-Za-z0-9._%+\-]*@[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}$/.test(v.trim());
-  const outside = part => btn('Mở Steve AI MCP Connect', () => post({ t: 'connect', part }));
+  const outside = part => btn('Mở Steve AI Connect', () => post({ t: 'connect', part }));
   // one send at a time; the buttons stay off until the answer is there
   async function busy(buttons, text, fn) {
     for (const b of buttons) b.disabled = true;
@@ -215,7 +215,7 @@ const Ui = typeof document === 'undefined' ? null : (() => {
       const go = btn('Bắt đầu chat', () => { hide(); post({ t: 'reinfo' }); }, ready ? 'pri' : '');
       go.disabled = !ready;
       parts.push(el('div', { className: 'ubtn' }, go));
-      const adv = el('button', { className: 'ulink', textContent: `Tùy chọn nâng cao (cửa sổ Steve AI MCP Connect) · ${st.version}` });
+      const adv = el('button', { className: 'ulink', textContent: `Tùy chọn nâng cao (cửa sổ Steve AI Connect) · ${st.version}` });
       adv.onclick = () => post({ t: 'connect', part: 'home' });
       parts.push(adv);
       body.replaceChildren(...parts);

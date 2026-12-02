@@ -1,4 +1,4 @@
-﻿# Steve AI MCP Connect - started hidden by SteveAI.lsp when a CAD (ZWCAD, ADSCivil, AutoCAD, Civil 3D) opens: asks GitHub
+﻿# Steve AI Connect - started hidden by SteveAI.lsp when a CAD (ZWCAD, ADSCivil, AutoCAD, Civil 3D) opens: asks GitHub
 # whether there is a newer release and, when there is, shows a small notice in the bottom right corner of the screen
 # with "Cập nhật ngay" (download, check SHA-256, run the Setup) and "Để sau" (not again today). No network: nothing shown.
 param([string]$Cad = '', [switch]$Show)   # -Show: tests / support, skip the 30-minute limit
@@ -42,7 +42,7 @@ namespace SteveAI {
     $l.Font = New-Object Drawing.Font 'Segoe UI', $size, $(if ($bold) { [Drawing.FontStyle]::Bold } else { [Drawing.FontStyle]::Regular })
     $l.SetBounds($x, $y, $w, $h); $f.Controls.Add($l); return $l
   }
-  [void](Add-Text "Steve AI MCP Connect có bản mới $($rel.tag)" 16 12 348 24 11 $fg $true)
+  [void](Add-Text "Steve AI Connect có bản mới $($rel.tag)" 16 12 348 24 11 $fg $true)
   [void](Add-Text "Bạn đang dùng $($script:Version). Cấu hình và đăng ký được giữ nguyên." 16 38 348 20 9 $mut $false)
   # the first points of the release notes, each by its bold title when it has one ("**Kiểm tra KCS ...:** ...")
   $news = $rel.notes   # only the "Mới trong ..." section when the notes have one, not the general part below it

@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Cài / gỡ add-in Steve AI MCP Connect cho Revit.
+  Cài / gỡ add-in Steve AI Connect cho Revit.
     -List        liệt kê Revit đã cài và trạng thái add-in
     -Install     chép SteveRevit.dll và viết SteveRevit.addin cho từng bản Revit (hoặc -Year 2025)
     -Uninstall   gỡ add-in

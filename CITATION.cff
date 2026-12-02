@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "Nếu bạn dùng lại hoặc dựa trên công cụ này, vui lòng ghi nguồn như sau. / If you use or build on this tool, please cite it as below."
-title: "Steve AI MCP Connect"
+title: "Steve AI Connect"
 abstract: "Kết nối ZWCAD, AutoCAD, ADSCivil với Claude, ChatGPT (Codex), Gemini qua MCP; trợ lý Steve AI làm việc trực tiếp trên bản vẽ."
 type: software
 authors:

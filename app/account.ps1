@@ -1,4 +1,4 @@
-﻿# Steve AI MCP Connect - one-time registration / login (email code). Dot-source after core.ps1.
+﻿# Steve AI Connect - one-time registration / login (email code). Dot-source after core.ps1.
 # The only data sent: email, name, phone, the two consent ticks and the tool version. After that nothing is
 # sent any more: a registered PC works offline. Server side: register\Code.gs.
 $script:TrialDays = 7

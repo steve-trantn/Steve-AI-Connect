@@ -1,4 +1,4 @@
-﻿# Steve AI MCP Connect - work behind the panels inside the CAD (help, report, feature request, share a skill, update check).
+﻿# Steve AI Connect - work behind the panels inside the CAD (help, report, feature request, share a skill, update check).
 # Called by chat\SteveAIChat.cs: one JSON request {op, ...} on stdin, one JSON answer on stdout. No window is opened.
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'core.ps1')
@@ -13,7 +13,7 @@ if ($env:STEVECAD_DRYRUN -and $env:STEVECAD_TESTMOCK -and (Test-Path -LiteralPat
 function Out-Answer($o) {
   $b = $utf8.GetBytes(($o | ConvertTo-Json -Depth 6 -Compress)); $s = [Console]::OpenStandardOutput(); $s.Write($b, 0, $b.Length); $s.Flush()
 }
-function Assert-Access { if (-not (Test-AccessOk)) { throw 'Cần đăng ký một lần (miễn phí). Bấm Mở Steve AI MCP Connect để đăng ký.' } }
+function Assert-Access { if (-not (Test-AccessOk)) { throw 'Cần đăng ký một lần (miễn phí). Bấm Mở Steve AI Connect để đăng ký.' } }
 function Get-OwnSkill([string]$name) {
   $s = @(Get-OwnSkills | Where-Object { $_.name -ceq $name })[0]
   if (-not $s) { throw 'Không thấy skill này nữa. Đóng rồi mở lại.' }

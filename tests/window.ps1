@@ -154,7 +154,7 @@ $script:RegisterUrl = 'http://127.0.0.1:8767/'
     { param($u) if ($u.msg.Text -notlike '*Đã gửi*') { throw $u.msg.Text }; $u.go.PerformClick() }, { param($u) if ($u.msg.Text -notlike '*đã gửi rồi*') { throw $u.msg.Text } }) 'RepUi'
   $z = Feat; if ($z.Count -ne 2) { throw "dòng $($z.Count)" }; $r = $z[1]
   if ($r[4] -ne 'Báo lỗi' -or $r[6] -notlike 'Báo lỗi: Bấm bóc*' -or $r[7] -cne $script:pvT.Trim()) { throw "khác: $($r[7])" }
-  if ($r[7] -match 'mat\.dwg|ong@x|DuAn' -or $r[7] -notlike '*Lỗi gần đây*' -or $r[7] -notlike '*--- Chẩn đoán ---*Steve AI MCP Connect v*') { throw $r[7] }
+  if ($r[7] -match 'mat\.dwg|ong@x|DuAn' -or $r[7] -notlike '*Lỗi gần đây*' -or $r[7] -notlike '*--- Chẩn đoán ---*Steve AI Connect v*') { throw $r[7] }
   if (Get-Setting 'ReportDraft' '') { throw 'còn nháp' } }
 & $try 'BÁO LỖI bỏ tích thì không kèm' { Drive { Show-Report } @({ param($u) $u.say.Text = 'abc'; $u.kD.Checked = $false; if ($u.pv.Text -like '*--- Chẩn đoán*') { throw 'còn' } }) 'RepUi' }
 & $try 'BÁO LỖI dài: rút gọn đúng 3000' { $t = Get-ReportText ('x' * 1200) @(1..200 | ForEach-Object { "dòng chẩn đoán $_" }) @('loi: a'); if ($t.Length -gt 3000 -or $t -notlike '*đã rút gọn)' -or $t -notlike '*loi: a*') { throw $t.Length } }

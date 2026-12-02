@@ -1,4 +1,4 @@
-﻿// Steve AI MCP Connect - Setup.exe
+﻿// Steve AI Connect - Setup.exe
 // One file to send to other people. It carries the whole tool (payload.zip, embedded resource),
 // unpacks it into %LOCALAPPDATA%\SteveCADConnect\tool (per user, no admin rights) and installs everything without
 // the tool's window (v1.10: app\SteveCADConnect.ps1 -Setup). Registration and the AI assistant are set up inside the CAD.
@@ -17,10 +17,10 @@ using System.Web.Script.Serialization;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("Steve AI MCP Connect")]
-[assembly: AssemblyDescription("Cài đặt Steve AI MCP Connect: nối ZWCAD, AutoCAD, ADSCivil với Claude, ChatGPT, Gemini")]
+[assembly: AssemblyTitle("Steve AI Connect")]
+[assembly: AssemblyDescription("Cài đặt Steve AI Connect: nối ZWCAD, AutoCAD, ADSCivil với Claude, ChatGPT, Gemini")]
 [assembly: AssemblyCompany("Steve Tran")]
-[assembly: AssemblyProduct("Steve AI MCP Connect")]
+[assembly: AssemblyProduct("Steve AI Connect")]
 [assembly: AssemblyCopyright("© 2026 Steve Tran · 0987 779 228")]
 [assembly: AssemblyVersion("@VERSION@.0")]
 [assembly: AssemblyFileVersion("@VERSION@.0")]
@@ -89,8 +89,8 @@ static class Program
         catch (Exception ex)
         {
             if (splash != null) splash.Hide();
-            MessageBox.Show("Không cài được Steve AI MCP Connect:\n\n" + ex.Message + "\n\nCần hỗ trợ: " + Contact,
-                "Steve AI MCP Connect", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show("Không cài được Steve AI Connect:\n\n" + ex.Message + "\n\nCần hỗ trợ: " + Contact,
+                "Steve AI Connect", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
         finally { if (splash != null) splash.Close(); }
@@ -121,7 +121,7 @@ static class Program
     static List<string> PickSoftware(List<Dictionary<string, object>> found)
     {
         var f = new Form();
-        f.Text = "Steve AI MCP Connect"; f.StartPosition = FormStartPosition.CenterScreen; f.FormBorderStyle = FormBorderStyle.FixedDialog;
+        f.Text = "Steve AI Connect"; f.StartPosition = FormStartPosition.CenterScreen; f.FormBorderStyle = FormBorderStyle.FixedDialog;
         f.MaximizeBox = false; f.MinimizeBox = false; f.AutoScaleMode = AutoScaleMode.Dpi; f.BackColor = Color.White; f.TopMost = true;
         try { f.Icon = Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location); } catch { }
         var h = new Label(); h.Font = new Font("Segoe UI Semibold", 13f); h.Text = "Chọn phần mềm muốn kết nối với AI"; h.SetBounds(22, 18, 470, 30); f.Controls.Add(h);
@@ -200,7 +200,7 @@ static class Program
         }
         catch { }
         var f = new Form();
-        f.Text = "Steve AI MCP Connect " + ver; f.StartPosition = FormStartPosition.CenterScreen; f.FormBorderStyle = FormBorderStyle.FixedDialog;
+        f.Text = "Steve AI Connect " + ver; f.StartPosition = FormStartPosition.CenterScreen; f.FormBorderStyle = FormBorderStyle.FixedDialog;
         f.MaximizeBox = false; f.MinimizeBox = false; f.AutoScaleMode = AutoScaleMode.Dpi; f.BackColor = Color.White; f.TopMost = true;
         try { f.Icon = Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location); } catch { }
         int y = 18;
@@ -231,7 +231,7 @@ static class Program
                     si.UseShellExecute = false; si.CreateNoWindow = true; si.RedirectStandardInput = true;
                     Process.Start(si).StandardInput.Close();
                 }
-                catch (Exception ex) { MessageBox.Show(ex.Message, "Steve AI MCP Connect"); }
+                catch (Exception ex) { MessageBox.Show(ex.Message, "Steve AI Connect"); }
                 f.Close();
             };
             f.Controls.Add(b); y += 42;
@@ -254,11 +254,11 @@ static class Program
     {
         var f = new Form();
         f.FormBorderStyle = FormBorderStyle.None; f.StartPosition = FormStartPosition.CenterScreen;
-        f.ShowInTaskbar = true; f.Text = "Steve AI MCP Connect"; f.TopMost = true;
+        f.ShowInTaskbar = true; f.Text = "Steve AI Connect"; f.TopMost = true;
         f.BackColor = Color.FromArgb(15, 23, 42); f.AutoScaleMode = AutoScaleMode.Dpi;
         f.ClientSize = new Size(440, 120);
         try { f.Icon = Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location); } catch { }
-        var t1 = new Label(); t1.Text = "Steve AI MCP Connect"; t1.ForeColor = Color.White; t1.Font = new Font("Segoe UI Semibold", 14f);
+        var t1 = new Label(); t1.Text = "Steve AI Connect"; t1.ForeColor = Color.White; t1.Font = new Font("Segoe UI Semibold", 14f);
         t1.SetBounds(24, 18, 400, 32); t1.BackColor = Color.Transparent;
         var t2 = new Label(); t2.Text = "Đang cài đặt…"; t2.ForeColor = Color.FromArgb(255, 196, 0);
         t2.Font = new Font("Segoe UI", 10f); t2.SetBounds(26, 56, 400, 24); t2.BackColor = Color.Transparent;

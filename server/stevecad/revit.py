@@ -31,7 +31,7 @@ Pt = Annotated[list[float], Field(min_length=2, max_length=3, description="[x, y
 Ids = Annotated[list[int], Field(description="Element ids (from list_elements / get_selection)")]
 Doc = Annotated[str | None, Field(description="Title of another open document (list_documents). Empty = active")]
 
-INSTRUCTIONS = """Điều khiển Revit đang mở trên máy người dùng (Steve CAD MCP, qua add-in Steve AI MCP Connect).
+INSTRUCTIONS = """Điều khiển Revit đang mở trên máy người dùng (Steve CAD MCP, qua add-in Steve AI Connect).
 - Luôn đọc dữ liệu thật bằng tool (info, list_levels, list_categories, list_elements, get_selection) trước khi trả lời về mô hình.
 - "Các đối tượng này/đang chọn" = get_selection. Đơn vị vào/ra: chiều dài mm, diện tích m2, thể tích m3, góc độ.
 - Mô hình lớn: luôn lọc list_elements theo category/level; xem list_categories trước. Mã phần tử (id) là số nguyên.
@@ -107,7 +107,7 @@ def _pick_pid() -> int:
     if _pinned and _pinned in pids:
         return _pinned
     if not pids:
-        raise ToolError("Không thấy Revit có add-in Steve AI MCP Connect. Nhờ người dùng mở Revit (và bấm "
+        raise ToolError("Không thấy Revit có add-in Steve AI Connect. Nhờ người dùng mở Revit (và bấm "
                         "\"Always Load\" khi Revit hỏi về add-in lần đầu). Chưa cài add-in thì chạy lại Setup "
                         "hoặc liên hệ Steve Tran, 0987 779 228.")
     if len(pids) > 1:

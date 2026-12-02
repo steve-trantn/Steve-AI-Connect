@@ -1,4 +1,4 @@
-﻿# Steve AI MCP Connect - giao diện (WinForms). Dot-sourced by SteveCADConnect.ps1 after core.ps1.
+﻿# Steve AI Connect - giao diện (WinForms). Dot-sourced by SteveCADConnect.ps1 after core.ps1.
 # Three pages:
 #   Bắt đầu        - daily use: start a CAD (pick the version when several are installed), open Steve AI
 #   Kết nối        - one-time setup: which CAD talks to which assistant, log
@@ -68,7 +68,7 @@ $Url = @{ claude = 'https://claude.ai/download'; claudecode = 'https://claude.co
 # badge colours (initials on a rounded square), same as the ribbon icons in CAD
 $Badge = @{
   zwcad = @('ZW', (Rgb 0 120 200), [Drawing.Color]::White); autocad = @('A', (Rgb 196 40 48), [Drawing.Color]::White)
-  adscivil = @('ADS', (Rgb 255 196 0), (Rgb 17 24 39))
+  adscivil = @('ADS', (Rgb 255 196 0), (Rgb 17 24 39)); revit = @('R', (Rgb 0 96 168), [Drawing.Color]::White)
   claude = @('C', (Rgb 204 120 92), [Drawing.Color]::White); claudecode = @('CC', (Rgb 204 120 92), [Drawing.Color]::White)
   codex = @('GPT', (Rgb 16 163 127), [Drawing.Color]::White); gemini = @('G', (Rgb 66 133 244), [Drawing.Color]::White)
 }
@@ -248,7 +248,7 @@ function New-SmallDialog([string]$title, [int]$w, [int]$h) {
 }
 function Show-Coffee {
   $d = New-SmallDialog 'Mời Steve ly cà phê' 380 590
-  $t1 = Put (New-Label 'Steve AI MCP Connect miễn phí cho mọi người.' $Fnt.b $Pal.text) 20 16 340 22
+  $t1 = Put (New-Label 'Steve AI Connect miễn phí cho mọi người.' $Fnt.b $Pal.text) 20 16 340 22
   $t2 = Put (New-Label 'Nếu công cụ giúp ích cho công việc của bạn, có thể mời Steve một ly cà phê để có thêm động lực làm tiếp. Cảm ơn bạn!' $Fnt.n $Pal.muted) 20 40 340 56
   $qrFile = Join-Path $PSScriptRoot 'donate-qr.png'
   $pb = Put (New-Object Windows.Forms.PictureBox) 80 102 220 220; $pb.SizeMode = 'Zoom'; $pb.BackColor = [Drawing.Color]::White
@@ -264,7 +264,7 @@ function Show-Coffee {
   if ($pb.Image) { $pb.Image.Dispose() }
 }
 # credit text people paste when they reuse or share the tool (Apache 2.0 asks them to keep the NOTICE)
-function Get-CreditText { "Dựa trên Steve AI MCP Connect $($script:Version) của Steve Tran - $($script:RepoUrl) (giấy phép Apache 2.0)." }
+function Get-CreditText { "Dựa trên Steve AI Connect $($script:Version) của Steve Tran - $($script:RepoUrl) (giấy phép Apache 2.0)." }
 function Show-About {
   $d = New-SmallDialog 'Giới thiệu & ghi nguồn' 480 318
   $logo2 = Put (New-Object Windows.Forms.PictureBox) 20 18 44 44; $logo2.SizeMode = 'Zoom'; try { $logo2.Image = (New-AppIcon).ToBitmap() } catch {}
@@ -289,7 +289,7 @@ $menu = New-Object Windows.Forms.ContextMenuStrip; $menu.Font = $Fnt.n; $menu.Sh
 $menu.BackColor = $Pal.surface; $menu.ForeColor = $Pal.text
 $mi26 = New-Object Windows.Forms.ToolStripMenuItem 'ADSCivil 2026: tự nạp trợ lý ADSAI khi khởi động'; $mi26.CheckOnClick = $true
 $miScript = New-Object Windows.Forms.ToolStripMenuItem 'Cho AI chạy script Python trong ZWCAD/AutoCAD (nâng cao)'; $miScript.CheckOnClick = $true
-$bUninstall = New-Object Windows.Forms.ToolStripMenuItem 'Gỡ cài đặt Steve AI MCP Connect…'
+$bUninstall = New-Object Windows.Forms.ToolStripMenuItem 'Gỡ cài đặt Steve AI Connect…'
 $miConn = New-Object Windows.Forms.ToolStripMenuItem 'Kết nối từng mục, kiểm tra, ngắt kết nối, nhật ký…'
 $miConn.ForeColor = $Pal.text; [void]$menu.Items.Add($miConn); [void]$menu.Items.Add((New-Object Windows.Forms.ToolStripSeparator))
 $miConn.add_Click({ $menu.Close(); Show-Page 'conn' })
@@ -300,7 +300,7 @@ $miTrust.add_Click({ Set-Trust ([bool]$miTrust.Checked) })
 function Set-Trust([bool]$on) {
   Set-Setting 'TrustAcad' $on; $miTrust.Checked = $on
   $done = Set-AcadTrust $on
-  if (-not $done) { [void][Windows.Forms.MessageBox]::Show($form, 'AutoCAD / Civil 3D đang mở. Đóng hết rồi mở lại Steve AI MCP Connect để áp dụng.', $script:AppName, 'OK', 'Information') }
+  if (-not $done) { [void][Windows.Forms.MessageBox]::Show($form, 'AutoCAD / Civil 3D đang mở. Đóng hết rồi mở lại Steve AI Connect để áp dụng.', $script:AppName, 'OK', 'Information') }
 }
 $miTerm = New-Object Windows.Forms.ToolStripMenuItem 'Mở Steve AI bằng cửa sổ terminal (kiểu cũ)'; $miTerm.CheckOnClick = $true; $miTerm.ForeColor = $Pal.text
 $miTerm.Checked = [bool](Get-Setting 'UseTerminal' $false); [void]$menu.Items.Add($miTerm)
@@ -414,23 +414,30 @@ function Show-Step([int]$n) {
 
 # ---------- step 1: connect everything in one click ----------
 $s1 = $stepPg[1]
-Add-StepTitle $s1 'Nối phần mềm CAD với trợ lý AI' 'Chỉ cần làm một lần. Công cụ đã tự tìm các phần mềm có trên máy bạn: chỉ việc bấm “Kết nối tự động”.'
-function New-ListCard($p, $title, $x, $keys, $labels) {
+Add-StepTitle $s1 'Steve AI MCP Connect' 'Tích phần mềm cần dùng với AI rồi bấm “Kết nối”. Chỉ cần làm một lần; muốn thêm phần mềm khác thì quay lại đây.'
+function New-ListCard($p, $title, $x, $keys, $labels, [switch]$Check) {
   $cd = New-Card $p $x 74 360 158
   $cap = Put (New-Label $title.ToUpper() $Fnt.cap $Pal.muted) 14 10 330 18; $cd.inner.Controls.Add($cap)
   $rows = @{}; $y = 34
   foreach ($k2 in $keys) {
-    $pic = Put (New-Pic $null) 14 $y 22 22
-    $nm = Put (New-Label $labels[$k2] $Fnt.n $Pal.text) 44 ($y + 1) 170 22
-    $st = Put (New-Label '' $Fnt.s $Pal.faint) 210 ($y + 3) 136 20; $st.TextAlign = 'TopRight'
-    $cd.inner.Controls.AddRange(@($pic, $nm, $st)); $rows[$k2] = @{ pic = $pic; nm = $nm; st = $st }; $y += 30
+    $dx = 0; $cb = $null
+    if ($Check) {
+      $cb = Put (New-Object Windows.Forms.CheckBox) 14 ($y + 2) 20 20; $cb.BackColor = [Drawing.Color]::Transparent; $cb.Tag = $k2
+      $cb.add_CheckedChanged({ if (-not $script:Filling) { Update-Step1 } }); $cd.inner.Controls.Add($cb); $dx = 24
+    }
+    $pic = Put (New-Pic $null) (14 + $dx) $y 22 22
+    $nm = Put (New-Label $labels[$k2] $Fnt.n $Pal.text) (44 + $dx) ($y + 1) ($(if ($Check) { 196 } else { 170 }) - $dx) 22
+    $st = Put (New-Label '' $Fnt.s $Pal.faint) $(if ($Check) { 244 } else { 210 }) ($y + 3) $(if ($Check) { 102 } else { 136 }) 20; $st.TextAlign = 'TopRight'
+    $cd.inner.Controls.AddRange(@($pic, $nm, $st)); $rows[$k2] = @{ pic = $pic; nm = $nm; st = $st; cb = $cb }; $y += 30
   }
   return $rows
 }
-$s1Cad = New-ListCard $s1 'Phần mềm CAD trên máy' 14 $script:CadList $script:CadLabel
+$s1Cad = New-ListCard $s1 'Phần mềm trên máy' 14 $script:CadListAll $script:CadLabel -Check
+# Revit has no tile on the advanced page: its state comes straight from the core
+$script:RevitSt = (Get-CadStatus).revit; $script:S1Init = $false
 $s1Ai = New-ListCard $s1 'Trợ lý AI trên máy' 386 $script:ClientList $script:ClientLabel
-$bAuto = Put (New-Button '⚡  Kết nối tự động' 'primary') 14 248 280 48; $bAuto.Font = $Fnt.big
-$tip.SetToolTip($bAuto, 'Nối mọi phần mềm CAD với mọi trợ lý AI có trên máy')
+$bAuto = Put (New-Button '⚡  Kết nối' 'primary') 14 248 280 48; $bAuto.Font = $Fnt.big
+$tip.SetToolTip($bAuto, 'Nối các phần mềm đã tích với các trợ lý AI có trên máy')
 $autoInfo = Put (New-Label '' $Fnt.s $Pal.muted) 308 248 438 48
 # no assistant that can work inside the CAD: choose one, the button installs and connects it
 $instCb = Put (New-Combo) 308 272 438 28; $instCb.Visible = $false
@@ -443,9 +450,17 @@ $advLink = Put (New-Link 'Muốn tự chọn từng phần mềm, kiểm tra hay
 $advLink.add_LinkClicked({ Show-Page 'conn' })
 $s1.Controls.AddRange(@($bAuto, $autoInfo, $instCb, $prog, $advLink))
 
-# what "Kết nối tự động" would connect: every CAD found, every assistant found (Gemini only with an API key)
+# state of one program in the step 1 list: @{ ok; conn; sub }
+function Get-S1Cad([string]$c) {
+  if ($c -eq 'revit') {
+    $conn = [bool]@($script:ClientList | Where-Object { @($script:Conn[$_]) -contains 'revit' }).Count
+    return @{ ok = [bool]$script:RevitSt.ok; conn = $conn; sub = $(if ($script:RevitSt.ok) { $script:RevitSt.info } else { '' }) }
+  }
+  $t = $cadTile[$c]; return @{ ok = [bool]$t.ok; conn = [bool]$t.conn; sub = $(if ($t.ok -and $t.sub.Text -and $t.sub.Text -notlike '⚠*') { $t.sub.Text } else { '' }) }
+}
+# what "Kết nối" connects: the programs the customer ticked, every assistant found (Gemini only with an API key)
 function Get-AutoPick {
-  $cads = @($script:CadList | Where-Object { $cadTile[$_].ok })
+  $cads = @($script:CadListAll | Where-Object { $s1Cad[$_].cb.Checked -and (Get-S1Cad $_).ok })
   $clis = @($script:ClientList | Where-Object { $aiTile[$_].ok -and ($_ -ne 'gemini' -or (Test-GeminiKey)) })
   $inst = ''
   if (-not $script:AiChoices) { $inst = $script:InstallIds[[Math]::Max(0, $instCb.SelectedIndex)]; $clis = @(@($clis | Where-Object { $_ -ne $inst }) + $inst) }
@@ -453,10 +468,16 @@ function Get-AutoPick {
 }
 $instCb.add_SelectedIndexChanged({ if (-not $script:Filling) { Update-Step1 } })
 function Update-Step1 {
-  foreach ($c in $script:CadList) {
-    $r = $s1Cad[$c]; $t = $cadTile[$c]
-    if (-not $r.pic.Image) { $r.pic.Image = Get-ProgramImage $(if ($cadLaunch[$c].list.Count) { $cadLaunch[$c].list[0].file }) $c 22 }
-    $r.nm.Text = $(if ($t.ok -and $t.sub.Text -and $t.sub.Text -notlike '⚠*') { $t.sub.Text } else { $script:CadLabel[$c] })
+  # first time: tick only what is already connected (nothing on a new PC); afterwards the customer decides
+  if (-not $script:S1Init) {
+    $script:Filling = $true
+    foreach ($c in $script:CadListAll) { $t = Get-S1Cad $c; $s1Cad[$c].cb.Checked = $t.conn; $s1Cad[$c].cb.Enabled = $t.ok }
+    $script:Filling = $false; $script:S1Init = $true
+  }
+  foreach ($c in $script:CadListAll) {
+    $r = $s1Cad[$c]; $t = Get-S1Cad $c
+    if (-not $r.pic.Image) { $r.pic.Image = Get-ProgramImage $(if ($c -ne 'revit' -and $cadLaunch[$c].list.Count) { $cadLaunch[$c].list[0].file } elseif ($c -eq 'revit') { @(Get-CadLaunchers 'revit')[0].file }) $c 22 }
+    $r.nm.Text = $(if ($t.sub) { $t.sub } else { $script:CadLabel[$c] }); $r.cb.Enabled = $t.ok
     if (-not $t.ok) { $r.st.Text = 'chưa cài'; $r.st.ForeColor = $Pal.faint; $r.nm.ForeColor = $Pal.faint }
     elseif ($t.conn) { $r.st.Text = '✓  đã kết nối'; $r.st.ForeColor = $Pal.green; $r.nm.ForeColor = $Pal.text }
     else { $r.st.Text = 'chưa kết nối'; $r.st.ForeColor = $Pal.warn; $r.nm.ForeColor = $Pal.text }
@@ -471,7 +492,9 @@ function Update-Step1 {
   }
   $pick = Get-AutoPick
   $instCb.Visible = [bool]($pick.cads -and $pick.install); $autoInfo.Height = S $(if ($instCb.Visible) { 22 } else { 48 })
-  if (-not $pick.cads) { $bAuto.Enabled = $false; $autoInfo.Text = '⚠  Máy chưa có ZWCAD, AutoCAD hoặc ADSCivil.'; $autoInfo.ForeColor = $Pal.warn }
+  $anyOk = [bool]@($script:CadListAll | Where-Object { (Get-S1Cad $_).ok }).Count
+  if (-not $anyOk) { $bAuto.Enabled = $false; $autoInfo.Text = '⚠  Máy chưa có ZWCAD, AutoCAD, ADSCivil hoặc Revit.'; $autoInfo.ForeColor = $Pal.warn }
+  elseif (-not $pick.cads) { $bAuto.Enabled = $false; $bAuto.Text = '⚡  Kết nối'; Set-ButtonLook $bAuto 'primary'; $autoInfo.Text = '←  Tích phần mềm cần dùng với AI ở danh sách bên trái.'; $autoInfo.ForeColor = $Pal.accent }
   elseif ($pick.install) {
     $bAuto.Enabled = -not $script:Busy; $bAuto.Text = '⚡  Cài trợ lý và kết nối'; Set-ButtonLook $bAuto 'primary'
     $autoInfo.Text = '⚠  Máy chưa có trợ lý AI chạy được trong CAD. Chọn loại cần cài:'; $autoInfo.ForeColor = $Pal.warn
@@ -481,7 +504,7 @@ function Update-Step1 {
     if ($todo -eq 0) { $autoInfo.Text = "✓  Đã kết nối xong. Bấm ““Tiếp tục”” ở góc dưới bên phải."; $autoInfo.ForeColor = $Pal.green; $bAuto.Text = '↻  Kết nối lại' ; Set-ButtonLook $bAuto 'ghost' }
     else {
       $autoInfo.Text = "Sẽ nối: $(($pick.cads | ForEach-Object { $script:CadLabel[$_] }) -join ', ')`n⇄  $(($pick.clis | ForEach-Object { $script:ClientLabel[$_] }) -join ', ')"
-      $autoInfo.ForeColor = $Pal.muted; $bAuto.Text = '⚡  Kết nối tự động'; Set-ButtonLook $bAuto 'primary'
+      $autoInfo.ForeColor = $Pal.muted; $bAuto.Text = '⚡  Kết nối'; Set-ButtonLook $bAuto 'primary'
     }
   }
 }
@@ -492,6 +515,8 @@ $bAuto.add_Click({
     if (-not (Test-GeminiKey)) { Set-HomeNote 'Gemini cần API key. Dán key, hoặc chọn trợ lý khác.' 'warn'; return }
   }
   $prog.Visible = $true; $script:AutoOk = $false; $script:NoAsk = [bool]$pick.install
+  # remember the choice: only these get the CAD commands / ribbon (Repair-CadAddon)
+  if (-not $env:STEVECAD_DRYRUN) { Set-Setting 'CadChosen' @(@(@(Get-Setting 'CadChosen' @()) + $pick.cads) | Select-Object -Unique) }
   if ($pick.install) { Set-HomeNote "Đang tải và cài $($script:ClientLabel[$pick.install]), khoảng 1-3 phút…" 'ok'; Set-Setting 'DefaultAI' $pick.install }
   Invoke-Busy { $script:AutoOk = Invoke-Connect $pick.cads $pick.clis ([bool]$script:Ads26) '' }
   $prog.Visible = $false; $script:NoAsk = $false
@@ -514,7 +539,7 @@ function Show-GeminiKeyDialog {
   $d.Controls.AddRange(@($l1, $tb, $lk, $ok, $no)); $d.AcceptButton = $ok; $d.CancelButton = $no
   if ($d.ShowDialog($form) -eq 'OK' -and $tb.Text.Trim()) {
     Save-GeminiKey $tb.Text.Trim(); Update-View
-    Set-HomeNote '✓ Đã lưu Gemini API key. Bấm “Kết nối tự động” để nối Gemini.' 'ok'
+    Set-HomeNote '✓ Đã lưu Gemini API key. Bấm “Kết nối” để nối Gemini.' 'ok'
   }
 }
 $s1Ai.gemini.st.add_Click({ if ($aiTile.gemini.ok -and -not $aiTile.gemini.conn -and -not (Test-GeminiKey)) { Show-GeminiKeyDialog } })
@@ -1078,7 +1103,7 @@ $form.add_HandleCreated({
 $form.add_Shown({
   Set-DarkScroll $lv; Set-DarkScroll $log
   try { Update-View } catch { Write-Log "Lỗi đọc trạng thái: $($_.Exception.Message)" 'error' }
-  if ($script:FirstRun) { try { Install-Self; Write-Log 'Đã tạo shortcut Steve AI MCP Connect và Steve AI trong menu Start.' 'detail' } catch {} }
+  if ($script:FirstRun) { try { Install-Self; Write-Log 'Đã tạo shortcut Steve AI Connect và Steve AI trong menu Start.' 'detail' } catch {} }
   if ($script:FirstRun -and -not $env:STEVECAD_SELFTEST) { Invoke-Busy { Update-Installed } }
   try { Repair-CadAddon } catch {}
   try { Fill-Launchers } catch { Write-Log "Lỗi tìm phiên bản CAD: $($_.Exception.Message)" 'error' }

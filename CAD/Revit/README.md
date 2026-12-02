@@ -1,6 +1,6 @@
 # Revit
 
-Revit không có COM như ZWCAD/AutoCAD. Steve AI MCP Connect cài một **add-in** (`SteveRevit.dll`) vào Revit. Add-in mở một named pipe `steve-revit-<pid>`, chỉ tài khoản Windows đang đăng nhập mới mở được. Server `revit` (cùng Steve CAD MCP, `server/run.py --cad revit`) gửi lệnh qua pipe, add-in chạy trong Revit và chạy từng lệnh trong một Transaction (một bước Undo).
+Revit không có COM như ZWCAD/AutoCAD. Steve AI Connect cài một **add-in** (`SteveRevit.dll`) vào Revit. Add-in mở một named pipe `steve-revit-<pid>`, chỉ tài khoản Windows đang đăng nhập mới mở được. Server `revit` (cùng Steve CAD MCP, `server/run.py --cad revit`) gửi lệnh qua pipe, add-in chạy trong Revit và chạy từng lệnh trong một Transaction (một bước Undo).
 
 | Bản Revit | Add-in build |
 |---|---|

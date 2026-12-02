@@ -1,4 +1,4 @@
-# Steve AI MCP Connect: quy tắc làm việc cho AI viết code
+# Steve AI Connect: quy tắc làm việc cho AI viết code
 
 Trả lời tiếng Việt. Sản phẩm cho người dùng không rành kỹ thuật: mọi câu hiển thị phải rõ và có dấu.
 

@@ -1,4 +1,4 @@
-﻿# Steve AI MCP Connect - error reports. Dot-source after core.ps1 and account.ps1.
+﻿# Steve AI Connect - error reports. Dot-source after core.ps1 and account.ps1.
 # Every part of the tool (window, launcher, MCP server, chat panel) appends errors to errors.log on this PC. They are sent to the
 # registration server (Code.gs, action 'report') only when the user agreed (setting SendErrors = $true). Nothing that identifies the
 # person, the PC, the drawings or the project is sent: see Protect-Text.

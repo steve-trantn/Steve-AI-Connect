@@ -1,8 +1,8 @@
-﻿# Steve AI MCP Connect - core logic shared by the GUI and the command line.
+﻿# Steve AI Connect - core logic shared by the GUI and the command line.
 # Dot-source this file. Set $script:LogSink / $script:ConfirmSink to redirect messages and questions.
 
 $ErrorActionPreference = 'Stop'
-$script:AppName   = 'Steve AI MCP Connect'
+$script:AppName   = 'Steve AI Connect'
 $script:AppId     = 'SteveCADConnect'
 $script:Root      = Split-Path $PSScriptRoot
 $script:Version   = (Get-Content (Join-Path $script:Root 'VERSION') -ErrorAction SilentlyContinue | Select-Object -First 1)
@@ -442,8 +442,8 @@ function Install-PythonEnv {
   if ((Test-Path $script:VenvPy) -and (Test-Path $mark) -and ([IO.File]::ReadAllText($mark).Trim() -eq $want)) { return }
   if (Test-Path $script:VenvPy) {
     Write-Log "  Cập nhật thư viện Python..."
-    if ((Invoke-Exe $script:VenvPy @('-m', 'pip', 'install', '-q', '--disable-pip-version-check', '-r', $req)) -ne 0) { throw "Cài thư viện Python thất bại (kiểm tra Internet)." }
-    [IO.File]::WriteAllText($mark, $want, $script:Utf8); return
+    if ((Invoke-Exe $script:VenvPy @('-m', 'pip', 'install', '-q', '--disable-pip-version-check', '--no-compile', '-r', $req)) -ne 0) { throw "Cài thư viện Python thất bại (kiểm tra Internet)." }
+    Invoke-Compile; [IO.File]::WriteAllText($mark, $want, $script:Utf8); return
   }
   # offline\ (put in the Setup by build-exe.ps1): the wheels of every library for Python 3.12 and the official 3.12 installer.
   # With them nothing is downloaded, which is the slowest part of a first install.
@@ -471,13 +471,20 @@ function Install-PythonEnv {
   $done = $false
   if ($haveWheels) {
     # --no-index: only the wheels in the Setup. Another Python version (no matching wheel) fails here and falls back to the Internet.
-    $done = ((Invoke-Exe $script:VenvPy @('-m', 'pip', 'install', '-q', '--disable-pip-version-check', '--no-index', '--find-links', $wheels, '-r', $req) -Quiet) -eq 0)
+    $done = ((Invoke-Exe $script:VenvPy @('-m', 'pip', 'install', '-q', '--disable-pip-version-check', '--no-compile', '--no-index', '--find-links', $wheels, '-r', $req) -Quiet) -eq 0)
     if (-not $done) { Write-Log "  Thư viện cài sẵn không dùng được, tải từ Internet..." 'warn' }
   }
-  if (-not $done -and (Invoke-Exe $script:VenvPy @('-m', 'pip', 'install', '-q', '--disable-pip-version-check', '-r', $req)) -ne 0) { throw "Cài thư viện Python thất bại (kiểm tra Internet)." }
+  if (-not $done -and (Invoke-Exe $script:VenvPy @('-m', 'pip', 'install', '-q', '--disable-pip-version-check', '--no-compile', '-r', $req)) -ne 0) { throw "Cài thư viện Python thất bại (kiểm tra Internet)." }
+  Invoke-Compile
   [IO.File]::WriteAllText($mark, $want, $script:Utf8)
   # the offline copies are not needed any more (the next Setup brings them again)
   if ($done) { Remove-Item (Join-Path $script:Root 'offline') -Recurse -Force -ErrorAction SilentlyContinue }
+}
+# .pyc for the installed libraries on every processor core (pip --no-compile skipped them): 2-15 s instead of ~45 s,
+# and the first start of the MCP server stays fast. A failure only makes that first start slower.
+function Invoke-Compile {
+  $sp = Join-Path $script:AppHome 'venv\Lib\site-packages'
+  if (Test-Path $sp) { [void](Invoke-Exe $script:VenvPy @('-m', 'compileall', '-q', '-j', '0', $sp) -Quiet) }
 }
 # The official Python 3.12 installer that Setup carries (offline\python-*.exe): only used after its signature is checked
 # (Python Software Foundation, valid). Per-user, no admin, not added to PATH, no launcher.
@@ -756,7 +763,7 @@ function Write-CadLisp {
   # SteveAI.mnl next to SteveAI.cuix: ZWCAD / AutoCAD load a menu's .mnl into every drawing together with the
   # menu, which the CAD remembers across restarts. Unlike the Startup Suite, the CAD never rewrites it on exit.
   $l = $script:CadLisp -replace '\\', '/'
-  [IO.File]::WriteAllText(($script:CadMenu -replace '\.cuix$', '.mnl'), ";; Steve AI MCP Connect: lenh AI / STEVEAI, nap cung menu Steve AI`r`n;; *steveai-from-menu*: SteveAI.lsp must not load the menu again (it is loading now)`r`n(if (findfile `"$l`") (progn (setq *steveai-from-menu* T) (load `"$l`")))`r`n(princ)`r`n", [Text.Encoding]::ASCII)
+  [IO.File]::WriteAllText(($script:CadMenu -replace '\.cuix$', '.mnl'), ";; Steve AI Connect: lenh AI / STEVEAI, nap cung menu Steve AI`r`n;; *steveai-from-menu*: SteveAI.lsp must not load the menu again (it is loading now)`r`n(if (findfile `"$l`") (progn (setq *steveai-from-menu* T) (load `"$l`")))`r`n(princ)`r`n", [Text.Encoding]::ASCII)
 }
 
 # AutoCAD / Civil 3D: Autodesk's own plug-in folder. It loads in every version and profile, also ones installed later,
@@ -779,9 +786,9 @@ function Write-AcadBundle {
     }
     $comp += "  <Components>`r`n    <RuntimeRequirements OS=`"Win64`" Platform=`"AutoCAD*`" SeriesMin=`"$($d[1])`" SeriesMax=`"$($d[2])`" />`r`n    <ComponentEntry AppName=`"SteveAIPanel`" ModuleName=`"./Contents/$($d[0])`" AppType=`".Net`" LoadOnAutoCADStartup=`"True`" />`r`n  </Components>`r`n"
   }
-  [IO.File]::WriteAllText((Join-Path $con 'SteveAI.lsp'), (";; Steve AI MCP Connect: lenh AI / STEVEAI`r`n(if (findfile `"" + ($script:CadLisp -replace '\\', '/') + "`") (load `"" + ($script:CadLisp -replace '\\', '/') + "`"))`r`n(princ)`r`n"), [Text.Encoding]::ASCII)
+  [IO.File]::WriteAllText((Join-Path $con 'SteveAI.lsp'), (";; Steve AI Connect: lenh AI / STEVEAI`r`n(if (findfile `"" + ($script:CadLisp -replace '\\', '/') + "`") (load `"" + ($script:CadLisp -replace '\\', '/') + "`"))`r`n(princ)`r`n"), [Text.Encoding]::ASCII)
   $comp += "  <Components>`r`n    <RuntimeRequirements OS=`"Win64`" Platform=`"AutoCAD*`" SeriesMin=`"R22.0`" SeriesMax=`"R26.9`" />`r`n    <ComponentEntry AppName=`"SteveAILisp`" ModuleName=`"./Contents/SteveAI.lsp`" AppType=`"Lisp`" LoadOnAutoCADStartup=`"True`" />`r`n  </Components>`r`n"
-  $xml = "<?xml version=`"1.0`" encoding=`"utf-8`"?>`r`n<ApplicationPackage SchemaVersion=`"1.0`" AutodeskProduct=`"AutoCAD`" ProductType=`"Application`" Name=`"Steve AI`" Description=`"Steve AI MCP Connect`" AppVersion=`"$($script:Version -replace '^v', '')`" Author=`"$($script:Author)`" ProductCode=`"{5B0D7D63-2C1E-4B4E-9F0B-6F3B1A7C9E21}`" UpgradeCode=`"{B7C2A1E4-88D3-4E7A-A6F5-0D1C2E3F4A55}`">`r`n  <CompanyDetails Name=`"$($script:Author)`" Url=`"$($script:RepoUrl)`" />`r`n$comp</ApplicationPackage>`r`n"
+  $xml = "<?xml version=`"1.0`" encoding=`"utf-8`"?>`r`n<ApplicationPackage SchemaVersion=`"1.0`" AutodeskProduct=`"AutoCAD`" ProductType=`"Application`" Name=`"Steve AI`" Description=`"Steve AI Connect`" AppVersion=`"$($script:Version -replace '^v', '')`" Author=`"$($script:Author)`" ProductCode=`"{5B0D7D63-2C1E-4B4E-9F0B-6F3B1A7C9E21}`" UpgradeCode=`"{B7C2A1E4-88D3-4E7A-A6F5-0D1C2E3F4A55}`">`r`n  <CompanyDetails Name=`"$($script:Author)`" Url=`"$($script:RepoUrl)`" />`r`n$comp</ApplicationPackage>`r`n"
   [IO.File]::WriteAllText((Join-Path $script:AcadBundle 'PackageContents.xml'), $xml, $script:Utf8)
 }
 function Remove-AcadBundle { if ($env:STEVECAD_DRYRUN) { return }; if (Test-Path $script:AcadBundle) { Remove-Item $script:AcadBundle -Recurse -Force -ErrorAction SilentlyContinue } }
@@ -925,7 +932,7 @@ function Update-RunningZwcad {
 
 # what support needs to know; no personal data (no e-mail, name, phone, drawing names)
 function Get-Diagnostics {
-  $o = @("Steve AI MCP Connect $($script:Version)", "Windows $([Environment]::OSVersion.Version) 64-bit=$([Environment]::Is64BitOperatingSystem)")
+  $o = @("Steve AI Connect $($script:Version)", "Windows $([Environment]::OSVersion.Version) 64-bit=$([Environment]::Is64BitOperatingSystem)")
   $st = Get-CadStatus; foreach ($c in $script:CadListAll) { $o += "CAD $c`: $($st[$c].info)" }
   $con = Get-Connections; foreach ($c in $script:ClientList) { $o += "AI $c`: $(@($con[$c]) -join ',')" }
   $o += "lisp=$(Test-Path $script:CadLisp) cuix=$(Test-Path $script:CadMenu) mnl=$(Test-Path ($script:CadMenu -replace '\.cuix$', '.mnl')) venv=$(Test-Path $script:VenvPy) server=$(Test-Path (Join-Path $script:ServerDir 'panel.py')) bundle=$(Test-Path $script:AcadBundle)"
@@ -1050,8 +1057,6 @@ function Install-Self {
   # (repair, advanced options, AI outside the CAD). Shortcuts of earlier versions are taken off the Desktop.
   $desk = [Environment]::GetFolderPath('Desktop')
   foreach ($n in "$($script:AppName).lnk", 'Steve AI.lnk') { Remove-Item (Join-Path $desk $n) -Force -ErrorAction SilentlyContinue }
-  # renamed in v1.12 (Steve AI MCP Connect -> Steve AI MCP Connect): no second shortcut with the old name
-  Remove-Item (Join-Path ([Environment]::GetFolderPath('Programs')) 'Steve AI MCP Connect.lnk') -Force -ErrorAction SilentlyContinue
   $lnks = @((Join-Path ([Environment]::GetFolderPath('Programs')) "$($script:AppName).lnk"))
   foreach ($l in $lnks) {
     $s = $sh.CreateShortcut($l)

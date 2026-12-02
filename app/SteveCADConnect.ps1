@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Steve AI MCP Connect - kết nối ZWCAD, AutoCAD, ADSCivil với Claude, ChatGPT (Codex), Gemini qua MCP.
+  Steve AI Connect - kết nối ZWCAD, AutoCAD, ADSCivil với Claude, ChatGPT (Codex), Gemini qua MCP.
 
 .DESCRIPTION
   Không tham số: mở giao diện (chọn CAD + trợ lý AI, Kết nối / Kiểm tra / Ngắt kết nối, mở Steve AI, xem danh sách tool).
@@ -127,7 +127,7 @@ if ($ask) {
       if (Test-Path $script:OpenFile) {
         Remove-Item $script:OpenFile -Force
         Add-Type -AssemblyName System.Windows.Forms
-        [void][Windows.Forms.MessageBox]::Show('Steve AI MCP Connect đang mở và đang bận hoặc chờ bạn trả lời một câu hỏi. Chuyển sang cửa sổ đó rồi thử lại.', $script:AppName, 'OK', 'Information')
+        [void][Windows.Forms.MessageBox]::Show('Steve AI Connect đang mở và đang bận hoặc chờ bạn trả lời một câu hỏi. Chuyển sang cửa sổ đó rồi thử lại.', $script:AppName, 'OK', 'Information')
       }
     } catch { Add-ErrorLog 'open' $_.Exception.Message $_.ScriptStackTrace }
     exit 0
