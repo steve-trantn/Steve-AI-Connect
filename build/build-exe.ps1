@@ -24,7 +24,8 @@ try {
   # 1. payload: the same files Install-Self copies, without caches
   $stage = Join-Path $work 'payload'
   & (Join-Path $PSScriptRoot 'build-chat.ps1') | Out-Null   # chat window + CAD palette
-  $items = 'app', 'CAD', 'server', 'templates', 'chat', 'VERSION', 'README.md', 'LICENSE', 'NOTICE', 'Uninstall.cmd', 'Steve AI Connect.cmd'
+  & (Join-Path $PSScriptRoot 'build-revit.ps1') | Out-Null  # Revit add-in (net48 / net8 / net10)
+  $items = 'app', 'CAD', 'server', 'templates', 'chat', 'revit', 'VERSION', 'README.md', 'LICENSE', 'NOTICE', 'Uninstall.cmd', 'Steve AI Connect.cmd'
   foreach ($i in $items) {
     $p = Join-Path $root $i
     if (Test-Path $p -PathType Container) {

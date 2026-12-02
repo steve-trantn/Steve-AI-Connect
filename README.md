@@ -115,8 +115,8 @@ ChatGPT bản web không dùng được vì chỉ nhận MCP server từ xa qua 
 ## Dòng lệnh (cho IT, cài hàng loạt)
 
 ```bat
-Steve-AI-Connect-Setup-v1.10.1.exe                                                   :: cai het, khong mo cong cu (bam dup cung vay)
-Steve-AI-Connect-Setup-v1.10.1.exe -Connect                                          :: cai + ket noi, ghi nhat ky ra man hinh
+Steve-AI-Connect-Setup-v1.11.0.exe                                                   :: cai het, khong mo cong cu (bam dup cung vay)
+Steve-AI-Connect-Setup-v1.11.0.exe -Connect                                          :: cai + ket noi, ghi nhat ky ra man hinh
 powershell -ExecutionPolicy Bypass -File app\SteveCADConnect.ps1 -Connect                 :: moi CAD + moi tro ly co tren may
 powershell -ExecutionPolicy Bypass -File app\SteveCADConnect.ps1 -Connect -Cad zwcad -Client codex,claude -Test
 powershell -ExecutionPolicy Bypass -File app\SteveCADConnect.ps1 -Connect -Ads2026 -GeminiKey <key>

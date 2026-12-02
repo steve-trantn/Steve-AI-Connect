@@ -6,12 +6,12 @@
   Không tham số: mở giao diện (chọn CAD + trợ lý AI, Kết nối / Kiểm tra / Ngắt kết nối, mở Steve AI, xem danh sách tool).
   Dòng lệnh (cho IT):
     -Connect | -Disconnect | -Test | -Uninstall
-    -Cad zwcad,autocad,adscivil        (mặc định: những phần mềm có trên máy)
+    -Cad zwcad,autocad,adscivil,revit  (mặc định: những phần mềm có trên máy)
     -Client claude,claudecode,codex,gemini   (mặc định: những trợ lý có trên máy)
     -Ads2026                            (ADSCivil 2026 tự nạp trợ lý ADSAI)
     -GeminiKey <key>
     -AllowScript / -AllowScript:$false  (cho AI chạy script Python trong ZWCAD/AutoCAD - nâng cao)
-    -Launch zwcad|autocad|adscivil [-CadVersion <chữ trong tên bản, ví dụ 2026>]   khởi động CAD; nhiều bản thì hỏi chọn
+    -Launch zwcad|autocad|adscivil|revit [-CadVersion <chữ trong tên bản, ví dụ 2026>]   khởi động CAD; nhiều bản thì hỏi chọn
     -ListVersions                        liệt kê các bản CAD đã cài
     -Setup                               cài không cần cửa sổ (Setup.exe dùng): nối mọi CAD với các trợ lý đã có;
                                          đăng ký và chọn trợ lý làm trong khung chat của CAD
@@ -50,7 +50,7 @@ if ($Connect -or $Disconnect -or $Test -or $Uninstall -or $Launch -or $ListVersi
     if ($col) { Write-Host $m -ForegroundColor $col } else { Write-Host $m }
   }
   $cs = Get-CadStatus; $ks = Get-ClientStatus
-  if (-not $Cad)    { $Cad    = @($script:CadList | Where-Object { $cs[$_].ok }) }
+  if (-not $Cad)    { $Cad    = @($script:CadListAll | Where-Object { $cs[$_].ok }) }
   if (-not $Client) { $Client = @($script:ClientList | Where-Object { $ks[$_].ok }) }
   $Cad = @($Cad -split ',' | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ })
   $Client = @($Client -split ',' | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ })
@@ -58,7 +58,7 @@ if ($Connect -or $Disconnect -or $Test -or $Uninstall -or $Launch -or $ListVersi
   if ($PSBoundParameters.ContainsKey('AllowScript')) { Set-Setting 'AllowScript' ([bool]$AllowScript) }
   try {
     if ($ListVersions) {
-      foreach ($c in $script:CadList) { Write-Log $script:CadLabel[$c] 'title'; Get-CadLaunchers $c | ForEach-Object { Write-Log "  $($_.label)   $($_.file)" } }
+      foreach ($c in $script:CadListAll) { Write-Log $script:CadLabel[$c] 'title'; Get-CadLaunchers $c | ForEach-Object { Write-Log "  $($_.label)   $($_.file)" } }
     }
     if ($Launch) {
       $c = $Launch.Trim().ToLower(); $list = @(Get-CadLaunchers $c)

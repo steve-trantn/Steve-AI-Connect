@@ -27,7 +27,11 @@ $script:ServerDir = Join-Path $script:AppHome 'server'
 $script:Settings  = Join-Path $script:AppHome 'settings.json'
 
 $script:CadList    = @('zwcad', 'autocad', 'adscivil')
-$script:CadLabel   = @{ zwcad = 'ZWCAD'; autocad = 'AutoCAD'; adscivil = 'ADSCivil' }
+$script:CadLabel   = @{ zwcad = 'ZWCAD'; autocad = 'AutoCAD'; adscivil = 'ADSCivil'; revit = 'Revit' }
+# Revit has no panel or ribbon of ours inside it (only the MCP server + an add-in), so the window (gui.ps1) keeps CadList;
+# everything else (Setup, command line, workspace, uninstall) uses CadListAll.
+$script:CadListAll = @($script:CadList + 'revit')
+. (Join-Path $PSScriptRoot 'revit-lib.ps1')
 $script:ClientList = @('claude', 'claudecode', 'codex', 'gemini')
 $script:ClientLabel = @{ claude = 'Claude Desktop'; claudecode = 'Claude Code'; codex = 'ChatGPT (Codex)'; gemini = 'Gemini CLI' }
 # assistants that run in a terminal window: Steve AI (shortcut, STEVEAI command in CAD) opens these
@@ -63,7 +67,13 @@ function Sync-Folder([string]$src, [string]$dst) {
 }
 function Backup-File($f) { if (Test-Path $f) { Copy-Item $f "$f.bak-$(Get-Date -Format yyyyMMdd-HHmmss)" } }
 function Read-Json($f) {
-  if (Test-Path $f) { $t = [IO.File]::ReadAllText($f); if ($t.Trim()) { return ($t | ConvertFrom-Json) } }
+  if (Test-Path $f) {
+    $t = [IO.File]::ReadAllText($f)
+    if ($t.Trim()) {
+      try { return ($t | ConvertFrom-Json) }
+      catch { throw "Không đọc được file cấu hình (JSON không hợp lệ): $f" }   # never put the file's text in the message
+    }
+  }
   return (New-Object PSObject)
 }
 function Get-Setting([string]$name, $default = $null) {
@@ -146,18 +156,23 @@ function Get-CadStatus {
   $zw = Get-ZwcadProgId
   $s.zwcad = @{ ok = [bool]$zw; info = $(if ($zw) { $zw -replace '^ZWCAD\.Application\.?', 'ZWCAD ' } else { 'chưa cài ZWCAD' }) }
   $ac = Get-AutocadVersions
-  $hasAc = Test-Path 'Registry::HKEY_CLASSES_ROOT\AutoCAD.Application'
+  # AutoCAD vừa cài chưa chạy lần nào thì chưa có khoá COM; nhận thêm theo danh sách gỡ cài đặt hoặc acad.exe trong thư mục Autodesk.
+  $hasAc = (Test-Path 'Registry::HKEY_CLASSES_ROOT\AutoCAD.Application') -or [bool]$ac -or
+    [bool](@($env:ProgramW6432, $env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { $_ } | Select-Object -Unique |
+      ForEach-Object { Get-ChildItem (Join-Path $_ 'Autodesk\AutoCAD *\acad.exe') -ErrorAction SilentlyContinue } | Select-Object -First 1)
   $s.autocad = @{ ok = $hasAc; info = $(if ($ac) { 'AutoCAD ' + ($ac -join ', ') } elseif ($hasAc) { 'AutoCAD' } else { 'chưa cài AutoCAD' }) }
   $d27 = Find-AdsDir '2027' 'AdsMcpServer.exe'
   $d26 = Find-AdsDir '2026' 'ZWCAD.lsp'
   $s.adscivil = @{ ok = [bool]$d27; dir2027 = $d27; dir2026 = $d26
                    info = $(if ($d27) { 'ADSCivil NW 2027' + $(if ($d26) { ' + 2026' } else { '' }) } elseif ($d26) { 'chỉ có 2026 - cần bản 2027' } else { 'chưa cài ADSCivil' }) }
+  $rv = @(Get-RevitInstalls)
+  $s.revit = @{ ok = [bool]$rv.Count; info = $(if ($rv.Count) { 'Revit ' + (($rv | ForEach-Object { $_.Year }) -join ', ') } else { 'chưa cài Revit' }) }
   return $s
 }
 
 # ---------- start the CAD programs ----------
 function Get-CadProcess([string]$cad) {
-  $n = @{ zwcad = 'ZWCAD'; adscivil = 'ZWCAD'; autocad = 'acad' }[$cad]
+  $n = @{ zwcad = 'ZWCAD'; adscivil = 'ZWCAD'; autocad = 'acad'; revit = 'Revit' }[$cad]
   return @(Get-Process $n -ErrorAction SilentlyContinue)
 }
 # ADSCivil runs inside ZWCAD.exe / acad.exe: a CAD process is ADSCivil when it has loaded ADSCivil modules (Ads.*).
@@ -223,6 +238,8 @@ function Get-CadLaunchers([string]$cad, [switch]$Refresh) {
         & $add $exe.FullName '' $label $year
       }
     }
+  } elseif ($cad -eq 'revit') {
+    foreach ($i in Get-RevitInstalls) { & $add (Join-Path $i.Dir 'Revit.exe') '' "Revit $($i.Year)" $i.Year }
   } else {
     $rx = @{ zwcad = '^ZWCAD (20\d\d)( .*)?$'; autocad = '^(AutoCAD|Civil 3D) (20\d\d)( .+)?$' }[$cad]
     $exeName = @{ zwcad = 'ZWCAD.exe'; autocad = 'acad.exe' }[$cad]
@@ -239,6 +256,15 @@ function Get-CadLaunchers([string]$cad, [switch]$Refresh) {
         $clsid = (Get-ItemProperty "Registry::HKEY_CLASSES_ROOT\$pid0\CLSID" -ErrorAction SilentlyContinue).'(default)'
         $srv = (Get-ItemProperty "Registry::HKEY_CLASSES_ROOT\CLSID\$clsid\LocalServer32" -ErrorAction SilentlyContinue).'(default)'
         if ($srv -match '^"?([^"]+?\.exe)') { & $add $Matches[1] '' $script:CadLabel[$cad] ([regex]::Match($Matches[1], '20\d\d').Value) }
+      }
+      # still nothing (AutoCAD never started, no shortcut): the product folder itself
+      if (-not $found.Count -and $cad -eq 'autocad') {
+        foreach ($b in @($env:ProgramW6432, $env:ProgramFiles, ${env:ProgramFiles(x86)} | Where-Object { $_ } | Select-Object -Unique)) {
+          foreach ($exe in Get-ChildItem (Join-Path $b 'Autodesk\AutoCAD *\acad.exe') -ErrorAction SilentlyContinue) {
+            $y = [regex]::Match($exe.FullName, 'AutoCAD (20\d\d)').Groups[1].Value
+            & $add $exe.FullName '' "AutoCAD $y" $y
+          }
+        }
       }
     }
   }
@@ -279,7 +305,11 @@ function Get-CadsToStart([string[]]$Cads) {
 function Find-CodexCli {
   $cx = Find-Exe 'codex'
   if (-not $cx) { $f = Join-Path $env:APPDATA 'npm\codex.cmd'; if (Test-Path -LiteralPath $f) { $cx = $f } }
-  if ($cx -and (Test-Path -LiteralPath $cx)) { return $cx }
+  if ($cx -and (Test-Path -LiteralPath $cx)) {
+    # an npm install that lost its native part ("Missing optional dependency") is present but cannot run: not usable
+    if ($null -eq $script:CodexRuns) { try { & $cx --version *> $null; $script:CodexRuns = ($LASTEXITCODE -eq 0) } catch { $script:CodexRuns = $false } }
+    if ($script:CodexRuns) { return $cx }
+  }
   return $null
 }
 function Find-Codex {
@@ -371,17 +401,17 @@ function Get-Connections {
   $cfg = Join-Path $env:USERPROFILE '.codex\config.toml'
   if (Test-Path $cfg) {
     $t = [IO.File]::ReadAllText($cfg)
-    $r.codex = @($script:CadList | Where-Object { $t -match "(?m)^\[mcp_servers\.$_\]" })
+    $r.codex = @($script:CadListAll | Where-Object { $t -match "(?m)^\[mcp_servers\.$_\]" })
   }
   $g = Read-Json (Join-Path $env:USERPROFILE '.gemini\settings.json')
-  if ($g.PSObject.Properties['mcpServers']) { $r.gemini = @($script:CadList | Where-Object { $g.mcpServers.PSObject.Properties[$_] }) }
+  if ($g.PSObject.Properties['mcpServers']) { $r.gemini = @($script:CadListAll | Where-Object { $g.mcpServers.PSObject.Properties[$_] }) }
   foreach ($f in Get-ClaudeDesktopConfigs) {
-    $j = Read-Json $f
-    if ($j.PSObject.Properties['mcpServers']) { $r.claude = @($r.claude + @($script:CadList | Where-Object { $j.mcpServers.PSObject.Properties[$_] }) | Select-Object -Unique) }
+    try { $j = Read-Json $f } catch { continue }   # a Claude Desktop file we cannot read must not stop the whole setup
+    if ($j.PSObject.Properties['mcpServers']) { $r.claude = @($r.claude + @($script:CadListAll | Where-Object { $j.mcpServers.PSObject.Properties[$_] }) | Select-Object -Unique) }
   }
   try {
     $j = Read-Json (Join-Path $env:USERPROFILE '.claude.json')
-    if ($j.PSObject.Properties['mcpServers']) { $r.claudecode = @($script:CadList | Where-Object { $j.mcpServers.PSObject.Properties[$_] }) }
+    if ($j.PSObject.Properties['mcpServers']) { $r.claudecode = @($script:CadListAll | Where-Object { $j.mcpServers.PSObject.Properties[$_] }) }
   } catch {}
   return $r
 }
@@ -576,6 +606,7 @@ function Install-CodexCli {
     $npm = Get-NpmCmd
     Write-Log '  Đang cài ChatGPT Codex CLI (npm, khoảng 1-3 phút)...'
     Invoke-Exe $npm @('install', '-g', '@openai/codex') | Out-Null
+    $script:CodexRuns = $null   # re-test the freshly installed one
     if (-not (Find-CodexCli)) { throw 'Cài Codex CLI chưa xong. Đóng công cụ, mở lại rồi thử.' }
   } catch {
     if (-not $store) { throw }
@@ -607,7 +638,7 @@ function Update-Workspace {
   $conn = Get-Connections
   $cads = @($script:ClientList | ForEach-Object { $conn[$_] } | Select-Object -Unique)
   $txt = [IO.File]::ReadAllText((Join-Path $script:Root 'templates\AGENTS.base.md'))
-  foreach ($c in $script:CadList) {
+  foreach ($c in $script:CadListAll) {
     if ($cads -contains $c) { $txt += "`r`n" + [IO.File]::ReadAllText((Join-Path $script:Root "CAD\$($script:CadLabel[$c])\AGENTS.part.md")) }
   }
   foreach ($n in 'AGENTS.md', 'GEMINI.md', 'CLAUDE.md') { [IO.File]::WriteAllText((Join-Path $script:Workspace $n), $txt, $script:Utf8) }
@@ -864,7 +895,7 @@ function Update-RunningZwcad {
 # what support needs to know; no personal data (no e-mail, name, phone, drawing names)
 function Get-Diagnostics {
   $o = @("Steve AI Connect $($script:Version)", "Windows $([Environment]::OSVersion.Version) 64-bit=$([Environment]::Is64BitOperatingSystem)")
-  $st = Get-CadStatus; foreach ($c in $script:CadList) { $o += "CAD $c`: $($st[$c].info)" }
+  $st = Get-CadStatus; foreach ($c in $script:CadListAll) { $o += "CAD $c`: $($st[$c].info)" }
   $con = Get-Connections; foreach ($c in $script:ClientList) { $o += "AI $c`: $(@($con[$c]) -join ',')" }
   $o += "lisp=$(Test-Path $script:CadLisp) cuix=$(Test-Path $script:CadMenu) mnl=$(Test-Path ($script:CadMenu -replace '\.cuix$', '.mnl')) venv=$(Test-Path $script:VenvPy) server=$(Test-Path (Join-Path $script:ServerDir 'panel.py')) bundle=$(Test-Path $script:AcadBundle)"
   $o += "chat=$(Test-ChatWindow) terminal=$(Get-Setting 'UseTerminal' $false) trust=$(Get-Setting 'TrustAcad' $null) registered=$([bool](Get-Setting 'Account'))"
@@ -970,7 +1001,7 @@ function Install-Self {
     # copy over the old files instead of deleting the folder: the GUI (or a CAD-launched Steve AI)
     # may be running from it, and Windows will not delete a folder that is a process's current directory
     New-Item -ItemType Directory -Force $script:ToolDir | Out-Null
-    $items = 'app', 'CAD', 'server', 'kcs', 'templates', 'chat', 'VERSION', 'README.md', 'LICENSE', 'NOTICE', 'Uninstall.cmd', 'Steve AI Connect.cmd'   # kcs: only in the release build
+    $items = 'app', 'CAD', 'server', 'kcs', 'templates', 'chat', 'revit', 'VERSION', 'README.md', 'LICENSE', 'NOTICE', 'Uninstall.cmd', 'Steve AI Connect.cmd'   # kcs: only in the release build
     Get-ChildItem $script:ToolDir -Force | Where-Object { $items -notcontains $_.Name } | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
     foreach ($i in $items) {
       $p = Join-Path $script:Root $i
@@ -1077,6 +1108,15 @@ function Update-OldServerRefs {
 }
 
 # ======================= main actions =======================
+# Revit: copy the add-in DLL and write the .addin for every Revit found (the copy fails while that Revit is open)
+function Install-RevitAddinStep {
+  if ($env:STEVECAD_DRYRUN) { Write-Log 'DRYRUN Revit add-in' 'ok'; return }
+  # the add-in comes from the installed tool folder (revit\bin), never from the repository of whoever runs this
+  foreach ($r in Install-RevitAll) { Write-Log "  $($r.text)" $(if ($r.ok) { 'ok' } else { 'warn' }) }
+  if (-not @(Get-RevitInstalls).Count) { Write-Log '  Không thấy Revit 20xx nào trong Program Files.' 'warn' }
+  else { Write-Log '  Lần đầu mở Revit sẽ hỏi tin cậy add-in: chọn "Always Load".' }
+}
+
 function Invoke-Connect([string[]]$Cads, [string[]]$Clients, [bool]$Ads2026 = $false, [string]$GeminiKey = '') {
   if (-not $Cads) { throw "Chưa chọn phần mềm CAD nào." }
   if (-not $Clients) { throw "Chưa chọn trợ lý AI nào." }
@@ -1086,6 +1126,7 @@ function Invoke-Connect([string[]]$Cads, [string[]]$Clients, [bool]$Ads2026 = $f
     Write-Log "[$($script:CadLabel[$c])] chuẩn bị MCP server..."
     if ($c -ne 'adscivil') { Install-Server }
     $specs[$c] = Get-ServerSpec $c
+    if ($c -eq 'revit') { Install-RevitAddinStep }
   }
   $ok = 0; $fail = 0
   foreach ($cl in $Clients) {
@@ -1132,9 +1173,11 @@ function Invoke-Setup {
   Write-Log 'Đang chép chương trình…' 'title'
   Install-Self
   $st = Get-CadStatus
-  $cads = @($script:CadList | Where-Object { $st[$_].ok })
+  $cads = @($script:CadListAll | Where-Object { $st[$_].ok })
   $res = @{ cads = @(); clients = @(); errors = 0 }
-  if (-not $cads) { Write-Log 'Máy chưa có ZWCAD, AutoCAD hoặc ADSCivil.' 'warn'; return $res }
+  # found CADs are listed first: a later failure in the steps below must not make the window say there is no CAD
+  $res.cads = @(foreach ($c in $cads) { try { $l = Get-CadLauncher $c; if ($l) { @{ cad = $c; label = [string]$l.label; id = [string]$l.id } } } catch {} })
+  if (-not $cads) { Write-Log 'Máy chưa có ZWCAD, AutoCAD, ADSCivil hoặc Revit.' 'warn'; return $res }
   $ks = Get-ClientStatus
   $clis = @($script:ClientList | Where-Object { $ks[$_].ok -and ($_ -ne 'gemini' -or (Test-GeminiKey)) })
   # the server also runs the tables in the panel (no assistant needed), and ADSCivil runs on ZWCAD
@@ -1148,6 +1191,7 @@ function Invoke-Setup {
   else {
     try { Update-Workspace; Install-CadAddon $cads } catch { Write-Log "Lỗi: $($_.Exception.Message)" 'error'; $res.errors++ }
   }
+  if ('revit' -in $cads -and -not $clis) { try { Install-RevitAddinStep } catch { Write-Log "Lỗi Revit: $($_.Exception.Message)" 'error' } }   # with assistants, Invoke-Connect did it
   try { Repair-CadAddon } catch {}
   if (-not $env:STEVECAD_DRYRUN -and $null -eq (Get-Setting 'TrustAcad' $null) -and (Test-CadAddon 'autocad')) { Set-Setting 'TrustAcad' $true }
   if (-not $env:STEVECAD_DRYRUN) { try { [void](Update-RunningZwcad) } catch {} }
@@ -1180,7 +1224,8 @@ function Invoke-Disconnect([string[]]$Cads, [string[]]$Clients, [bool]$Ads2026 =
 
 function Invoke-Uninstall {
   Write-Log "== UNINSTALL: gỡ toàn bộ $($script:AppName)" 'title'
-  Invoke-Disconnect $script:CadList $script:ClientList $true
+  Invoke-Disconnect $script:CadListAll $script:ClientList $true
+  try { Remove-RevitAddinAll; Write-Log '  Đã gỡ add-in Revit.' } catch {}
   $desk = [Environment]::GetFolderPath('Desktop'); $progs = [Environment]::GetFolderPath('Programs')
   foreach ($l in "$desk\$($script:AppName).lnk", "$progs\$($script:AppName).lnk", "$desk\Gemini CAD AI.lnk", "$desk\Steve AI.lnk", "$progs\Steve AI.lnk", "$desk\Steve CAD-AI Connect.lnk", "$progs\Steve CAD-AI Connect.lnk") { Remove-Item $l -Force -ErrorAction SilentlyContinue }
   try { Remove-CadAddon; Write-Log "  Đã gỡ lệnh STEVEAI khỏi ZWCAD/AutoCAD (Startup Suite)." } catch { Write-Log "  Lỗi gỡ STEVEAI: $($_.Exception.Message)" 'error' }
@@ -1247,7 +1292,7 @@ function Invoke-Test([string[]]$Cads) {
     try {
       $spec = Get-ServerSpec $c
       if (-not (Test-Path $spec.command) -or ($spec.args -and -not (Test-Path $spec.args[0]))) { Write-Log "[$($script:CadLabel[$c])] chưa cài - bấm Connect trước." 'warn'; continue }
-      $proc = @{ zwcad = 'ZWCAD'; adscivil = 'ZWCAD'; autocad = 'acad' }[$c]
+      $proc = @{ zwcad = 'ZWCAD'; adscivil = 'ZWCAD'; autocad = 'acad'; revit = 'Revit' }[$c]
       $running = [bool](Get-Process $proc -ErrorAction SilentlyContinue)
       $call = if (-not $running) { '' } elseif ($c -eq 'adscivil') { 'get_drawing_info' } else { 'info' }
       $r = Test-McpServer $spec $call
@@ -1256,7 +1301,11 @@ function Invoke-Test([string[]]$Cads) {
       elseif ($c -eq 'adscivil') { Write-Log ("  " + ($r.text -replace '\s+', ' ').Substring(0, [Math]::Min(220, ($r.text -replace '\s+', ' ').Length))) }
       else {
         try { $j = $r.text | ConvertFrom-Json } catch { $j = $null }
-        if ($j -and $j.drawing) { Write-Log "  Đọc được bản vẽ $(Split-Path $j.drawing -Leaf): $($j.modelspace_objects) đối tượng, layer hiện hành '$($j.current_layer)', đơn vị $($j.units)." 'ok' }
+        if ($c -eq 'revit') {
+          if ($j -and $j.document) { Write-Log "  Đọc được dự án $($j.document) (Revit $($j.revit))." 'ok' }
+          else { Write-Log "  Chưa đọc được dự án: $($r.text)" 'warn' }
+        }
+        elseif ($j -and $j.drawing) { Write-Log "  Đọc được bản vẽ $(Split-Path $j.drawing -Leaf): $($j.modelspace_objects) đối tượng, layer hiện hành '$($j.current_layer)', đơn vị $($j.units)." 'ok' }
         else { Write-Log "  Chưa đọc được bản vẽ: $($r.text)" 'warn' }
       }
     } catch { Write-Log "[$($script:CadLabel[$c])] lỗi: $($_.Exception.Message)" 'error' }
