@@ -40,7 +40,7 @@ function Write-CadMenu {
   Add-Btn 'OPEN'   "Steve AI"        'Mở cửa sổ chat với trợ lý AI mặc định (lệnh tắt: AI)' 'AI' 'AI' $blue $gold
   Add-Btn 'CLAUDE' 'Claude Code'     'Mở Claude Code nối với bản vẽ (STEVEAI-CLAUDE)' 'STEVEAI-CLAUDE' 'CL' ([Drawing.Color]::FromArgb(204, 120, 92)) $white
   Add-Btn 'CODEX'  'ChatGPT Codex'   'Mở ChatGPT Codex nối với bản vẽ (STEVEAI-CODEX)' 'STEVEAI-CODEX' 'CO' ([Drawing.Color]::FromArgb(16, 163, 127)) $white
-  Add-Btn 'GEMINI' 'Gemini CLI'      'Mở Gemini CLI nối với bản vẽ (STEVEAI-GEMINI)' 'STEVEAI-GEMINI' 'G' ([Drawing.Color]::FromArgb(66, 133, 244)) $white
+  Add-Btn 'GEMINI' 'Antigravity'     'Mở Antigravity (Gemini) nối với bản vẽ (STEVEAI-ANTIGRAVITY)' 'STEVEAI-ANTIGRAVITY' 'AG' ([Drawing.Color]::FromArgb(52, 168, 83)) $white
   $skills = @(Get-SkillList)
   $i = 0
   foreach ($s in $skills) {
@@ -156,7 +156,7 @@ $($refs -join "`r`n")
   }
   $images = [ordered]@{}
   # the assistants' buttons use their real logos (installed apps / shipped Gemini logo), the others a lettered icon
-  $aiOf = @{ CLAUDE = 'claudecode'; CODEX = 'codex'; GEMINI = 'gemini' }
+  $aiOf = @{ CLAUDE = 'claudecode'; CODEX = 'codex'; GEMINI = 'antigravity' }
   foreach ($b in $btn.Values) {
     foreach ($sz in 16, 32) {
       $png = $null

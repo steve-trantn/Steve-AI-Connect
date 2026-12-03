@@ -61,7 +61,7 @@ check('gửi skill: có biên nhận, máy chủ nhận đúng SHA', 'SK-' in r.
 check('QR đọc được', base64.b64decode(call('qr').get('png', ''))[:4] == b'\x89PNG')
 # ---- v1.10 "Thiết lập" inside the CAD: state, registration by email code, trial, connect guard
 r = call('setup')
-check('setup: trạng thái', r.get('registered') is True and [c['id'] for c in r.get('clients', [])] == ['codex', 'antigravity', 'claudecode', 'gemini']
+check('setup: trạng thái', r.get('registered') is True and [c['id'] for c in r.get('clients', [])] == ['codex', 'antigravity', 'claudecode']
       and {c['id'] for c in r.get('cads', [])} == {'zwcad', 'autocad', 'adscivil'}, r)
 check('đăng ký: email sai bị chặn', 'error' in call('reg-send', email='x@', login=False, name='Thu', phone='0912345678', consent=True))
 check('đăng ký: chưa tích đồng ý bị chặn', 'error' in call('reg-send', email='moi@x.vn', login=False, name='Thu', phone='0912345678', consent=False))
@@ -81,7 +81,7 @@ check('dùng tạm 7 ngày', r.get('ok') is True and r.get('left') == 7, r)
 r = call('reg-send', url='http://127.0.0.1:9/', email='khac@x.vn', login=True)
 check('dùng tạm chỉ một lần', r.get('trial') is False, r)
 check('connect: trợ lý lạ bị chặn', 'error' in call('connect', install='calc.exe'))
-check('connect: Gemini không key bị chặn', 'API key' in call('connect', install='gemini', key='').get('error', ''))
+check('connect: Gemini CLI (đã bỏ, dùng Antigravity) bị chặn', 'không hợp lệ' in call('connect', install='gemini', key='').get('error', ''))
 # ---- a PC without Claude Code / Codex: the "Cài và kết nối" button in the CAD installs it (winget faked: tests\fake-ai.ps1)
 mock = {'STEVECAD_TESTMOCK': root + r'\tests\fake-ai.ps1', 'STEVECAD_MOCKSTATE': os.path.join(ws, 'mock-ai.json'), 'STEVECAD_DRYRUN': '1'}
 

@@ -1,13 +1,13 @@
 ﻿<#
 .SYNOPSIS
-  Steve AI Connect - kết nối ZWCAD, AutoCAD, ADSCivil với Claude, ChatGPT (Codex), Gemini qua MCP.
+  Steve AI Connect - kết nối ZWCAD, AutoCAD, ADSCivil với Claude, ChatGPT (Codex), Antigravity (Gemini) qua MCP.
 
 .DESCRIPTION
   Không tham số: mở giao diện (chọn CAD + trợ lý AI, Kết nối / Kiểm tra / Ngắt kết nối, mở Steve AI, xem danh sách tool).
   Dòng lệnh (cho IT):
     -Connect | -Disconnect | -Test | -Uninstall
     -Cad zwcad,autocad,adscivil,revit  (mặc định: những phần mềm có trên máy)
-    -Client claude,claudecode,codex,antigravity,gemini   (mặc định: những trợ lý có trên máy)
+    -Client claude,claudecode,codex,antigravity   (mặc định: những trợ lý có trên máy)
     -Ads2026                            (ADSCivil 2026 tự nạp trợ lý ADSAI)
     -GeminiKey <key>
     -AllowScript / -AllowScript:$false  (cho AI chạy script Python trong ZWCAD/AutoCAD - nâng cao)

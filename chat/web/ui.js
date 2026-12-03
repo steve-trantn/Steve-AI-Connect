@@ -198,7 +198,7 @@ const Ui = typeof document === 'undefined' ? null : (() => {
       parts.push(el('h3', { textContent: '2. Trợ lý AI' }));
       const cads = st.cads.filter(c => c.ok).map(c => c.label);
       if (!cads.length) parts.push(el('p', { className: 'dim', textContent: '⚠ Máy chưa có ZWCAD, AutoCAD hoặc ADSCivil.' }));
-      else parts.push(el('p', { className: 'dim', textContent: 'Nối với: ' + cads.join(', ') + '. Nên dùng ChatGPT Codex: đăng nhập tài khoản ChatGPT, gói Free cũng được. Claude Code cần Claude Pro; Gemini cần API key đã bật thanh toán; lần mở đầu sẽ hỏi đăng nhập ngay trong khung chat.' }));
+      else parts.push(el('p', { className: 'dim', textContent: 'Nối với: ' + cads.join(', ') + '. Nên dùng ChatGPT Codex: đăng nhập tài khoản ChatGPT, gói Free cũng được. Antigravity (Gemini): đăng nhập tài khoản Google; Claude Code cần Claude Pro; lần mở đầu sẽ hỏi đăng nhập ngay trong khung chat.' }));
       acts = [];
       for (const c of st.clients) {
         const done = c.connected && c.key;

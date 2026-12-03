@@ -34,10 +34,10 @@ $script:CadLabel   = @{ zwcad = 'ZWCAD'; autocad = 'AutoCAD'; adscivil = 'ADSCiv
 # but it is connected only when the person ticks it.
 $script:CadListAll = @($script:CadList + 'revit' + 'office')
 . (Join-Path $PSScriptRoot 'revit-lib.ps1')
-$script:ClientList = @('claude', 'claudecode', 'codex', 'antigravity', 'gemini')
-$script:ClientLabel = @{ claude = 'Claude Desktop'; claudecode = 'Claude Code'; codex = 'ChatGPT (Codex)'; antigravity = 'Antigravity (Google)'; gemini = 'Gemini CLI' }
+$script:ClientList = @('claude', 'claudecode', 'codex', 'antigravity')   # Gemini CLI dropped in v1.13: Google serves personal accounts through Antigravity
+$script:ClientLabel = @{ claude = 'Claude Desktop'; claudecode = 'Claude Code'; codex = 'ChatGPT (Codex)'; antigravity = 'Antigravity (Gemini)'; gemini = 'Gemini CLI' }
 # assistants that run in a terminal window: Steve AI (shortcut, STEVEAI command in CAD) opens these
-$script:LaunchClients = @('claudecode', 'codex', 'antigravity', 'gemini')
+$script:LaunchClients = @('claudecode', 'codex', 'antigravity')
 $script:Launcher  = Join-Path $script:AppHome 'tool\app\SteveAI.ps1'
 $script:CadLisp   = Join-Path $script:AppHome 'SteveAI.lsp'
 

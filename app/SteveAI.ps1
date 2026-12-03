@@ -1,11 +1,11 @@
 ﻿<#
 .SYNOPSIS
-  Steve AI - mở cửa sổ làm việc với trợ lý AI (Claude Code / ChatGPT Codex / Gemini CLI),
+  Steve AI - mở cửa sổ làm việc với trợ lý AI (Claude Code / ChatGPT Codex / Antigravity),
   trỏ sẵn vào thư mục làm việc Steve-CAD-AI, đã nối với ZWCAD / AutoCAD / ADSCivil.
 
 .DESCRIPTION
   Gọi từ shortcut "Steve AI", từ lệnh STEVEAI trong ZWCAD/AutoCAD, hoặc từ Steve AI Connect.
-    -Client claudecode|codex|antigravity|gemini   (mặc định: trợ lý đã chọn trong Steve AI Connect)
+    -Client claudecode|codex|antigravity   (mặc định: trợ lý đã chọn trong Steve AI Connect)
     -Skill <tên skill>                (mở và chạy ngay skill, ví dụ cong-3d)
 #>
 param([string]$Client = '', [string]$Skill = '', [switch]$Info, [switch]$Prepare, [switch]$Resume, [switch]$SendErrors)   # -Info / -Prepare: JSON for the chat panel (chat\SteveAIChat.cs)
@@ -43,26 +43,21 @@ try {
     if ($ca) { Start-Process $chatExe -ArgumentList $ca } else { Start-Process $chatExe }
     exit 0
   }
-  $exe = @{ claudecode = (Find-Exe 'claude'); codex = (Find-Codex); antigravity = (Find-Exe 'agy'); gemini = (Find-Exe 'gemini.cmd') }
-  if (-not $exe.gemini) { $exe.gemini = Find-Exe 'gemini' }
+  $exe = @{ claudecode = (Find-Exe 'claude'); codex = (Find-Codex); antigravity = (Find-Exe 'agy') }
   if ($Info) {
     $o = @{ default = [string](Get-Setting 'DefaultAI' ''); access = [bool](Test-AccessOk); skills = @(Get-SkillList | ForEach-Object { @{ name = $_.name; title = $_.title; description = $_.description } })
-      clients = @($script:LaunchClients | ForEach-Object { @{ id = $_; label = $script:ClientLabel[$_]; ok = ([bool]$exe[$_] -and ($_ -ne 'gemini' -or (Test-GeminiKey))) } }) }
+      clients = @($script:LaunchClients | ForEach-Object { @{ id = $_; label = $script:ClientLabel[$_]; ok = [bool]$exe[$_] } }) }
     [Console]::Out.Write(($o | ConvertTo-Json -Depth 5 -Compress)); exit 0
   }
   $Client = $Client.Trim().ToLower()
   $asked = [bool]$Client
   if (-not $Client) { $Client = [string](Get-Setting 'DefaultAI' '') }
-  if (-not $asked -and $Client -eq 'gemini' -and -not (Test-GeminiKey)) { $Client = '' }   # default without a key: use another assistant
+  if ($Client -eq 'gemini') { $Client = 'antigravity' }   # Gemini CLI was dropped (v1.13): Antigravity serves Gemini now
   if (-not $Client -or -not $exe[$Client]) {
     $Client = @($script:LaunchClients | Where-Object { $exe[$_] } | Select-Object -First 1)[0]
   }
   if (-not $Client) {
-    Show-Msg "Máy chưa có trợ lý AI dạng cửa sổ lệnh (Claude Code, ChatGPT Codex hoặc Gemini CLI).`n`nMở Steve AI Connect và tích phần mềm rồi bấm 'Kết nối' ở bước 1.`n`nHỗ trợ: $($script:Contact)"
-    exit 1
-  }
-  if ($Client -eq 'gemini' -and -not (Test-GeminiKey)) {
-    Show-Msg "Gemini chưa có API key.`n`nMở Steve AI Connect, ở bước 1 bấm 'dán API key' tại dòng Gemini CLI.`nLấy key (dự án Google đã bật thanh toán): https://aistudio.google.com/apikey`nKhông muốn trả phí: dùng ChatGPT Codex, đăng nhập tài khoản ChatGPT."
+    Show-Msg "Máy chưa có trợ lý AI dạng cửa sổ lệnh (Claude Code, ChatGPT Codex hoặc Antigravity).`n`nMở Steve AI Connect và tích phần mềm rồi bấm 'Kết nối' ở bước 1.`n`nHỗ trợ: $($script:Contact)"
     exit 1
   }
   New-Item -ItemType Directory -Force $script:Workspace | Out-Null
@@ -82,7 +77,7 @@ try {
   if ($Resume -and $Client -eq 'claudecode') { $args0 += '--resume' }
   if ($Resume -and $Client -eq 'codex') { $args0 = @('resume') + $args0 }
   if ($Resume -and $Client -eq 'antigravity') { $args0 += '--continue' }
-  if ($prompt) { $args0 += $(if ($Client -in 'gemini', 'antigravity') { @('-i', $prompt) } else { @($prompt) }) }
+  if ($prompt) { $args0 += $(if ($Client -eq 'antigravity') { @('-i', $prompt) } else { @($prompt) }) }
 
   $title = "Steve AI - $($script:ClientLabel[$Client])" + $(if ($Skill) { " - $Skill" } else { '' })
   # Write the command into a .cmd file and open that: passing paths with spaces (Codex lives in

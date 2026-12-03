@@ -4,9 +4,9 @@
 ;; Ho tro: Steve Tran | 0987 779 228
 ;;
 ;;   AI               lenh tat: mo ngay tro ly AI mac dinh
-;;   STEVEAI          mo cua so AI (CL = Claude, CO = Codex, G = Gemini, Enter = mac dinh)
+;;   STEVEAI          mo cua so AI (CL = Claude, CO = Codex, AN = Antigravity, Enter = mac dinh)
 ;;   STEVEAI-OPEN     mo ngay tro ly mac dinh
-;;   STEVEAI-CLAUDE / STEVEAI-CODEX / STEVEAI-GEMINI
+;;   STEVEAI-CLAUDE / STEVEAI-CODEX / STEVEAI-ANTIGRAVITY
 ;;   STEVEAI-SKILL    chon mot skill roi mo AI chay skill do
 ;;   AI-<SKILL>       chay ngay mot skill, vi du AI-CONG-3D
 ;;   STEVECAD         mo Steve AI Connect (ket noi, danh sach tool)
@@ -80,9 +80,9 @@
 )
 
 (defun c:STEVEAI ( / k)
-  (initget "CLaude COdex ANtigravity Gemini")
-  (setq k (getkword "\nSteve AI - chon tro ly [CLaude/COdex/ANtigravity/Gemini] <Enter = mac dinh>: "))
-  (steveai-run (cond ((= k "CLaude") "claudecode") ((= k "COdex") "codex") ((= k "ANtigravity") "antigravity") ((= k "Gemini") "gemini")) nil)
+  (initget "CLaude COdex ANtigravity")
+  (setq k (getkword "\nSteve AI - chon tro ly [CLaude/COdex/ANtigravity] <Enter = mac dinh>: "))
+  (steveai-run (cond ((= k "CLaude") "claudecode") ((= k "COdex") "codex") ((= k "ANtigravity") "antigravity")) nil)
 )
 ;; AI: lenh tat, mo ngay tro ly mac dinh (go AI + Enter)
 (defun c:AI () (steveai-run nil nil))
@@ -90,7 +90,7 @@
 (defun c:STEVEAI-CLAUDE () (steveai-run "claudecode" nil))
 (defun c:STEVEAI-CODEX () (steveai-run "codex" nil))
 (defun c:STEVEAI-ANTIGRAVITY () (steveai-run "antigravity" nil))
-(defun c:STEVEAI-GEMINI () (steveai-run "gemini" nil))
+(defun c:STEVEAI-GEMINI () (steveai-run "antigravity" nil))   ; old name: Gemini now runs through Antigravity
 
 (defun c:STEVEAI-SKILL ( / i s k)
   (if (null *steveai-skills*)

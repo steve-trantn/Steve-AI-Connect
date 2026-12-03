@@ -64,13 +64,13 @@ try {
     # ---------- "Thiết lập" inside the CAD (v1.10): registration, assistant, connection; no outside window ----------
     'setup' {
       $acc = Get-Setting 'Account'; $st = Get-CadStatus; $con = Get-Connections
-      $exe = @{ claudecode = (Find-Exe 'claude'); codex = (Find-Codex); antigravity = (Find-Exe 'agy'); gemini = (Find-Exe 'gemini') }
+      $exe = @{ claudecode = (Find-Exe 'claude'); codex = (Find-Codex); antigravity = (Find-Exe 'agy') }
       Out-Answer @{
         registered = [bool](Test-Registered); email = $(if ($acc) { [string]$acc.email } else { '' }); access = [bool](Test-AccessOk)
         trialLeft = [int](Get-TrialLeft); trialUsed = [bool](Get-Setting 'TrialStart' ''); version = [string]$script:Version
         cads = @($script:CadList | ForEach-Object { @{ id = $_; label = $script:CadLabel[$_]; ok = [bool]$st[$_].ok } })
-        clients = @(@('codex', 'antigravity', 'claudecode', 'gemini') | ForEach-Object { @{ id = $_; label = $script:ClientLabel[$_]; installed = [bool]$exe[$_]
-          connected = [bool](@($con[$_]).Count); key = ($_ -ne 'gemini' -or (Test-GeminiKey)) } })
+        clients = @(@('codex', 'antigravity', 'claudecode') | ForEach-Object { @{ id = $_; label = $script:ClientLabel[$_]; installed = [bool]$exe[$_]
+          connected = [bool](@($con[$_]).Count); key = $true } })
         default = [string](Get-Setting 'DefaultAI' ''); winget = [bool](Find-Exe 'winget')
       }
     }
@@ -107,11 +107,10 @@ try {
       Assert-Access
       $inst = [string]$q.install; $key = ([string]$q.key).Trim()
       if ($inst -and $script:LaunchClients -notcontains $inst) { throw 'Trợ lý không hợp lệ.' }
-      if ($inst -eq 'gemini' -and -not $key -and -not (Test-GeminiKey)) { throw 'Gemini cần API key của dự án Google đã bật thanh toán (aistudio.google.com/apikey), dán vào ô.' }
       $st = Get-CadStatus; $cads = @($script:CadList | Where-Object { $st[$_].ok })
       if (-not $cads) { throw 'Máy chưa có ZWCAD, AutoCAD hoặc ADSCivil.' }
       $ks = Get-ClientStatus
-      $clis = @($script:ClientList | Where-Object { $ks[$_].ok -and $_ -ne $inst -and ($_ -ne 'gemini' -or $key -or (Test-GeminiKey)) })
+      $clis = @($script:ClientList | Where-Object { $ks[$_].ok -and $_ -ne $inst })
       if ($inst) { $clis += $inst }
       if (-not $clis) { throw 'Chọn một trợ lý AI để cài.' }
       $lines = New-Object Collections.ArrayList
