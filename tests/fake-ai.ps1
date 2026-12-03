@@ -17,6 +17,7 @@ function Invoke-Exe([string]$File, [string[]]$ArgList = @(), [switch]$Quiet) {
   if ($line -match '--id Anthropic\.ClaudeCode') { $s.have = @($s.have) + 'claude' }
   if ($line -match '--id OpenJS\.NodeJS\.LTS') { $s.have = @($s.have) + 'npm' }
   if ($line -match 'install -g @openai/codex|chatgpt\.com/codex/install\.ps1') { $s.have = @($s.have) + 'codex' }
+  if ($line -match 'antigravity\.google/cli/install\.ps1') { $s.have = @($s.have) + 'agy' }
   Save-MockState $s; return 0
 }
 function Install-Server { }
@@ -26,6 +27,7 @@ function Add-Mock([string]$cl, [string]$cad) { $s = Get-MockState; $s.conn = @($
 function Add-ToClaudeCode([string]$name, $spec) { Add-Mock 'claudecode' $name }
 function Add-ToCodex([string]$name, $spec) { Add-Mock 'codex' $name }
 function Add-ToGemini([string]$name, $spec) { Add-Mock 'gemini' $name }
+function Add-ToAntigravity([string]$name, $spec) { Add-Mock 'antigravity' $name }
 function Add-ToClaudeDesktop([string]$name, $spec) { Add-Mock 'claude' $name }
 function Get-Connections {
   $o = @{}; foreach ($c in $script:ClientList) { $o[$c] = @(@((Get-MockState).conn) | Where-Object { $_ -like "$c/*" } | ForEach-Object { ($_ -split '/')[1] }) }

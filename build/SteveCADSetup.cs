@@ -50,14 +50,16 @@ static class Program
             }
             // v1.12: the customer ticks which of the programs found on this PC to connect (nothing is ticked for them)
             status.Text = "Đang tìm phần mềm trên máy…";
-            var found = Detect(ps, script, tool);
+            List<Dictionary<string, object>> ais;
+            var found = Detect(ps, script, tool, out ais);
             splash.Hide();
-            List<string> picked = found.Count == 0 ? new List<string>() : PickSoftware(found);
+            string aiPick = "";
+            List<string> picked = found.Count == 0 ? new List<string>() : PickSoftware(found, ais, out aiPick);
             if (found.Count > 0 && picked == null) return 0;   // cancelled
             splash.Show(); status.Text = "Đang cài đặt…"; Application.DoEvents();
             // v1.10: install without the tool's window. Progress shows here; registration and the assistant are chosen
             // later inside the CAD panel. The last line of the script is "@@DONE {json}".
-            var si = new ProcessStartInfo(ps, "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File \"" + script + "\" -Setup" + (picked.Count > 0 ? " -Cad " + string.Join(",", picked.ToArray()) : ""));
+            var si = new ProcessStartInfo(ps, "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File \"" + script + "\" -Setup" + (picked.Count > 0 ? " -Cad " + string.Join(",", picked.ToArray()) : "") + (aiPick.Length > 0 ? " -Client " + aiPick : ""));
             si.UseShellExecute = false; si.CreateNoWindow = true; si.WorkingDirectory = tool;
             si.RedirectStandardOutput = true; si.RedirectStandardInput = true; si.StandardOutputEncoding = new UTF8Encoding(false);
             var g = Process.Start(si);
@@ -86,7 +88,7 @@ static class Program
             // the same failure is often logged twice ("Lỗi: x" by the step, "LỖI: x" by the script): show it once
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             errs = errs.FindAll(x => { string k = x.Trim(); int i = k.IndexOf(':'); if (i >= 0 && i < 8) k = k.Substring(i + 1).Trim(); return seen.Add(k); });
-            ShowDone(done, g.ExitCode, errs, script, ps);
+            ShowDone(done, g.ExitCode, errs, script, ps, aiPick);
             return 0;
         }
         catch (Exception ex)
@@ -100,17 +102,21 @@ static class Program
     }
 
     // programs found on this PC: @@DETECT [{cad,label,info,running}]; empty when the script fails (the picker is skipped)
-    static List<Dictionary<string, object>> Detect(string ps, string script, string tool)
+    // also the assistants that work inside the CAD: @@AI [{id,label,installed}]
+    static List<Dictionary<string, object>> Detect(string ps, string script, string tool, out List<Dictionary<string, object>> ais)
     {
         var res = new List<Dictionary<string, object>>();
+        ais = new List<Dictionary<string, object>>();
         try
         {
             var si = new ProcessStartInfo(ps, "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + script + "\" -Detect");
             si.UseShellExecute = false; si.CreateNoWindow = true; si.WorkingDirectory = tool;
             si.RedirectStandardOutput = true; si.RedirectStandardInput = true; si.StandardOutputEncoding = new UTF8Encoding(false);
             var p = Process.Start(si); p.StandardInput.Close();
-            string line, json = null;
-            while ((line = p.StandardOutput.ReadLine()) != null) if (line.StartsWith("@@DETECT ")) json = line.Substring(9);
+            string line, json = null, aiJson = null;
+            while ((line = p.StandardOutput.ReadLine()) != null) { if (line.StartsWith("@@DETECT ")) json = line.Substring(9); else if (line.StartsWith("@@AI ")) aiJson = line.Substring(5); }
+            if (aiJson != null)
+                foreach (object o in new JavaScriptSerializer().Deserialize<System.Collections.ArrayList>(aiJson)) { var d = o as Dictionary<string, object>; if (d != null) ais.Add(d); }
             if (!p.WaitForExit(60000)) { try { p.Kill(); } catch { } }
             if (json == null) return res;
             var arr = new JavaScriptSerializer().Deserialize<System.Collections.ArrayList>(json);
@@ -121,8 +127,9 @@ static class Program
     }
 
     // the picker: one box per program found, none ticked; "Cài và kết nối" needs at least one. null = cancelled
-    static List<string> PickSoftware(List<Dictionary<string, object>> found)
+    static List<string> PickSoftware(List<Dictionary<string, object>> found, List<Dictionary<string, object>> ais, out string aiPick)
     {
+        aiPick = "";
         var f = new Form();
         f.Text = "Steve AI Connect"; f.StartPosition = FormStartPosition.CenterScreen; f.FormBorderStyle = FormBorderStyle.FixedDialog;
         f.MaximizeBox = false; f.MinimizeBox = false; f.AutoScaleMode = AutoScaleMode.Dpi; f.BackColor = Color.White; f.TopMost = true;
@@ -139,9 +146,34 @@ static class Program
             cb.Text = (string)d["label"] + (info.Length > 0 && info != (string)d["label"] ? "   ·   " + info : "") + (d.ContainsKey("running") && (bool)d["running"] ? "   (đang mở)" : "");
             f.Controls.Add(cb); boxes.Add(cb); keys.Add((string)d["cad"]); y += 32;
         }
+        var all = new LinkLabel(); all.Text = "Chọn tất cả"; all.Font = new Font("Segoe UI", 9.5f); all.SetBounds(26, y, 120, 22);
+        all.LinkClicked += delegate { foreach (var b in boxes) b.Checked = true; }; f.Controls.Add(all); y += 30;
+        // v1.13: the assistant to install for the customer (official installers), who then only signs in
+        var radios = new List<RadioButton>(); var ids = new List<string>();
+        if (ais != null && ais.Count > 0)
+        {
+            var h2 = new Label(); h2.Font = new Font("Segoe UI Semibold", 11.5f); h2.Text = "Trợ lý AI muốn dùng"; h2.SetBounds(22, y, 470, 26); f.Controls.Add(h2); y += 28;
+            var sub2 = new Label(); sub2.Font = new Font("Segoe UI", 9.5f); sub2.ForeColor = Color.FromArgb(75, 85, 99); sub2.AutoSize = false;
+            sub2.Text = "Bộ cài tự tải và cài trợ lý bạn chọn. Lần đầu mở, bạn chỉ cần đăng nhập tài khoản (có hướng dẫn tiếng Việt)."; sub2.SetBounds(22, y, 470, 36); f.Controls.Add(sub2); y += 38;
+            var desc = new Dictionary<string, string> {
+                { "codex", "ChatGPT (Codex)  ·  khuyên dùng, đăng nhập ChatGPT, gói Free cũng được" },
+                { "antigravity", "Antigravity (Google)  ·  đăng nhập tài khoản Google (Gmail)" },
+                { "claudecode", "Claude Code  ·  cần tài khoản Claude trả phí (Pro/Max)" } };
+            bool anyInstalled = false;
+            foreach (var a in ais) if (a.ContainsKey("installed") && (bool)a["installed"]) anyInstalled = true;
+            foreach (var a in ais)
+            {
+                string id = (string)a["id"]; bool inst = a.ContainsKey("installed") && (bool)a["installed"];
+                var rb = new RadioButton(); rb.Font = new Font("Segoe UI", 10f); rb.AutoSize = false; rb.SetBounds(26, y, 470, 26);
+                rb.Text = (desc.ContainsKey(id) ? desc[id] : (string)a["label"]) + (inst ? "   (đã có)" : "");
+                rb.Checked = !anyInstalled && id == "codex";
+                f.Controls.Add(rb); radios.Add(rb); ids.Add(id); y += 28;
+            }
+            var none = new RadioButton(); none.Font = new Font("Segoe UI", 10f); none.AutoSize = false; none.SetBounds(26, y, 470, 26);
+            none.Text = anyInstalled ? "Giữ trợ lý đang có trên máy, không cài thêm" : "Chưa cài, chọn sau trong khung chat của CAD";
+            none.Checked = anyInstalled; f.Controls.Add(none); radios.Add(none); ids.Add(""); y += 30;
+        }
         y += 8;
-        var all = new LinkLabel(); all.Text = "Chọn tất cả"; all.Font = new Font("Segoe UI", 9.5f); all.SetBounds(26, y + 8, 120, 22);
-        all.LinkClicked += delegate { foreach (var b in boxes) b.Checked = true; }; f.Controls.Add(all);
         var ok = new Button(); ok.Text = "Cài và kết nối"; ok.Font = new Font("Segoe UI", 10f); ok.SetBounds(262, y, 130, 34); ok.Enabled = false;
         ok.FlatStyle = FlatStyle.Flat; ok.BackColor = Color.FromArgb(0, 104, 236); ok.ForeColor = Color.White; ok.FlatAppearance.BorderSize = 0;
         ok.DialogResult = DialogResult.OK; f.Controls.Add(ok); f.AcceptButton = ok;
@@ -153,6 +185,7 @@ static class Program
         if (f.ShowDialog() != DialogResult.OK) return null;
         var res = new List<string>();
         for (int i = 0; i < boxes.Count; i++) if (boxes[i].Checked) res.Add(keys[i]);
+        for (int i = 0; i < radios.Count; i++) if (radios[i].Checked) aiPick = ids[i];
         return res;
     }
 
@@ -189,7 +222,7 @@ static class Program
     }
 
     // the end: what was found, a button per CAD to start it, and where to go next (inside the CAD)
-    static void ShowDone(string json, int code, List<string> errs, string script, string ps)
+    static void ShowDone(string json, int code, List<string> errs, string script, string ps, string aiPick)
     {
         var cads = new List<Dictionary<string, object>>(); string ver = ""; int nAi = 0;
         try
@@ -216,6 +249,7 @@ static class Program
         if (cads.Count == 0) msg = "Chưa có phần mềm nào được chọn, hoặc máy chưa có ZWCAD, AutoCAD, ADSCivil, Revit. Chạy lại file cài này khi đã chọn phần mềm.";
         else msg = (hasCad ? "Mở CAD, sang tab Steve AI trên ribbon rồi bấm Steve AI (hoặc gõ lệnh AI).\n" : "") +
                    (nAi > 0 ? "Lần đầu: đăng ký (miễn phí) ngay trong khung chat." : "Lần đầu: đăng ký (miễn phí) và chọn trợ lý AI cần cài, ngay trong khung chat.") +
+                   (aiPick.Length > 0 ? "\nLần đầu mở trợ lý: đăng nhập tài khoản. Màn hình đăng nhập bằng tiếng Anh; dòng chữ vàng bên dưới khung chat dịch sang tiếng Việt và chỉ cần bấm gì." : "") +
                    (hasCad ? "\nCAD đang mở thì lưu bản vẽ, đóng hẳn rồi mở lại." : "") +
                    (hasRevit ? "\n\nRevit: chưa có khung chat trong Revit. Dùng Claude Code hoặc Codex bên ngoài; lần đầu mở Revit hãy chọn Always Load cho add-in Steve AI." : "") +
                    (hasOffice ? "\n\nOffice: trong Claude Code hoặc Codex, nhờ AI đọc, tạo, sửa file Word, Excel, PowerPoint (thư mục Tài liệu, Desktop, Downloads; thư mục khác thì AI mở hộp thoại để bạn chọn)." : "");

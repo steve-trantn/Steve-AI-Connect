@@ -34,10 +34,10 @@ $script:CadLabel   = @{ zwcad = 'ZWCAD'; autocad = 'AutoCAD'; adscivil = 'ADSCiv
 # but it is connected only when the person ticks it.
 $script:CadListAll = @($script:CadList + 'revit' + 'office')
 . (Join-Path $PSScriptRoot 'revit-lib.ps1')
-$script:ClientList = @('claude', 'claudecode', 'codex', 'gemini')
-$script:ClientLabel = @{ claude = 'Claude Desktop'; claudecode = 'Claude Code'; codex = 'ChatGPT (Codex)'; gemini = 'Gemini CLI' }
+$script:ClientList = @('claude', 'claudecode', 'codex', 'antigravity', 'gemini')
+$script:ClientLabel = @{ claude = 'Claude Desktop'; claudecode = 'Claude Code'; codex = 'ChatGPT (Codex)'; antigravity = 'Antigravity (Google)'; gemini = 'Gemini CLI' }
 # assistants that run in a terminal window: Steve AI (shortcut, STEVEAI command in CAD) opens these
-$script:LaunchClients = @('claudecode', 'codex', 'gemini')
+$script:LaunchClients = @('claudecode', 'codex', 'antigravity', 'gemini')
 $script:Launcher  = Join-Path $script:AppHome 'tool\app\SteveAI.ps1'
 $script:CadLisp   = Join-Path $script:AppHome 'SteveAI.lsp'
 
@@ -117,7 +117,7 @@ function Find-Exe([string]$name) {
   $c = Get-Command $name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
   if ($c) { return $c.Source }
   # just installed: the folders of the official installers, before the new PATH reaches this session
-  foreach ($d in "$env:USERPROFILE\.local\bin", "$env:LOCALAPPDATA\Microsoft\WinGet\Links", "$env:LOCALAPPDATA\Programs\OpenAI\Codex\bin") {
+  foreach ($d in "$env:USERPROFILE\.local\bin", "$env:LOCALAPPDATA\Microsoft\WinGet\Links", "$env:LOCALAPPDATA\Programs\OpenAI\Codex\bin", "$env:LOCALAPPDATA\agy\bin") {
     $f = Join-Path $d "$name.exe"; if (Test-Path -LiteralPath $f) { return $f }
   }
   return $null
@@ -363,6 +363,7 @@ function Get-AiIconSource([string]$client) {
       $f = if ($png -and (Test-Path $png)) { $png } elseif ($p -and (Test-Path (Join-Path $p.InstallLocation 'app\ChatGPT.exe'))) { Join-Path $p.InstallLocation 'app\ChatGPT.exe' } else { Find-Codex }
     }
     'gemini'     { $f = Join-Path $PSScriptRoot 'logos\gemini.png' }
+    'antigravity' { $f = Find-Exe 'agy' }
   }
   if ($f -and -not (Test-Path $f)) { $f = $null }
   $script:AiIconCache[$client] = $f
@@ -405,6 +406,7 @@ function Get-ClientStatus {
   $s.claude     = @{ ok = (@(Get-ClaudeDesktopConfigs).Count -gt 0); hint = 'Cài Claude Desktop: claude.ai/download' }
   $s.claudecode = @{ ok = [bool](Find-Exe 'claude'); hint = 'Cài Claude Code: claude.com/claude-code' }
   $s.codex      = @{ ok = [bool](Find-Codex); hint = 'Cài Codex CLI (PowerShell: irm https://chatgpt.com/codex/install.ps1 | iex), đăng nhập ChatGPT' }
+  $s.antigravity = @{ ok = [bool](Find-Exe 'agy'); hint = 'Cài Antigravity CLI (PowerShell: irm https://antigravity.google/cli/install.ps1 | iex), đăng nhập tài khoản Google' }
   $s.gemini     = @{ ok = [bool](Find-Exe 'gemini'); hint = 'Chưa có - sẽ tự cài Gemini CLI khi Connect. Cần API key của dự án Google đã bật thanh toán' }
   return $s
 }
@@ -418,6 +420,8 @@ function Get-Connections {
     $t = [IO.File]::ReadAllText($cfg)
     $r.codex = @($script:CadListAll | Where-Object { $t -match "(?m)^\[mcp_servers\.$_\]" })
   }
+  $ag = $null; try { $ag = Read-Json (Join-Path $env:USERPROFILE '.gemini\config\mcp_config.json') } catch {}
+  if ($ag -and $ag.PSObject.Properties['mcpServers']) { $r.antigravity = @($script:CadListAll | Where-Object { $ag.mcpServers.PSObject.Properties[$_] }) }
   $g = Read-Json (Join-Path $env:USERPROFILE '.gemini\settings.json')
   if ($g.PSObject.Properties['mcpServers']) { $r.gemini = @($script:CadListAll | Where-Object { $g.mcpServers.PSObject.Properties[$_] }) }
   foreach ($f in Get-ClaudeDesktopConfigs) {
@@ -620,6 +624,32 @@ function Remove-FromCodex([string]$name) {
   Invoke-Exe $cx @('mcp', 'remove', $name) -Quiet | Out-Null
 }
 
+# Antigravity CLI (agy, Google's successor of Gemini CLI for personal accounts): its own "agy mcp add" writes
+# ~\.gemini\config\mcp_config.json. The Steve AI folder is marked trusted, so the first start does not ask.
+function Add-ToAntigravity([string]$name, $spec) {
+  $ag = Find-Exe 'agy'; if (-not $ag) { throw "Không thấy Antigravity CLI (agy)." }
+  Backup-File (Join-Path $env:USERPROFILE '.gemini\config\mcp_config.json')
+  Invoke-Exe $ag @('mcp', 'remove', $name) -Quiet | Out-Null
+  if ((Invoke-Exe $ag (@('mcp', 'add', $name, '--', $spec.command) + $spec.args) -Quiet) -ne 0) { throw "agy mcp add $name thất bại." }
+  Set-AgyTrust
+}
+function Remove-FromAntigravity([string]$name) {
+  $ag = Find-Exe 'agy'; if (-not $ag) { return }
+  Backup-File (Join-Path $env:USERPROFILE '.gemini\config\mcp_config.json')
+  Invoke-Exe $ag @('mcp', 'remove', $name) -Quiet | Out-Null
+}
+function Set-AgyTrust {
+  if ($env:STEVECAD_DRYRUN) { return }
+  $f = Join-Path $env:USERPROFILE '.gemini\antigravity-cli\settings.json'
+  New-Item -ItemType Directory -Force (Split-Path $f) | Out-Null
+  $j = Read-Json $f; if (-not $j) { $j = [pscustomobject]@{} }
+  $list = @(); if ($j.PSObject.Properties['trustedWorkspaces']) { $list = @($j.trustedWorkspaces) }
+  if ($list -contains $script:Workspace) { return }
+  Backup-File $f
+  Set-Prop $j 'trustedWorkspaces' @(@($list) + $script:Workspace)
+  [IO.File]::WriteAllText($f, ($j | ConvertTo-Json -Depth 20), $script:Utf8)
+}
+
 function Add-ToGemini([string]$name, $spec) {
   $gdir = Join-Path $env:USERPROFILE '.gemini'
   New-Item -ItemType Directory -Force $gdir | Out-Null
@@ -726,6 +756,15 @@ function Install-CodexCli {
     return
   }
   Write-Log '  Đã cài ChatGPT Codex CLI.' 'ok'
+}
+# Google's own installer: downloads agy.exe, checks its SHA-512, puts it in %LOCALAPPDATA%\agy\bin. No admin, no Node.js.
+function Install-Antigravity {
+  if (Find-Exe 'agy') { return }
+  if (-not $script:NoAsk -and -not (Confirm-User "Máy chưa có Antigravity CLI. Cài ngay bây giờ (bộ cài chính thức của Google)?")) { throw "Bỏ qua Antigravity." }
+  Write-Log '  Đang cài Antigravity CLI (bộ cài chính thức của Google, khoảng 1 phút)...'
+  Invoke-Exe (Join-Path $PSHOME 'powershell.exe') @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', '[Net.ServicePointManager]::SecurityProtocol = 3072; Invoke-RestMethod https://antigravity.google/cli/install.ps1 | Invoke-Expression') | Out-Null
+  if (-not (Find-Exe 'agy')) { throw 'Chưa cài được Antigravity CLI (kiểm tra Internet, phần mềm diệt virus). Mở PowerShell gõ: irm https://antigravity.google/cli/install.ps1 | iex' }
+  Write-Log '  Đã cài Antigravity CLI.' 'ok'
 }
 function Install-GeminiCli {
   if (Find-Exe 'gemini') { return }
@@ -1253,10 +1292,12 @@ function Invoke-Connect([string[]]$Cads, [string[]]$Clients, [bool]$Ads2026 = $f
     try {
       if ($cl -eq 'claudecode') { Install-ClaudeCode }
       if ($cl -eq 'codex') { Install-CodexCli }
+      if ($cl -eq 'antigravity') { Install-Antigravity }
       if ($cl -eq 'gemini') { Install-GeminiCli; Save-GeminiKey $GeminiKey }
       foreach ($c in $Cads) {
         switch ($cl) {
           'codex'      { Add-ToCodex $c $specs[$c] }
+          'antigravity' { Add-ToAntigravity $c $specs[$c] }
           'gemini'     { Add-ToGemini $c $specs[$c] }
           'claude'     { Add-ToClaudeDesktop $c $specs[$c] }
           'claudecode' { Add-ToClaudeCode $c $specs[$c] }
@@ -1295,7 +1336,27 @@ function Get-DetectedSoftware {
     if ($st[$c].ok) { @{ cad = $c; label = [string]$script:CadLabel[$c]; info = [string]$st[$c].info; running = [bool]@(Get-CadProcess $c).Count } }
   })
 }
-function Invoke-Setup([string[]]$Only = @()) {
+# Vietnamese steps for the first start of an assistant: its own screens are in English
+function Get-LoginGuide([string]$client) {
+  $common = "Trợ lý hỏi bằng tiếng Anh, chọn bằng phím mũi tên ↑ ↓ (hoặc số 1, 2, 3) rồi Enter:"
+  $trust = "• Do you trust ... this folder / project?  →  chọn Yes (bấm 1), Enter. Đây là thư mục Steve-CAD-AI của Steve AI."
+  $perm = "• Do you want to proceed / Allow ... ?  →  AI xin phép dùng công cụ CAD: bấm 1 (Yes), hoặc chọn dòng 'don't ask again' để không hỏi lại."
+  $g = switch ($client) {
+    'codex'       { @("• Sign in with ChatGPT  →  Enter. Trình duyệt mở ra: đăng nhập tài khoản ChatGPT (gói Free cũng được), bấm Continue, rồi quay lại cửa sổ.") }
+    'antigravity' { @("• Trình duyệt mở trang đăng nhập Google: chọn tài khoản Gmail, bấm Allow / Cho phép, rồi quay lại cửa sổ.", "• Không thấy trình duyệt mở: chọn đường link trong cửa sổ, Ctrl+C, dán vào trình duyệt.") }
+    'claudecode'  { @("• Choose the text style  →  Enter (giữ mặc định).", "• Select login method  →  1 (tài khoản Claude Pro/Max), Enter. Trình duyệt mở ra để đăng nhập.", "• Login successful. Press Enter  →  Enter.") }
+    'gemini'      { @("• Gemini dùng API key đã lưu (dự án Google đã bật thanh toán). Lỗi 403 / free tier: đổi sang ChatGPT hoặc Antigravity.") }
+    default       { @() }
+  }
+  return (@($common) + $g + $trust + $perm) -join "`n"
+}
+# The assistants the Setup picker offers (the ones that work inside the CAD), in the order shown. Returns @(@{ id; label; installed })
+function Get-DetectedAi {
+  $ks = Get-ClientStatus
+  return @(foreach ($c in 'codex', 'antigravity', 'claudecode') { @{ id = $c; label = [string]$script:ClientLabel[$c]; installed = [bool]$ks[$c].ok } })
+}
+# $Install: assistants the customer picked in Setup.exe; they are installed (official installers) and connected
+function Invoke-Setup([string[]]$Only = @(), [string[]]$Install = @()) {
   $script:NoAsk = $true; $script:ConfirmSink = { param($q) $true }   # running Setup.exe is the consent (e.g. Python from winget)
   $script:InSetup = $true; $script:ServerError = $null
   Write-Log 'Đang chép chương trình…' 'title'
@@ -1312,6 +1373,12 @@ function Invoke-Setup([string[]]$Only = @()) {
   if (-not $cads) { Write-Log 'Chưa chọn phần mềm nào (hoặc máy chưa có ZWCAD, AutoCAD, ADSCivil, Revit).' 'warn'; return $res }
   $ks = Get-ClientStatus
   $clis = @($script:ClientList | Where-Object { $ks[$_].ok -and ($_ -ne 'gemini' -or (Test-GeminiKey)) })
+  $Install = @($Install | Where-Object { $_ -in $script:LaunchClients -and $_ -ne 'gemini' })
+  if ($Install) {
+    $clis = @(@($clis) + $Install | Select-Object -Unique)
+    if (-not $env:STEVECAD_DRYRUN) { Set-Setting 'DefaultAI' $Install[0] }
+    Write-Log "Đang cài trợ lý AI: $(($Install | ForEach-Object { $script:ClientLabel[$_] }) -join ', ')…" 'title'
+  }
   # the server also runs the tables in the panel (no assistant needed), and ADSCivil runs on ZWCAD
   Write-Log 'Đang chuẩn bị Python cho Steve CAD MCP (lần đầu khoảng 1-3 phút)…' 'title'
   $res.clients = $clis
@@ -1339,6 +1406,7 @@ function Invoke-Disconnect([string[]]$Cads, [string[]]$Clients, [bool]$Ads2026 =
       try {
         switch ($cl) {
           'codex'      { Remove-FromCodex $c }
+          'antigravity' { Remove-FromAntigravity $c }
           'gemini'     { Remove-FromGemini $c }
           'claude'     { Remove-FromClaudeDesktop $c }
           'claudecode' { Remove-FromClaudeCode $c }

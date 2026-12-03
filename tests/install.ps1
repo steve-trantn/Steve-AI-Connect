@@ -21,6 +21,9 @@ Reset @{} @{ 'chatgpt\.com/codex/install\.ps1' = 'codex' }; Install-CodexCli; Ch
 Reset @{ winget = 1; 'npm.cmd' = 1 } @{ '@openai/codex' = 'codex' }; Install-CodexCli; Check 'Codex: bo cai OpenAI loi thi thu npm.cmd, khong qua winget app Store' ($script:calls.Count -eq 2 -and $script:calls[1] -match 'npm\.cmd.*install -g @openai/codex' -and -not ($script:calls -match 'OpenAI\.Codex')) $script:calls
 Reset @{ codex = 1 } @{}; Install-CodexCli; Check 'Codex CLI da co thi khong cai' ($script:calls.Count -eq 0)
 Reset @{} @{}; $e = ''; try { Install-CodexCli } catch { $e = "$_" }; Check 'Codex cai khong duoc thi bao' ($e -match 'winget|chatgpt\.com/codex')
+Reset @{} @{ 'antigravity\.google/cli/install\.ps1' = 'agy' }; Install-Antigravity; Check 'Antigravity: bo cai chinh thuc cua Google, khong can winget/npm' ($script:calls.Count -eq 1 -and $script:calls[0] -match 'https://antigravity\.google/cli/install\.ps1') $script:calls
+Reset @{ agy = 1 } @{}; Install-Antigravity; Check 'Antigravity da co thi khong cai' ($script:calls.Count -eq 0)
+Reset @{} @{}; $e = ''; try { Install-Antigravity } catch { $e = "$_" }; Check 'Antigravity cai khong duoc thi bao' ($e -match 'antigravity\.google')
 $script:ConfirmSink = { param($q) throw 'khong duoc hoi' }; $script:NoAsk = $true
 Reset @{ winget = 1; 'npm.cmd' = 1 } @{ 'gemini-cli' = 'gemini' }; Install-GeminiCli; Check 'Gemini: da chon thi khong hoi lai' ($script:calls.Count -eq 1)
 # the KCS package that a release build carries in kcs\ goes to %LOCALAPPDATA%\SteveCADConnect\kcs with the server

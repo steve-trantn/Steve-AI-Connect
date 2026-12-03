@@ -64,12 +64,12 @@ try {
     # ---------- "Thiết lập" inside the CAD (v1.10): registration, assistant, connection; no outside window ----------
     'setup' {
       $acc = Get-Setting 'Account'; $st = Get-CadStatus; $con = Get-Connections
-      $exe = @{ claudecode = (Find-Exe 'claude'); codex = (Find-Codex); gemini = (Find-Exe 'gemini') }
+      $exe = @{ claudecode = (Find-Exe 'claude'); codex = (Find-Codex); antigravity = (Find-Exe 'agy'); gemini = (Find-Exe 'gemini') }
       Out-Answer @{
         registered = [bool](Test-Registered); email = $(if ($acc) { [string]$acc.email } else { '' }); access = [bool](Test-AccessOk)
         trialLeft = [int](Get-TrialLeft); trialUsed = [bool](Get-Setting 'TrialStart' ''); version = [string]$script:Version
         cads = @($script:CadList | ForEach-Object { @{ id = $_; label = $script:CadLabel[$_]; ok = [bool]$st[$_].ok } })
-        clients = @(@('codex', 'claudecode', 'gemini') | ForEach-Object { @{ id = $_; label = $script:ClientLabel[$_]; installed = [bool]$exe[$_]
+        clients = @(@('codex', 'antigravity', 'claudecode', 'gemini') | ForEach-Object { @{ id = $_; label = $script:ClientLabel[$_]; installed = [bool]$exe[$_]
           connected = [bool](@($con[$_]).Count); key = ($_ -ne 'gemini' -or (Test-GeminiKey)) } })
         default = [string](Get-Setting 'DefaultAI' ''); winget = [bool](Find-Exe 'winget')
       }

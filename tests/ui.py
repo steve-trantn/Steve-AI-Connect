@@ -61,7 +61,7 @@ check('gửi skill: có biên nhận, máy chủ nhận đúng SHA', 'SK-' in r.
 check('QR đọc được', base64.b64decode(call('qr').get('png', ''))[:4] == b'\x89PNG')
 # ---- v1.10 "Thiết lập" inside the CAD: state, registration by email code, trial, connect guard
 r = call('setup')
-check('setup: trạng thái', r.get('registered') is True and [c['id'] for c in r.get('clients', [])] == ['codex', 'claudecode', 'gemini']
+check('setup: trạng thái', r.get('registered') is True and [c['id'] for c in r.get('clients', [])] == ['codex', 'antigravity', 'claudecode', 'gemini']
       and {c['id'] for c in r.get('cads', [])} == {'zwcad', 'autocad', 'adscivil'}, r)
 check('đăng ký: email sai bị chặn', 'error' in call('reg-send', email='x@', login=False, name='Thu', phone='0912345678', consent=True))
 check('đăng ký: chưa tích đồng ý bị chặn', 'error' in call('reg-send', email='moi@x.vn', login=False, name='Thu', phone='0912345678', consent=False))

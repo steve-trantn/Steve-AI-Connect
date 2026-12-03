@@ -110,9 +110,39 @@ $('more').onclick = () => popup($('more'), [
   { head: 'AI có thể nhầm. Sai thì gõ UNDO trong CAD.' },
 ]);
 
+// ---------- Vietnamese help for the assistants' English screens (sign-in, trust, permission) ----------
+// The assistant's own screen stays as it is; the bar under it says in Vietnamese what to press.
+const VI = [
+  [/Choose the text style/i, 'Chọn màu chữ cho khung này: cứ bấm <b>Enter</b> (giữ mặc định).'],
+  [/Select login method|Claude account with subscription/i, 'Chọn cách đăng nhập: bấm <b>1</b> (tài khoản Claude Pro/Max) rồi <b>Enter</b>. Trình duyệt mở trang đăng nhập Claude.'],
+  [/Sign in with ChatGPT/i, 'Chọn <b>Sign in with ChatGPT</b> (dòng 1) rồi <b>Enter</b>. Trình duyệt mở ra: đăng nhập tài khoản ChatGPT, bấm <b>Continue</b>, rồi quay lại đây.'],
+  [/(Sign|Log) ?in with Google|accounts\.google\.com/i,'Đăng nhập Google: trình duyệt mở ra, chọn tài khoản Gmail, bấm <b>Allow / Cho phép</b>, rồi quay lại đây.'],
+  [/Sign in required|Please sign in|not signed in|(Sign|Log) ?in to continue/i, 'Trợ lý cần đăng nhập tài khoản của hãng. Làm theo các dòng trên, trình duyệt sẽ mở trang đăng nhập.'],
+  [/Browser didn.t open|use the (url|link) below|open (this|the following) (url|link)|Visit .*https?:/i, 'Nếu trình duyệt không tự mở: bấm vào đường link trong khung đen (hoặc chọn link, Ctrl+C, dán vào trình duyệt).'],
+  [/Paste (the )?code|authori[sz]ation code|Enter (the )?code/i, 'Trang web cho một <b>mã (code)</b>: chép mã đó, dán vào ô nhập bên dưới rồi bấm <b>Enter</b>.'],
+  [/Login successful|Logged in (successfully|as)|Successfully (signed|logged) in|Signed in as/i, 'Đăng nhập xong. Bấm <b>Enter</b> nếu trợ lý chờ, rồi gõ yêu cầu.'],
+  [/Security notes/i,'Lưu ý an toàn của hãng AI: đọc xong bấm <b>Enter</b>.'],
+  [/Do you trust|Trust this folder|trust the (files|contents)/i, 'Trợ lý hỏi có tin thư mục làm việc <b>Steve-CAD-AI</b> không: chọn <b>Yes</b> (bấm <b>1</b>) rồi <b>Enter</b>. Thư mục này chỉ chứa lời dặn của Steve AI.'],
+  [/Do you want to (proceed|allow|make)|Allow (this|execution|command)|Would you like to run|grant permission|requires (your )?approval/i, 'Trợ lý <b>xin phép</b> dùng công cụ (đọc, vẽ trong CAD): bấm <b>1</b> để cho phép lần này, hoặc chọn dòng <i>don&#39;t ask again / always</i> để không hỏi lại.'],
+  [/usage limit|rate limit|RESOURCE_EXHAUSTED|quota exceeded|Too Many Requests/i, 'Tài khoản AI <b>hết lượt dùng</b> (giới hạn của hãng). Chờ một lúc rồi thử lại, hoặc đổi sang trợ lý khác ở ô chọn trên cùng.'],
+  [/PERMISSION_DENIED|free tier is not available|no longer supported for Gemini/i, 'Hãng AI <b>từ chối</b> tài khoản hoặc khoá API (cần gói trả phí). Đổi sang ChatGPT hoặc Antigravity ở ô chọn trên cùng.'],
+  [/Update available|new version (is )?available/i, 'Trợ lý có bản mới: chọn <b>Skip</b> để bỏ qua, hoặc cập nhật nếu muốn.'],
+  [/Press Enter to continue/i,'Bấm <b>Enter</b> để tiếp tục.'],
+];
+let viT = 0;
+function viScan() {
+  const b = term.buffer.active, lines = [];
+  for (let i = 0; i < term.rows; i++) { const l = b.getLine(b.viewportY + i); if (l) lines.push(l.translateToString(true)); }
+  const text = lines.join('\n'), out = [];
+  for (const [rx, vi] of VI) { if (rx.test(text) && out.length < 2) out.push(vi); }
+  const bar = $('vi'), html = out.map(x => '<div>🇻🇳 ' + x + '</div>').join('');
+  if (bar.innerHTML !== html) { bar.innerHTML = html; bar.hidden = !out.length; try { fit.fit(); } catch (e) {} }
+}
+const viLater = () => { clearTimeout(viT); viT = setTimeout(viScan, 250); };
+
 host.addEventListener('message', ev => {
   const m = ev.data;
-  if (m.t === 'out') term.write(Uint8Array.from(atob(m.d), c => c.charCodeAt(0)));
+  if (m.t === 'out') { term.write(Uint8Array.from(atob(m.d), c => c.charCodeAt(0))); viLater(); }
   else if (m.t === 'info') {
     const ok = m.clients.filter(c => c.ok);
     $('client').replaceChildren(...m.clients.map(c => { const o = document.createElement('option'); o.value = c.id; o.textContent = c.label; o.disabled = !c.ok; return o; }));

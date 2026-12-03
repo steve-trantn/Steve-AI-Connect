@@ -7,7 +7,7 @@
   Dòng lệnh (cho IT):
     -Connect | -Disconnect | -Test | -Uninstall
     -Cad zwcad,autocad,adscivil,revit  (mặc định: những phần mềm có trên máy)
-    -Client claude,claudecode,codex,gemini   (mặc định: những trợ lý có trên máy)
+    -Client claude,claudecode,codex,antigravity,gemini   (mặc định: những trợ lý có trên máy)
     -Ads2026                            (ADSCivil 2026 tự nạp trợ lý ADSAI)
     -GeminiKey <key>
     -AllowScript / -AllowScript:$false  (cho AI chạy script Python trong ZWCAD/AutoCAD - nâng cao)
@@ -32,7 +32,8 @@ Get-ChildItem $script:Root -Recurse -File -ErrorAction SilentlyContinue | Unbloc
 # Every line on stdout is progress for the Setup window; the last one is "@@DONE {json}".
 if ($Detect) {
   $out = New-Object IO.StreamWriter ([Console]::OpenStandardOutput()), (New-Object Text.UTF8Encoding $false)
-  $out.WriteLine('@@DETECT ' + (ConvertTo-Json -InputObject @(Get-DetectedSoftware) -Compress)); $out.Flush()
+  $out.WriteLine('@@DETECT ' + (ConvertTo-Json -InputObject @(Get-DetectedSoftware) -Compress))
+  $out.WriteLine('@@AI ' + (ConvertTo-Json -InputObject @(Get-DetectedAi) -Compress)); $out.Flush()
   exit 0
 }
 if ($Setup) {
@@ -40,7 +41,7 @@ if ($Setup) {
   $out.AutoFlush = $true
   $script:LogSink = { param($m, $lvl) if ($m -and $lvl -ne 'detail') { $out.WriteLine(($m -replace '\s+', ' ').Trim()) } }
   $code = 0; $res = @{ cads = @(); clients = @(); errors = 1 }
-  try { $only = @($Cad -split ',' | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ }); $res = Invoke-Setup $only; if ($res.errors) { $code = 1 } }
+  try { $only = @($Cad -split ',' | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ }); $inst = @($Client -split ',' | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ -in $script:LaunchClients }); $res = Invoke-Setup $only $inst; if ($res.errors) { $code = 1 } }
   catch {
     Write-Log "LỖI: $($_.Exception.Message)" 'error'; Add-ErrorLog 'setup' $_.Exception.Message $_.ScriptStackTrace; $code = 1
     if ($script:SetupRes) { $res = $script:SetupRes; $res.errors++ }   # keep the programs found: the window must not say none was chosen

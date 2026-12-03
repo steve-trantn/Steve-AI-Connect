@@ -241,8 +241,9 @@ const Ui = typeof document === 'undefined' ? null : (() => {
         if (g !== gen) return;
         key.value = '';
         await load();
-        if (r.ok) say(`✓ Xong. Bấm “Bắt đầu chat”. Lần đầu ${c.label} hỏi bằng tiếng Anh ngay trong khung chat: để trống ô nhập, chọn bằng ↑ ↓ (hoặc số 1, 2, 3) rồi Enter. ` +
+        if (r.ok) say(`✓ Xong. Bấm “Bắt đầu chat”. Lần đầu ${c.label} hỏi bằng tiếng Anh ngay trong khung chat; dòng chữ vàng phía dưới dịch sang tiếng Việt và chỉ cần bấm gì. Để trống ô nhập, chọn bằng ↑ ↓ (hoặc số 1, 2, 3) rồi Enter. ` +
           (c.id === 'codex' ? 'Chọn “Sign in with ChatGPT”, trình duyệt mở ra để đăng nhập tài khoản ChatGPT.' :
+           c.id === 'antigravity' ? 'Trình duyệt mở ra: đăng nhập tài khoản Google (Gmail) rồi bấm Cho phép.' :
            c.id === 'claudecode' ? 'Kiểu chữ: Enter. Sau đó chọn đăng nhập bằng tài khoản Claude, trình duyệt mở ra để đăng nhập.' : ''), 'ok');
         else say('Có lỗi: ' + (r.log || []).filter(x => /lỗi/i.test(x)).slice(-3).join(' · ') + ' Cần hỗ trợ: 0987 779 228', 'err');
       });

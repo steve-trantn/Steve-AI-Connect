@@ -64,14 +64,14 @@ $Fnt = @{
   big = (New-Object Drawing.Font 'Segoe UI Semibold', 12)
 }
 $Url = @{ claude = 'https://claude.ai/download'; claudecode = 'https://claude.com/claude-code'
-          codex = 'ms-windows-store://search/?query=Codex'; gemini = 'https://aistudio.google.com/apikey' }
+          codex = 'ms-windows-store://search/?query=Codex'; antigravity = 'https://antigravity.google/'; gemini = 'https://aistudio.google.com/apikey' }
 # badge colours (initials on a rounded square), same as the ribbon icons in CAD
 $Badge = @{
   zwcad = @('ZW', (Rgb 0 120 200), [Drawing.Color]::White); autocad = @('A', (Rgb 196 40 48), [Drawing.Color]::White)
   adscivil = @('ADS', (Rgb 255 196 0), (Rgb 17 24 39)); revit = @('R', (Rgb 0 96 168), [Drawing.Color]::White)
   office = @('O', (Rgb 216 59 1), [Drawing.Color]::White)
   claude = @('C', (Rgb 204 120 92), [Drawing.Color]::White); claudecode = @('CC', (Rgb 204 120 92), [Drawing.Color]::White)
-  codex = @('GPT', (Rgb 16 163 127), [Drawing.Color]::White); gemini = @('G', (Rgb 66 133 244), [Drawing.Color]::White)
+  codex = @('GPT', (Rgb 16 163 127), [Drawing.Color]::White); antigravity = @('AG', (Rgb 52 168 83), [Drawing.Color]::White); gemini = @('G', (Rgb 66 133 244), [Drawing.Color]::White)
 }
 
 function Set-DarkScroll($ctl) { if ($script:Dark) { try { [void][SteveCad.Win]::SetWindowTheme($ctl.Handle, 'DarkMode_Explorer', $null) } catch {} } }
@@ -180,7 +180,7 @@ $tabHome  = New-Tab 'home' 'Bắt đầu' 14 104
 # the advanced connect page has no tab: it opens from ⚙ Tùy chọn nâng cao (footer), people new to this never need it
 $tabTools = New-Tab 'tools' 'Công cụ & Skill' 122 160
 # right side of the tab bar: what it connects, and the light / dark switch
-$tagline = Put (New-Label 'ZWCAD · AutoCAD · ADSCivil  ⇄  Claude · ChatGPT · Gemini' $Fnt.s $Pal.faint) ($W - 412) 13 350 18; $tagline.TextAlign = 'TopRight'
+$tagline = Put (New-Label 'ZWCAD · AutoCAD · ADSCivil  ⇄  Claude · ChatGPT · Antigravity' $Fnt.s $Pal.faint) ($W - 412) 13 350 18; $tagline.TextAlign = 'TopRight'
 $themeBtn = Put (New-Object Windows.Forms.Button) ($W - 50) 6 34 32
 $themeBtn.FlatStyle = 'Flat'; $themeBtn.FlatAppearance.BorderSize = 0; $themeBtn.Cursor = 'Hand'; $themeBtn.TabStop = $false
 $themeBtn.BackColor = $Pal.surface; $themeBtn.FlatAppearance.MouseOverBackColor = $Pal.accentSoft; $themeBtn.ForeColor = $Pal.muted
@@ -445,8 +445,8 @@ $tip.SetToolTip($bAuto, 'Nối các phần mềm đã tích với các trợ lý
 $autoInfo = Put (New-Label '' $Fnt.s $Pal.muted) 308 256 438 48
 # no assistant that can work inside the CAD: choose one, the button installs and connects it
 $instCb = Put (New-Combo) 308 280 438 28; $instCb.Visible = $false
-$script:InstallIds = 'codex', 'claudecode', 'gemini'
-foreach ($t in 'ChatGPT Codex (khuyên dùng) - đăng nhập ChatGPT, gói Free cũng được', 'Claude Code - cần tài khoản Claude trả phí', 'Gemini CLI - cần API key Google đã bật thanh toán') { [void]$instCb.Items.Add($t) }
+$script:InstallIds = 'codex', 'antigravity', 'claudecode', 'gemini'
+foreach ($t in 'ChatGPT Codex (khuyên dùng) - đăng nhập ChatGPT, gói Free cũng được', 'Antigravity - đăng nhập tài khoản Google (Gmail)', 'Claude Code - cần tài khoản Claude trả phí', 'Gemini CLI - cần API key Google đã bật thanh toán') { [void]$instCb.Items.Add($t) }
 $instCb.SelectedIndex = 0
 $tip.SetToolTip($instCb, 'Công cụ tải từ kho chính thức của nhà phát hành. Đăng nhập tài khoản ở lần mở đầu tiên.')
 $prog = Put (New-Object Windows.Forms.ProgressBar) 14 310 280 6; $prog.Style = 'Marquee'; $prog.MarqueeAnimationSpeed = 30; $prog.Visible = $false
@@ -658,7 +658,7 @@ $aiIn = $ai.inner
 $lAi = Put (New-Label 'Trợ lý' $Fnt.s $Pal.muted) 18 14 60 18
 $segs = @{}; $sx = 18
 foreach ($c in $script:LaunchClients) {
-  $segText = @{ claudecode = 'Claude Code'; codex = 'ChatGPT'; gemini = 'Gemini CLI' }[$c]   # short, fits on one line
+  $segText = @{ claudecode = 'Claude Code'; codex = 'ChatGPT'; antigravity = 'Antigravity'; gemini = 'Gemini CLI' }[$c]   # short, fits on one line
   $b = Put (New-Button ('  ' + $segText) 'seg') $sx 34 150 34; $b.Name = $c
   $b.Image = Get-ProgramImage '' $c 18; $b.ImageAlign = 'MiddleLeft'; $b.TextImageRelation = 'ImageBeforeText'; $b.Padding = New-Object Windows.Forms.Padding (S 10), 0, (S 6), 0
   $b.add_Click({ $script:AiPick = $this.Name; Set-Setting 'DefaultAI' $this.Name; Update-Segs; Update-AiReady })
@@ -787,7 +787,9 @@ foreach ($c in $script:CadList) { $cadTile[$c] = New-Tile $pgConn $c $script:Cad
 
 [void](Add-Caption $pgConn '2. Trợ lý AI' 16 120)
 $aiTile = @{}; $x = 14
-foreach ($c in $script:ClientList) { $aiTile[$c] = New-Tile $pgConn $c $script:ClientLabel[$c] $x 140 176 74; $x += 186 }
+# five assistants in one row: short names on the tiles
+$tileName = @{ claude = 'Claude Desktop'; claudecode = 'Claude Code'; codex = 'ChatGPT'; antigravity = 'Antigravity'; gemini = 'Gemini CLI' }
+foreach ($c in $script:ClientList) { $aiTile[$c] = New-Tile $pgConn $c $tileName[$c] $x 140 140 74; $aiTile[$c].ttl.AutoEllipsis = $true; $tip.SetToolTip($aiTile[$c].ttl, $script:ClientLabel[$c]); $x += 148 }
 
 [void](Add-Caption $pgConn '3. Kết nối' 16 228 200)
 $keyBox = Put (New-Object Windows.Forms.Panel) 330 222 416 30; $keyBox.BackColor = $Pal.page
@@ -972,7 +974,7 @@ function Update-View {
     if (-not $ok -and $c -ne 'gemini') { Set-TileStatus $aiTile[$c] $false $false '' 'Chưa cài  ·  tải về' $Pal.accent $Url[$c] $ks[$c].hint }
     elseif (-not $ok) { Set-TileStatus $aiTile[$c] $true $false 'Tự cài khi kết nối' '○  Chưa cài' $Pal.faint '' $ks[$c].hint }
     else {
-      $sub = if ($c -eq 'gemini' -and -not (Test-GeminiKey)) { '⚠ chưa có API key' } elseif ($c -in $script:LaunchClients) { 'cửa sổ lệnh' } else { 'ứng dụng' }
+      $sub = if ($c -eq 'gemini' -and -not (Test-GeminiKey)) { '⚠ cần API key' } elseif ($c -in $script:LaunchClients) { 'cửa sổ lệnh' } else { 'ứng dụng' }
       $st = if ($isConn) { "●  Đã nối $($mine.Count) CAD" } else { '○  Chưa kết nối' }
       $tipText = if ($isConn) { 'Đang nối: ' + (($mine | ForEach-Object { $script:CadLabel[$_] }) -join ', ') } else { 'Đã cài, chưa kết nối' }
       Set-TileStatus $aiTile[$c] $true $isConn $sub $st $(if ($isConn) { $Pal.green } else { $Pal.faint }) '' $tipText

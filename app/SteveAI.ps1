@@ -5,7 +5,7 @@
 
 .DESCRIPTION
   Gọi từ shortcut "Steve AI", từ lệnh STEVEAI trong ZWCAD/AutoCAD, hoặc từ Steve AI Connect.
-    -Client claudecode|codex|gemini   (mặc định: trợ lý đã chọn trong Steve AI Connect)
+    -Client claudecode|codex|antigravity|gemini   (mặc định: trợ lý đã chọn trong Steve AI Connect)
     -Skill <tên skill>                (mở và chạy ngay skill, ví dụ cong-3d)
 #>
 param([string]$Client = '', [string]$Skill = '', [switch]$Info, [switch]$Prepare, [switch]$Resume, [switch]$SendErrors)   # -Info / -Prepare: JSON for the chat panel (chat\SteveAIChat.cs)
@@ -43,7 +43,7 @@ try {
     if ($ca) { Start-Process $chatExe -ArgumentList $ca } else { Start-Process $chatExe }
     exit 0
   }
-  $exe = @{ claudecode = (Find-Exe 'claude'); codex = (Find-Codex); gemini = (Find-Exe 'gemini.cmd') }
+  $exe = @{ claudecode = (Find-Exe 'claude'); codex = (Find-Codex); antigravity = (Find-Exe 'agy'); gemini = (Find-Exe 'gemini.cmd') }
   if (-not $exe.gemini) { $exe.gemini = Find-Exe 'gemini' }
   if ($Info) {
     $o = @{ default = [string](Get-Setting 'DefaultAI' ''); access = [bool](Test-AccessOk); skills = @(Get-SkillList | ForEach-Object { @{ name = $_.name; title = $_.title; description = $_.description } })
@@ -81,7 +81,8 @@ try {
   # continue an earlier conversation: the assistant shows its own list (Claude Code, Codex)
   if ($Resume -and $Client -eq 'claudecode') { $args0 += '--resume' }
   if ($Resume -and $Client -eq 'codex') { $args0 = @('resume') + $args0 }
-  if ($prompt) { $args0 += $(if ($Client -eq 'gemini') { @('-i', $prompt) } else { @($prompt) }) }
+  if ($Resume -and $Client -eq 'antigravity') { $args0 += '--continue' }
+  if ($prompt) { $args0 += $(if ($Client -in 'gemini', 'antigravity') { @('-i', $prompt) } else { @($prompt) }) }
 
   $title = "Steve AI - $($script:ClientLabel[$Client])" + $(if ($Skill) { " - $Skill" } else { '' })
   # Write the command into a .cmd file and open that: passing paths with spaces (Codex lives in
@@ -100,6 +101,12 @@ try {
   ) -join "`r`n"
   [IO.File]::WriteAllText($bat, $body + "`r`n", $script:Utf8)
   if ($Prepare) { [Console]::Out.Write((@{ bat = $bat; dir = $script:Workspace; client = $Client; label = $script:ClientLabel[$Client] } | ConvertTo-Json -Compress)); exit 0 }
+  # the first time an assistant opens in its own window: the Vietnamese steps for its English sign-in screens
+  $seen = @(Get-Setting 'GuideShown' @())
+  if ($seen -notcontains $Client -and -not $env:STEVECAD_DRYRUN -and -not $env:STEVECAD_SELFTEST) {
+    Show-Msg ("Lần đầu mở $($script:ClientLabel[$Client]): cần đăng nhập tài khoản.`n`n" + (Get-LoginGuide $Client) + "`n`nĐăng nhập xong, gõ yêu cầu bằng tiếng Việt.")
+    Set-Setting 'GuideShown' @(@($seen) + $Client)
+  }
   Start-Process $bat -WorkingDirectory $script:Workspace
 } catch {
   Add-ErrorLog 'launcher' $_.Exception.Message $_.ScriptStackTrace
