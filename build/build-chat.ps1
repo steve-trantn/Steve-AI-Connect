@@ -54,13 +54,19 @@ try {
     & $csc /nologo /target:library /optimize+ /platform:x64 /define:ACAD "/out:$bin\SteveAIPanel.ACAD48.dll" (& $ac $Acad48Dir) $forms "/reference:$fw\WPF\PresentationFramework.dll" /reference:System.Xaml.dll $src2 (Join-Path $chat 'SteveAIRibbon.cs')
     if ($LASTEXITCODE) { throw 'csc: ACAD48' }
   } else { Write-Warning 'Thiếu AutoCAD 2024: không có SteveAIPanel.ACAD48.dll' }
-  if (Test-Path "$AcadCoreDir\acmgd.dll") {
+  if ($true) {   # references come from Autodesk's own NuGet packages (net8.0), no AutoCAD needed on the build PC
+    # .NET 8, not 10: AutoCAD 2026 as installed runs .NET 8 (later updates run .NET 10) and cannot load a net10 DLL
+    # ("bad function: STEVEAI-SHOW"); a net8 DLL also loads in the .NET 10 AutoCAD 2026 / 2027.
     $ros = Get-NuGet 'microsoft.net.compilers.toolset' '5.12.0' '1a498048ddc7bd5fdc2883e7c77f733a3727693e88518851cf8a8ef93cb5fa8d'
-    $core = Get-NuGet 'microsoft.netcore.app.ref' '10.0.15' '71d5c46b014531d3226cb716e82b1a6e5434ac4a151a941d37ea34e1eb5e1c8e'
-    $desk = Get-NuGet 'microsoft.windowsdesktop.app.ref' '10.0.15' '648517d72a772bc461be25ef637bba3c689de426ef71f73cff4b4c1cd63a77a6'
-    $names = @{}; $refs = foreach ($f in @(Get-ChildItem "$desk\ref\net10.0\*.dll") + @(Get-ChildItem "$core\ref\net10.0\*.dll")) { if (-not $names[$f.Name]) { $names[$f.Name] = 1; "/reference:$($f.FullName)" } }
+    $core = Get-NuGet 'microsoft.netcore.app.ref' '8.0.34' 'accb7df24a176a7f0489ecaaa000bd8c70d535401d6d1af226212792875ec74a'
+    $desk = Get-NuGet 'microsoft.windowsdesktop.app.ref' '8.0.34' '5989566e437b7f1b1d9bb3c3ff4118a6b7306de6e58edff6d342afa9bfe032c0'
+    $acn = Get-NuGet 'autocad.net' '25.1.0' '8c3b799ff10e349dee37b504867c094839da9964d150da53eb4638af011f1662'
+    $acc = Get-NuGet 'autocad.net.core' '25.1.0' 'b9a016b7fad4de3e9f63835b16b4272b73909e26e0aa2565c91026c0af8afd9e'
+    $acm = Get-NuGet 'autocad.net.model' '25.1.0' 'fd52d86faa61ef91ccbf8fb8c3e327fc86f031e0d71da905fdf8b2e2acaee597'
+    $acRefs = @("$acn\lib\net8.0\AcMgd.dll", "$acc\lib\net8.0\AcCoreMgd.dll", "$acm\lib\net8.0\AcDbMgd.dll", "$acn\lib\net8.0\AdWindows.dll") | ForEach-Object { "/reference:$_" }
+    $names = @{}; $refs = foreach ($f in @(Get-ChildItem "$desk\ref\net8.0\*.dll") + @(Get-ChildItem "$core\ref\net8.0\*.dll")) { if (-not $names[$f.Name]) { $names[$f.Name] = 1; "/reference:$($f.FullName)" } }
     $rsp = Join-Path $env:TEMP "SteveAIPanel-$PID.rsp"
-    [IO.File]::WriteAllLines($rsp, [string[]](@('/nologo', '/nostdlib+', '/target:library', '/optimize+', '/platform:x64', '/define:ACAD', '/nowarn:CA1416', "/out:`"$bin\SteveAIPanel.ACADNET.dll`"") + @((@($refs) + @(& $ac $AcadCoreDir)) | ForEach-Object { '/reference:"' + $_.Substring(11) + '"' }) + "`"$src2`"" + "`"$(Join-Path $chat 'SteveAIRibbon.cs')`""))
+    [IO.File]::WriteAllLines($rsp, [string[]](@('/nologo', '/nostdlib+', '/target:library', '/optimize+', '/platform:x64', '/define:ACAD', '/nowarn:CA1416', "/out:`"$bin\SteveAIPanel.ACADNET.dll`"") + @((@($refs) + @($acRefs)) | ForEach-Object { '/reference:"' + $_.Substring(11) + '"' }) + "`"$src2`"" + "`"$(Join-Path $chat 'SteveAIRibbon.cs')`""))
     & "$ros\tasks\net472\csc.exe" /noconfig "@$rsp"; $rc = $LASTEXITCODE; Remove-Item $rsp
     if ($rc) { throw 'csc: ACADNET' }
   } else { Write-Warning 'Thiếu AutoCAD 2026: không có SteveAIPanel.ACADNET.dll' }
