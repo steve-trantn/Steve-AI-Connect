@@ -117,7 +117,7 @@ function Find-Exe([string]$name) {
   $c = Get-Command $name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
   if ($c) { return $c.Source }
   # just installed: the folders of the official installers, before the new PATH reaches this session
-  foreach ($d in "$env:USERPROFILE\.local\bin", "$env:LOCALAPPDATA\Microsoft\WinGet\Links") {
+  foreach ($d in "$env:USERPROFILE\.local\bin", "$env:LOCALAPPDATA\Microsoft\WinGet\Links", "$env:LOCALAPPDATA\Programs\OpenAI\Codex\bin") {
     $f = Join-Path $d "$name.exe"; if (Test-Path -LiteralPath $f) { return $f }
   }
   return $null
@@ -404,8 +404,8 @@ function Get-ClientStatus {
   $s = @{}
   $s.claude     = @{ ok = (@(Get-ClaudeDesktopConfigs).Count -gt 0); hint = 'Cài Claude Desktop: claude.ai/download' }
   $s.claudecode = @{ ok = [bool](Find-Exe 'claude'); hint = 'Cài Claude Code: claude.com/claude-code' }
-  $s.codex      = @{ ok = [bool](Find-Codex); hint = 'Cài Codex CLI (npm.cmd i -g @openai/codex) hoặc app Codex, đăng nhập ChatGPT' }
-  $s.gemini     = @{ ok = [bool](Find-Exe 'gemini'); hint = 'Chưa có - sẽ tự cài Gemini CLI khi Connect' }
+  $s.codex      = @{ ok = [bool](Find-Codex); hint = 'Cài Codex CLI (PowerShell: irm https://chatgpt.com/codex/install.ps1 | iex), đăng nhập ChatGPT' }
+  $s.gemini     = @{ ok = [bool](Find-Exe 'gemini'); hint = 'Chưa có - sẽ tự cài Gemini CLI khi Connect. Cần API key của dự án Google đã bật thanh toán' }
   return $s
 }
 
@@ -705,18 +705,24 @@ function Get-NpmCmd {
 function Install-CodexCli {
   if (Find-CodexCli) { return }
   # winget's OpenAI.Codex is only the desktop app (Store package): its codex.exe cannot be started from a
-  # command window ("Access is denied"). The command-line Codex comes from npm.
+  # command window ("Access is denied"). The command-line Codex: OpenAI's own installer (signed script, checks the
+  # SHA-256 of what it downloads, needs no winget or Node.js), else npm.
   $store = Find-Codex
   try {
-    if (-not $script:NoAsk -and -not (Confirm-User "Máy chưa có Codex CLI (bản trong app Codex không chạy được từ cửa sổ lệnh). Cài Codex CLI (và Node.js nếu thiếu) ngay bây giờ?")) { throw "Bỏ qua Codex CLI." }
-    $npm = Get-NpmCmd
-    Write-Log '  Đang cài ChatGPT Codex CLI (npm, khoảng 1-3 phút)...'
-    Invoke-Exe $npm @('install', '-g', '@openai/codex') | Out-Null
+    if (-not $script:NoAsk -and -not (Confirm-User "Máy chưa có Codex CLI (bản trong app Codex không chạy được từ cửa sổ lệnh). Cài Codex CLI ngay bây giờ?")) { throw "Bỏ qua Codex CLI." }
+    Write-Log '  Đang cài ChatGPT Codex CLI (bộ cài chính thức của OpenAI, khoảng 1-3 phút)...'
+    Invoke-Exe (Join-Path $PSHOME 'powershell.exe') @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', "`$env:CODEX_NON_INTERACTIVE = '1'; [Net.ServicePointManager]::SecurityProtocol = 3072; Invoke-RestMethod https://chatgpt.com/codex/install.ps1 | Invoke-Expression") | Out-Null
     $script:CodexRuns = $null   # re-test the freshly installed one
-    if (-not (Find-CodexCli)) { throw 'Cài Codex CLI chưa xong. Đóng công cụ, mở lại rồi thử.' }
+    if (-not (Find-CodexCli)) {
+      Write-Log '  Thử cài qua npm...'
+      $npm = Get-NpmCmd
+      Invoke-Exe $npm @('install', '-g', '@openai/codex') | Out-Null
+      $script:CodexRuns = $null
+    }
+    if (-not (Find-CodexCli)) { throw 'Cài Codex CLI chưa xong (kiểm tra Internet, phần mềm diệt virus). Mở PowerShell gõ: irm https://chatgpt.com/codex/install.ps1 | iex' }
   } catch {
     if (-not $store) { throw }
-    Write-Log "  $($_.Exception.Message) Tạm dùng Codex trong app; nếu cửa sổ AI báo 'Access is denied', mở PowerShell gõ: npm.cmd i -g @openai/codex" 'warn'
+    Write-Log "  $($_.Exception.Message) Tạm dùng Codex trong app; nếu cửa sổ AI báo 'Access is denied', mở PowerShell gõ: irm https://chatgpt.com/codex/install.ps1 | iex" 'warn'
     return
   }
   Write-Log '  Đã cài ChatGPT Codex CLI.' 'ok'

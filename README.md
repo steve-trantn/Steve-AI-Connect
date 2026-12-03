@@ -20,7 +20,7 @@ Sau khi kết nối, bạn chỉ cần trò chuyện với trợ lý AI bằng t
 2. **Bấm đúp file exe.** Màn đầu tiên liệt kê phần mềm tìm thấy trên máy (ZWCAD, AutoCAD, ADSCivil, Revit, Office): **tích phần mềm cần dùng với AI** rồi bấm cài. File cài tự làm phần còn lại: chép chương trình (không cần quyền admin), chuẩn bị Python, nạp tab **Steve AI** vào CAD đã chọn, nối với các trợ lý AI đã có trên máy. Cài xong có nút **Mở ZWCAD / AutoCAD…** để mở luôn.
 3. **Trong CAD:** sang tab **Steve AI** trên ribbon, bấm **Steve AI** (hoặc gõ `AI`). Lần đầu, khung chat tự mở trang **Thiết lập**:
    - **Đăng ký một lần** (miễn phí): nhập email, họ và tên, SĐT, nhận mã 6 số qua email rồi xác nhận. Máy khác chỉ cần **Đăng nhập** bằng email. Đăng ký xong dùng được cả khi không có mạng; nếu lúc đăng ký không kết nối được máy chủ thì được dùng tạm 7 ngày.
-   - **Trợ lý AI:** máy đã có Claude Code / ChatGPT Codex / Gemini CLI thì đã được nối sẵn. Chưa có thì bấm **Cài và kết nối** ở trợ lý muốn dùng (tải từ kho chính thức, khoảng 1-3 phút); Gemini cần dán API key miễn phí.
+   - **Trợ lý AI:** máy đã có Claude Code / ChatGPT Codex / Gemini CLI thì đã được nối sẵn. Chưa có thì bấm **Cài và kết nối** ở trợ lý muốn dùng (tải từ kho chính thức, khoảng 1-3 phút). Nên chọn **ChatGPT Codex**: đăng nhập tài khoản ChatGPT, gói Free cũng được. Gemini cần API key của dự án Google đã bật thanh toán.
    - Bấm **Bắt đầu chat**. Lần đầu, trợ lý hỏi đăng nhập tài khoản của hãng ngay trong khung chat (màn hình tiếng Anh): để trống ô nhập, chọn bằng ↑ ↓ hoặc số 1-3 rồi Enter; trình duyệt mở ra để đăng nhập (Claude Code: tài khoản Claude; Codex: *Sign in with ChatGPT*).
    - Gõ yêu cầu bằng tiếng Việt, ví dụ *"Bản vẽ đang mở có những layer nào?"*.
 4. Mở lại trang Thiết lập bất cứ lúc nào: nút **Thiết lập** trên ribbon (lệnh `STEVECAD`) hoặc menu **⋯ → Thiết lập** trong khung chat.
@@ -117,8 +117,8 @@ Chi tiết: [server/README.md](server/README.md).
 |---|---|---|
 | **Claude Desktop** | [Claude Desktop](https://claude.ai/download), đăng nhập | Hỗ trợ cả bản Microsoft Store và bản cài thường |
 | **Claude Code** | Claude Code | Nối ở phạm vi user, dùng được ở mọi thư mục |
-| **ChatGPT (Codex)** | **Codex CLI** (công cụ tự cài qua npm: `npm.cmd i -g @openai/codex`; app Codex bản Microsoft Store không chạy được từ cửa sổ lệnh), đăng nhập ChatGPT | Mở thư mục làm việc `Steve-CAD-AI` trong Codex |
-| **Gemini CLI** | **API key** miễn phí tại <https://aistudio.google.com/apikey> | Công cụ tự cài Node.js và Gemini CLI. Dán key vào ô *Gemini API key*. Mở bằng nút **Mở Steve AI** hoặc shortcut **Steve AI** |
+| **ChatGPT (Codex)**, khuyên dùng | **Codex CLI** (công cụ tự cài bằng bộ cài chính thức của OpenAI, không cần winget hay Node.js: `irm https://chatgpt.com/codex/install.ps1 | iex`; lỗi thì thử npm. App Codex bản Microsoft Store không chạy được từ cửa sổ lệnh), đăng nhập ChatGPT (gói Free cũng được, hạn mức nhỏ; dùng nhiều nên lên Plus) | Mở thư mục làm việc `Steve-CAD-AI` trong Codex |
+| **Gemini CLI** | **API key** tại <https://aistudio.google.com/apikey>, dự án Google **đã bật thanh toán** (key gói miễn phí nhiều khi bị từ chối, lỗi 403) | Công cụ tự cài Node.js và Gemini CLI. Dán key vào ô *Gemini API key*. Mở bằng nút **Mở Steve AI** hoặc shortcut **Steve AI** |
 
 ChatGPT bản web không dùng được vì chỉ nhận MCP server từ xa qua HTTPS.
 
@@ -131,7 +131,7 @@ ChatGPT bản web không dùng được vì chỉ nhận MCP server từ xa qua 
 - **Tạo thư mục làm việc** `%USERPROFILE%\Steve-CAD-AI` với lời dặn cho AI (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`): luôn đọc bản vẽ thật bằng tool, hỏi trước khi xóa, lưu hoặc đóng bản vẽ.
 - **ADSCivil 2026** (tùy chọn): chép trợ lý AI của bản 2027 sang và cho nó tự nạp khi khởi động (lệnh `ADSAI`). Chỉ xin quyền admin khi cần.
 - **AutoCAD / Civil 3D:** plugin nằm ở `%APPDATA%\Autodesk\ApplicationPlugins\SteveAI.bundle`. Công cụ tự thêm 3 thư mục của Steve AI (`%LOCALAPPDATA%\SteveCADConnect`, `...\tool\chat\bin` và `SteveAI.bundle\Contents`) vào *Trusted Locations* để AutoCAD không hỏi bảo mật mỗi lần mở; AutoCAD sẽ nạp file chương trình trong các thư mục này mà không hỏi. Tắt trong ⚙ Tùy chọn nâng cao là gỡ ra.
-- **Cài trợ lý AI:** máy chưa có trợ lý nào chạy được trong CAD thì nút *Cài trợ lý và kết nối* tải Claude Code, Codex hoặc Gemini CLI bạn chọn từ kho chính thức (winget, bộ cài của Anthropic, npm). Bạn tự đăng nhập tài khoản.
+- **Cài trợ lý AI:** máy chưa có trợ lý nào chạy được trong CAD thì nút *Cài trợ lý và kết nối* tải Claude Code, Codex hoặc Gemini CLI bạn chọn từ kho chính thức (winget, bộ cài chính thức của Anthropic và OpenAI, npm). Bạn tự đăng nhập tài khoản.
 - **Đăng ký:** công cụ chỉ gửi email, họ tên, SĐT, lựa chọn đồng ý và số phiên bản tới Google Sheet riêng của Steve Tran, dùng để hỗ trợ và báo bản cập nhật (giới thiệu sản phẩm chỉ khi bạn tích chọn). Công cụ không gửi bản vẽ về đó và không theo dõi việc sử dụng (báo lỗi là mục riêng, xem dưới). Muốn xem hoặc xoá thông tin: liên hệ 0987 779 228.
 - **Cập nhật:** mỗi lần mở công cụ, và mỗi lần mở ZWCAD / ADSCivil / AutoCAD (tối đa 30 phút một lần), máy hỏi GitHub xem có bản mới không (không gửi thông tin cá nhân). Mở CAD mà có bản mới thì góc màn hình hiện khung nhỏ **Cập nhật ngay / Để sau**; tắt trong ⚙ Tùy chọn nâng cao → *Báo bản mới khi mở CAD*. Có bản mới thì hiện link ở góc trên; bấm **Cập nhật ngay** là xong, hoặc bật **Tự động cập nhật** trong ⚙ Tùy chọn nâng cao. File tải về phải khớp mã SHA-256 của GitHub mới được chạy.
 - **Chia sẻ skill:** ⚙ Tùy chọn nâng cao → *Chia sẻ skill của tôi*. Công cụ đóng gói nguyên thư mục skill (kể cả file LISP, Excel, ảnh kèm theo, tối đa 5 MB), cho bạn xem trước, đồng ý giấy phép Apache 2.0 rồi mới gửi, kèm email và tên ghi công. Máy chủ kiểm tra mã SHA-256 rồi lưu vào Google Drive riêng của Steve và trả mã biên nhận; bản sao nằm ở `Steve-CAD-AI\skills-da-gui`. Steve duyệt và đưa vào bản cập nhật, có ghi công.
@@ -143,8 +143,8 @@ ChatGPT bản web không dùng được vì chỉ nhận MCP server từ xa qua 
 ## Dòng lệnh (cho IT, cài hàng loạt)
 
 ```bat
-Steve-AI-Connect-Setup-v1.12.0.exe                                                   :: cai het, khong mo cong cu (bam dup cung vay)
-Steve-AI-Connect-Setup-v1.12.0.exe -Connect                                          :: cai + ket noi, ghi nhat ky ra man hinh
+Steve-AI-Connect-Setup-v1.12.1.exe                                                   :: cai het, khong mo cong cu (bam dup cung vay)
+Steve-AI-Connect-Setup-v1.12.1.exe -Connect                                          :: cai + ket noi, ghi nhat ky ra man hinh
 powershell -ExecutionPolicy Bypass -File app\SteveCADConnect.ps1 -Connect                 :: moi CAD + moi tro ly co tren may
 powershell -ExecutionPolicy Bypass -File app\SteveCADConnect.ps1 -Connect -Cad zwcad -Client codex,claude -Test
 powershell -ExecutionPolicy Bypass -File app\SteveCADConnect.ps1 -Connect -Ads2026 -GeminiKey <key>
@@ -165,7 +165,8 @@ Cài bằng `-Connect` không cần đăng ký ngay: máy được dùng tạm 7
 | Cài báo *"Cài thư viện Python thất bại"* hoặc *"Không cài được Python tự động"* | Máy chặn Internet tới kho thư viện Python (tường lửa, proxy). Cài lại bằng bản **`Steve-AI-Connect-Full-*.exe`**. Vẫn lỗi thì gửi ảnh hộp thoại và file `%LOCALAPPDATA%\SteveCADConnect\pip.log` cho hỗ trợ |
 | Cài xong báo *"Chưa có phần mềm nào được chọn"* | Chạy lại file cài và tích ít nhất một phần mềm ở màn đầu tiên. Từ v1.12.0 lỗi Python không còn gây ra thông báo này |
 | AI trả lời "không xem được màn hình", không thấy dòng gọi tool (`zwcad/...`, `adscivil/...`) | Thoát hẳn trợ lý AI rồi mở lại, mở cuộc trò chuyện mới. Codex: mở thư mục `Steve-CAD-AI`. Log lỗi Codex nằm ở `%USERPROFILE%\.codex\logs_2.sqlite` |
-| Gemini: `IneligibleTierError` | Dùng API key, không đăng nhập Google |
+| Gemini: `403 ... free tier is not available for this project` | Khoá API thuộc dự án chưa bật thanh toán. Bật thanh toán tại <https://aistudio.google.com/billing>, hoặc chuyển sang **ChatGPT Codex** (đăng nhập ChatGPT, gói Free cũng được): mở **Steve AI Connect**, bấm **Kết nối** lại |
+| Gemini: `IneligibleTierError` hoặc *"This client is no longer supported for Gemini Code Assist for individuals"* | Google không còn cho Gemini CLI đăng nhập bằng tài khoản Google cá nhân. Dùng API key (đã bật thanh toán) hoặc chuyển sang **ChatGPT Codex** |
 | Gemini: server bị `Disabled` | Mở Gemini bằng nút **Mở Steve AI** (mở trong thư mục đã đánh dấu tin cậy) |
 | Kiểm tra báo "chưa đọc được bản vẽ" | Mở CAD và một bản vẽ, bấm Esc để thoát lệnh hoặc hộp thoại đang mở, rồi thử lại |
 | ADSCivil: "Cannot reach ADSCivil" | Mở ADSCivil (không phải ZWCAD thường) và một bản vẽ |

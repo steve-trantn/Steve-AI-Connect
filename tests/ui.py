@@ -61,7 +61,7 @@ check('gửi skill: có biên nhận, máy chủ nhận đúng SHA', 'SK-' in r.
 check('QR đọc được', base64.b64decode(call('qr').get('png', ''))[:4] == b'\x89PNG')
 # ---- v1.10 "Thiết lập" inside the CAD: state, registration by email code, trial, connect guard
 r = call('setup')
-check('setup: trạng thái', r.get('registered') is True and [c['id'] for c in r.get('clients', [])] == ['claudecode', 'codex', 'gemini']
+check('setup: trạng thái', r.get('registered') is True and [c['id'] for c in r.get('clients', [])] == ['codex', 'claudecode', 'gemini']
       and {c['id'] for c in r.get('cads', [])} == {'zwcad', 'autocad', 'adscivil'}, r)
 check('đăng ký: email sai bị chặn', 'error' in call('reg-send', email='x@', login=False, name='Thu', phone='0912345678', consent=True))
 check('đăng ký: chưa tích đồng ý bị chặn', 'error' in call('reg-send', email='moi@x.vn', login=False, name='Thu', phone='0912345678', consent=False))
@@ -116,7 +116,7 @@ cl = {c['id']: c for c in r.get('clients', [])}
 check('sau khi cài: Claude Code "đã kết nối", Codex vẫn "chưa cài"', cl['claudecode']['installed'] and cl['claudecode']['connected'] and not cl['codex']['installed'], r)
 r = mcall('connect', install='codex', key='')
 st = mstate()
-check('bấm Cài Codex: CLI qua npm (không phải app Store), nối với CAD', r.get('ok') is True and any('install -g @openai/codex' in x for x in st['calls']) and not any('--id OpenAI.Codex' in x for x in st['calls']) and 'codex/zwcad' in st['conn'], (r, st))
+check('bấm Cài Codex: bộ cài chính thức của OpenAI (không phải app Store), nối với CAD', r.get('ok') is True and any('chatgpt.com/codex/install.ps1' in x for x in st['calls']) and not any('--id OpenAI.Codex' in x for x in st['calls']) and 'codex/zwcad' in st['conn'], (r, st))
 s = json.load(open(os.path.join(os.environ['LOCALAPPDATA'], 'SteveCADConnect', 'settings.json'), encoding='utf-8-sig'))
 check('trợ lý vừa cài thành trợ lý mặc định', s.get('DefaultAI') == 'codex', s.get('DefaultAI'))
 

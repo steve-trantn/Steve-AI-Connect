@@ -16,7 +16,7 @@ function Invoke-Exe([string]$File, [string[]]$ArgList = @(), [switch]$Quiet) {
   $s.calls = @($s.calls) + $line
   if ($line -match '--id Anthropic\.ClaudeCode') { $s.have = @($s.have) + 'claude' }
   if ($line -match '--id OpenJS\.NodeJS\.LTS') { $s.have = @($s.have) + 'npm' }
-  if ($line -match 'install -g @openai/codex') { $s.have = @($s.have) + 'codex' }
+  if ($line -match 'install -g @openai/codex|chatgpt\.com/codex/install\.ps1') { $s.have = @($s.have) + 'codex' }
   Save-MockState $s; return 0
 }
 function Install-Server { }

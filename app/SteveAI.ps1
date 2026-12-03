@@ -62,7 +62,7 @@ try {
     exit 1
   }
   if ($Client -eq 'gemini' -and -not (Test-GeminiKey)) {
-    Show-Msg "Gemini chưa có API key.`n`nMở Steve AI Connect, ở bước 1 bấm 'dán API key' tại dòng Gemini CLI.`nLấy key miễn phí: https://aistudio.google.com/apikey"
+    Show-Msg "Gemini chưa có API key.`n`nMở Steve AI Connect, ở bước 1 bấm 'dán API key' tại dòng Gemini CLI.`nLấy key (dự án Google đã bật thanh toán): https://aistudio.google.com/apikey`nKhông muốn trả phí: dùng ChatGPT Codex, đăng nhập tài khoản ChatGPT."
     exit 1
   }
   New-Item -ItemType Directory -Force $script:Workspace | Out-Null

@@ -17,9 +17,10 @@ Reset @{} @{ 'claude\.ai/install\.ps1' = 'claude' }; Install-ClaudeCode; Check '
 Reset @{ winget = 1 } @{ 'claude\.ai/install\.ps1' = 'claude' }; Install-ClaudeCode; Check 'winget loi: thu bo cai cua Anthropic' ($script:calls.Count -eq 2)
 Reset @{ winget = 1 } @{}; $e = ''; try { Install-ClaudeCode } catch { $e = "$_" }; Check 'cai khong duoc thi bao ro' ($e -match 'claude\.com')
 $script:NoAsk = $true
-Reset @{ winget = 1; 'npm.cmd' = 1 } @{ '@openai/codex' = 'codex' }; Install-CodexCli; Check 'Codex CLI qua npm.cmd, khong qua winget app Store' ($script:calls.Count -eq 1 -and $script:calls[0] -match 'npm\.cmd.*install -g @openai/codex')
+Reset @{} @{ 'chatgpt\.com/codex/install\.ps1' = 'codex' }; Install-CodexCli; Check 'Codex CLI: bo cai chinh thuc cua OpenAI, khong can winget/npm, khong hoi' ($script:calls.Count -eq 1 -and $script:calls[0] -match "CODEX_NON_INTERACTIVE = '1'.*https://chatgpt\.com/codex/install\.ps1") $script:calls
+Reset @{ winget = 1; 'npm.cmd' = 1 } @{ '@openai/codex' = 'codex' }; Install-CodexCli; Check 'Codex: bo cai OpenAI loi thi thu npm.cmd, khong qua winget app Store' ($script:calls.Count -eq 2 -and $script:calls[1] -match 'npm\.cmd.*install -g @openai/codex' -and -not ($script:calls -match 'OpenAI\.Codex')) $script:calls
 Reset @{ codex = 1 } @{}; Install-CodexCli; Check 'Codex CLI da co thi khong cai' ($script:calls.Count -eq 0)
-Reset @{} @{}; $e = ''; try { Install-CodexCli } catch { $e = "$_" }; Check 'Codex khong co winget/npm thi bao' ($e -match 'winget')
+Reset @{} @{}; $e = ''; try { Install-CodexCli } catch { $e = "$_" }; Check 'Codex cai khong duoc thi bao' ($e -match 'winget|chatgpt\.com/codex')
 $script:ConfirmSink = { param($q) throw 'khong duoc hoi' }; $script:NoAsk = $true
 Reset @{ winget = 1; 'npm.cmd' = 1 } @{ 'gemini-cli' = 'gemini' }; Install-GeminiCli; Check 'Gemini: da chon thi khong hoi lai' ($script:calls.Count -eq 1)
 # the KCS package that a release build carries in kcs\ goes to %LOCALAPPDATA%\SteveCADConnect\kcs with the server

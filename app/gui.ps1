@@ -445,8 +445,8 @@ $tip.SetToolTip($bAuto, 'Nối các phần mềm đã tích với các trợ lý
 $autoInfo = Put (New-Label '' $Fnt.s $Pal.muted) 308 256 438 48
 # no assistant that can work inside the CAD: choose one, the button installs and connects it
 $instCb = Put (New-Combo) 308 280 438 28; $instCb.Visible = $false
-$script:InstallIds = 'claudecode', 'codex', 'gemini'
-foreach ($t in 'Claude Code (khuyên dùng) - cần tài khoản Claude trả phí', 'ChatGPT Codex - cần tài khoản ChatGPT', 'Gemini CLI - cần API key Google (có mức miễn phí)') { [void]$instCb.Items.Add($t) }
+$script:InstallIds = 'codex', 'claudecode', 'gemini'
+foreach ($t in 'ChatGPT Codex (khuyên dùng) - đăng nhập ChatGPT, gói Free cũng được', 'Claude Code - cần tài khoản Claude trả phí', 'Gemini CLI - cần API key Google đã bật thanh toán') { [void]$instCb.Items.Add($t) }
 $instCb.SelectedIndex = 0
 $tip.SetToolTip($instCb, 'Công cụ tải từ kho chính thức của nhà phát hành. Đăng nhập tài khoản ở lần mở đầu tiên.')
 $prog = Put (New-Object Windows.Forms.ProgressBar) 14 310 280 6; $prog.Style = 'Marquee'; $prog.MarqueeAnimationSpeed = 30; $prog.Visible = $false
@@ -491,6 +491,7 @@ function Update-Step1 {
     $r = $s1Ai[$c]; $t = $aiTile[$c]
     if (-not $r.pic.Image) { $r.pic.Image = Get-ProgramImage '' $c 22 }
     if (-not $t.ok) { $r.st.Text = 'chưa cài'; $r.st.ForeColor = $Pal.faint; $r.nm.ForeColor = $Pal.faint }
+    elseif ($t.conn -and $c -eq 'gemini') { $r.st.Text = '✓  đổi API key ›'; $r.st.ForeColor = $Pal.green; $r.st.Cursor = 'Hand'; $r.nm.ForeColor = $Pal.text }
     elseif ($t.conn) { $r.st.Text = '✓  đã kết nối'; $r.st.ForeColor = $Pal.green; $r.nm.ForeColor = $Pal.text }
     elseif ($c -eq 'gemini' -and -not (Test-GeminiKey)) { $r.st.Text = 'dán API key  ›'; $r.st.ForeColor = $Pal.accent; $r.st.Cursor = 'Hand'; $r.nm.ForeColor = $Pal.text }
     else { $r.st.Text = 'chưa kết nối'; $r.st.ForeColor = $Pal.warn; $r.nm.ForeColor = $Pal.text }
@@ -535,9 +536,9 @@ function Show-GeminiKeyDialog {
   $d = New-Object Windows.Forms.Form; $d.Text = 'Gemini API key'; $d.AutoScaleMode = 'None'
   $d.FormBorderStyle = 'FixedDialog'; $d.MaximizeBox = $false; $d.MinimizeBox = $false; $d.StartPosition = 'CenterParent'
   $d.ClientSize = New-Object Drawing.Size (S 460), (S 168); $d.BackColor = $Pal.page; $d.ForeColor = $Pal.text; $d.Font = $Fnt.n
-  $l1 = Put (New-Label 'Gemini cần một API key (miễn phí). Bấm link bên dưới, đăng nhập Google, tạo key rồi dán vào ô này:' $Fnt.n $Pal.text) 16 12 428 40
+  $l1 = Put (New-Label 'Gemini cần một API key của dự án đã bật thanh toán (key gói miễn phí thường bị báo lỗi 403). Tạo key rồi dán vào ô này:' $Fnt.n $Pal.text) 16 12 428 40
   $tb = Put (New-Object Windows.Forms.TextBox) 16 58 428 26; $tb.BackColor = $Pal.input; $tb.ForeColor = $Pal.text; $tb.BorderStyle = 'FixedSingle'; $tb.UseSystemPasswordChar = $true
-  $lk = Put (New-Link 'Lấy key miễn phí tại aistudio.google.com' $Fnt.s $Pal.accent) 16 92 300 18
+  $lk = Put (New-Link 'Lấy key tại aistudio.google.com' $Fnt.s $Pal.accent) 16 92 300 18
   $lk.add_LinkClicked({ Start-Process $Url.gemini })
   $ok = Put (New-Button 'Lưu key' 'primary') 254 120 92 34; $ok.DialogResult = 'OK'
   $no = Put (New-Button 'Huỷ') 352 120 92 34; $no.DialogResult = 'Cancel'
@@ -547,7 +548,8 @@ function Show-GeminiKeyDialog {
     Set-HomeNote '✓ Đã lưu Gemini API key. Bấm “Kết nối” để nối Gemini.' 'ok'
   }
 }
-$s1Ai.gemini.st.add_Click({ if ($aiTile.gemini.ok -and -not $aiTile.gemini.conn -and -not (Test-GeminiKey)) { Show-GeminiKeyDialog } })
+# installed Gemini: the row always opens the key dialog (also to replace a key that Google refuses)
+$s1Ai.gemini.st.add_Click({ if ($aiTile.gemini.ok) { Show-GeminiKeyDialog } })
 
 # ---------- CAD launch cards (not shown on the guided page any more; the Kết nối page and the step 1 icons use them) ----------
 $s2 = $stepPg[3]
@@ -792,7 +794,7 @@ $keyBox = Put (New-Object Windows.Forms.Panel) 330 222 416 30; $keyBox.BackColor
 $lk = Put (New-Label 'Gemini API key' $Fnt.s $Pal.muted) 0 7 92 18
 $txtKey = Put (New-Object Windows.Forms.TextBox) 94 3 196 24; $txtKey.UseSystemPasswordChar = $true; $txtKey.Font = $Fnt.n
 $txtKey.BackColor = $Pal.input; $txtKey.ForeColor = $Pal.text; $txtKey.BorderStyle = 'FixedSingle'
-$getKey = Put (New-Link 'Lấy key miễn phí' $Fnt.s $Pal.accent) 298 7 118 18
+$getKey = Put (New-Link 'Lấy key' $Fnt.s $Pal.accent) 298 7 118 18
 $getKey.add_LinkClicked({ Start-Process $Url.gemini })
 $keyBox.Controls.AddRange(@($lk, $txtKey, $getKey)); $pgConn.Controls.Add($keyBox)
 
@@ -930,7 +932,7 @@ function Get-Picked($tiles, $order) { @($order | Where-Object { $tiles[$_].chk.C
 # buttons are enabled only when the selection makes sense
 function Update-Dependent {
   if (-not $script:aiTile -or -not $script:aiTile.gemini -or -not $script:cadTile.adscivil) { return }
-  $keyBox.Visible = $aiTile.gemini.chk.Checked
+  $keyBox.Visible = $aiTile.gemini.chk.Checked -or $aiTile.gemini.ok
   $mi26.Enabled = [bool]$script:Ads26 -and $cadTile.adscivil.chk.Checked
   if ($script:Busy) { return }
   $pc = Get-Picked $cadTile $script:CadList; $pa = Get-Picked $aiTile $script:ClientList
@@ -1020,6 +1022,7 @@ $bConnect.add_Click({
   $script:AfterConnect = $null
   Invoke-Busy {
     $key0 = $txtKey.Text; $txtKey.Text = ''
+    if ($key0.Trim() -and $aiTile.gemini.ok) { Save-GeminiKey $key0 }   # a pasted key is kept even when Gemini is not ticked
     Set-Setting 'AllowScript' ([bool]$miScript.Checked)
     $cads = Get-Picked $cadTile $script:CadList; $clis = Get-Picked $aiTile $script:ClientList
     if (Invoke-Connect $cads $clis ($mi26.Checked -and $mi26.Enabled) $key0) {

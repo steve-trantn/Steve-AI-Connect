@@ -198,17 +198,16 @@ const Ui = typeof document === 'undefined' ? null : (() => {
       parts.push(el('h3', { textContent: '2. Trợ lý AI' }));
       const cads = st.cads.filter(c => c.ok).map(c => c.label);
       if (!cads.length) parts.push(el('p', { className: 'dim', textContent: '⚠ Máy chưa có ZWCAD, AutoCAD hoặc ADSCivil.' }));
-      else parts.push(el('p', { className: 'dim', textContent: 'Nối với: ' + cads.join(', ') + '. Trợ lý cần tài khoản của hãng (Claude Pro, ChatGPT Plus, hoặc Gemini API key miễn phí); lần mở đầu sẽ hỏi đăng nhập ngay trong khung chat.' }));
+      else parts.push(el('p', { className: 'dim', textContent: 'Nối với: ' + cads.join(', ') + '. Nên dùng ChatGPT Codex: đăng nhập tài khoản ChatGPT, gói Free cũng được. Claude Code cần Claude Pro; Gemini cần API key đã bật thanh toán; lần mở đầu sẽ hỏi đăng nhập ngay trong khung chat.' }));
       acts = [];
       for (const c of st.clients) {
         const done = c.connected && c.key;
         let s = done ? '✓ đã kết nối' : c.installed ? (c.key ? 'đã cài, chưa kết nối' : 'cần API key') : 'chưa cài';
         const b = btn(done ? 'Kết nối lại' : c.installed ? 'Kết nối' : 'Cài và kết nối', () => connect(c), done ? '' : 'pri');
-        // without winget: Claude Code still has Anthropic's own installer, Codex has none (its CLI comes from npm, which needs Node.js)
-        b.disabled = !st.access || !cads.length || (!c.installed && !st.winget && c.id === 'codex'); acts.push(b);
-        if (!c.installed && !st.winget && c.id === 'codex') s += ' (cài Node.js từ nodejs.org rồi gõ: npm.cmd i -g @openai/codex)';
+        // without winget: Claude Code and Codex both have their maker's own installer
+        b.disabled = !st.access || !cads.length; acts.push(b);
         parts.push(el('div', { className: 'ubtn' }, el('span', { style: 'min-width:110px;align-self:center', textContent: c.label }), el('span', { className: 'dim', style: 'align-self:center;flex:1', textContent: s }), b));
-        if (c.id === 'gemini' && !c.key) parts.push(field('Gemini API key (lấy miễn phí tại aistudio.google.com/apikey)', key));
+        if (c.id === 'gemini' && !c.key) parts.push(field('Gemini API key (aistudio.google.com/apikey, dự án đã bật thanh toán)', key));
       }
       if (!st.access) parts.push(el('p', { className: 'dim', textContent: 'Đăng ký ở bước 1 trước.' }));
       const ready = st.access && st.clients.some(c => c.installed && c.key && c.connected);

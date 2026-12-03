@@ -69,7 +69,7 @@ try {
         registered = [bool](Test-Registered); email = $(if ($acc) { [string]$acc.email } else { '' }); access = [bool](Test-AccessOk)
         trialLeft = [int](Get-TrialLeft); trialUsed = [bool](Get-Setting 'TrialStart' ''); version = [string]$script:Version
         cads = @($script:CadList | ForEach-Object { @{ id = $_; label = $script:CadLabel[$_]; ok = [bool]$st[$_].ok } })
-        clients = @($script:LaunchClients | ForEach-Object { @{ id = $_; label = $script:ClientLabel[$_]; installed = [bool]$exe[$_]
+        clients = @(@('codex', 'claudecode', 'gemini') | ForEach-Object { @{ id = $_; label = $script:ClientLabel[$_]; installed = [bool]$exe[$_]
           connected = [bool](@($con[$_]).Count); key = ($_ -ne 'gemini' -or (Test-GeminiKey)) } })
         default = [string](Get-Setting 'DefaultAI' ''); winget = [bool](Find-Exe 'winget')
       }
@@ -107,7 +107,7 @@ try {
       Assert-Access
       $inst = [string]$q.install; $key = ([string]$q.key).Trim()
       if ($inst -and $script:LaunchClients -notcontains $inst) { throw 'Trợ lý không hợp lệ.' }
-      if ($inst -eq 'gemini' -and -not $key -and -not (Test-GeminiKey)) { throw 'Gemini cần API key. Lấy miễn phí tại aistudio.google.com/apikey rồi dán vào ô.' }
+      if ($inst -eq 'gemini' -and -not $key -and -not (Test-GeminiKey)) { throw 'Gemini cần API key của dự án Google đã bật thanh toán (aistudio.google.com/apikey), dán vào ô.' }
       $st = Get-CadStatus; $cads = @($script:CadList | Where-Object { $st[$_].ok })
       if (-not $cads) { throw 'Máy chưa có ZWCAD, AutoCAD hoặc ADSCivil.' }
       $ks = Get-ClientStatus
