@@ -19,6 +19,8 @@ if ($Info -or $Prepare) { [Console]::OutputEncoding = New-Object Text.UTF8Encodi
 function Show-Msg([string]$m) {
   if ($Info -or $Prepare) { [Console]::Out.Write((@{ error = $m } | ConvertTo-Json -Compress)); return }   # the chat panel shows it itself
   Add-Type -AssemblyName System.Windows.Forms
+  # crisp text on screens scaled 125-200 % (else Windows stretches the box as a picture)
+  try { if (-not ('SteveAI.MsgDpi' -as [type])) { Add-Type -Namespace SteveAI -Name MsgDpi -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();' }; [void][SteveAI.MsgDpi]::SetProcessDPIAware() } catch {}
   [void][Windows.Forms.MessageBox]::Show($m, 'Steve AI', 'OK', 'Information')
 }
 

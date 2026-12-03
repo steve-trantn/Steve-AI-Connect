@@ -22,6 +22,7 @@ try {
   if (-not ('SteveAI.NoticeForm' -as [type])) {
     Add-Type -WarningAction SilentlyContinue -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition @'
 namespace SteveAI {
+  public static class Dpi { [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); }
   public class NoticeForm : System.Windows.Forms.Form {
     protected override bool ShowWithoutActivation { get { return true; } }
     protected override System.Windows.Forms.CreateParams CreateParams {
@@ -31,6 +32,9 @@ namespace SteveAI {
 }
 '@
   }
+  # crisp text on screens scaled 125-200 % (else Windows stretches the notice as a picture): sizes below are for 96 DPI, scaled by $K at the end
+  try { [void][SteveAI.Dpi]::SetProcessDPIAware() } catch {}
+  $gr0 = [Drawing.Graphics]::FromHwnd([IntPtr]::Zero); $K = $gr0.DpiX / 96.0; $gr0.Dispose()
   $bg = [Drawing.Color]::FromArgb(24, 36, 58); $fg = [Drawing.Color]::FromArgb(230, 237, 246); $mut = [Drawing.Color]::FromArgb(148, 163, 184)
   $f = New-Object SteveAI.NoticeForm
   $f.FormBorderStyle = 'None'; $f.ShowInTaskbar = $false; $f.BackColor = $bg; $f.Size = New-Object Drawing.Size 380, 196
@@ -88,6 +92,8 @@ namespace SteveAI {
   })
   $script:NoticeUi = @{ form = $f; go = $go; no = $no; msg = $msg; more = $more; timer = $script:CloseTimer }   # tests
   if ($env:STEVECAD_NOTICETEST) { . $env:STEVECAD_NOTICETEST; exit 0 }
+  $f.AutoScaleMode = 'None'; if ($K -gt 1.01) { $f.Scale((New-Object Drawing.SizeF $K, $K)) }
+  $f.Location = New-Object Drawing.Point ($wa.Right - $f.Width - [int](16 * $K)), ($wa.Bottom - $f.Height - [int](16 * $K))
   [Windows.Forms.Application]::Run($f)
 } finally {
   $mutex.ReleaseMutex(); $mutex.Dispose()

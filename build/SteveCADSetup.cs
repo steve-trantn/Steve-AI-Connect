@@ -16,6 +16,7 @@ using System.Text;
 using System.Web.Script.Serialization;
 using System.Threading;
 using System.Windows.Forms;
+using System.Runtime.InteropServices;
 
 [assembly: AssemblyTitle("Steve AI Connect")]
 [assembly: AssemblyDescription("Cài đặt Steve AI Connect: nối ZWCAD, AutoCAD, ADSCivil với Claude, ChatGPT, Gemini")]
@@ -29,9 +30,18 @@ static class Program
 {
     const string Contact = "Steve Tran | 0987 779 228";
 
+    // Crisp text on screens scaled 125-200 %: without this Windows stretches the windows as a picture and the text is blurred.
+    // Every size below is written for 96 DPI; Fit() scales the finished form by K.
+    [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+    static float K = 1f;
+    // height (96-DPI units) a text needs in a box this wide: long lines take two rows instead of being cut off
+    static int TextH(string text, Font font, int width) { return (int)Math.Ceiling(TextRenderer.MeasureText(text, font, new Size((int)(width * K), 0), TextFormatFlags.WordBreak).Height / K); }
+    static void Fit(Form f) { f.AutoScaleMode = AutoScaleMode.None; if (K > 1.01f) f.Scale(new SizeF(K, K)); }
+
     [STAThread]
     static int Main(string[] args)
     {
+        try { SetProcessDPIAware(); using (var g = Graphics.FromHwnd(IntPtr.Zero)) K = g.DpiX / 96f; } catch { }
         Application.EnableVisualStyles();
         string tool = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SteveCADConnect", "tool");
         Form splash = null; Label status = null;
@@ -132,19 +142,20 @@ static class Program
         aiPick = "";
         var f = new Form();
         f.Text = "Steve AI Connect"; f.StartPosition = FormStartPosition.CenterScreen; f.FormBorderStyle = FormBorderStyle.FixedDialog;
-        f.MaximizeBox = false; f.MinimizeBox = false; f.AutoScaleMode = AutoScaleMode.Dpi; f.BackColor = Color.White; f.TopMost = true;
+        f.MaximizeBox = false; f.MinimizeBox = false; f.BackColor = Color.White; f.TopMost = true;
         try { f.Icon = Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location); } catch { }
-        var h = new Label(); h.Font = new Font("Segoe UI Semibold", 13f); h.Text = "Chọn phần mềm muốn kết nối với AI"; h.SetBounds(22, 18, 470, 30); f.Controls.Add(h);
+        var h = new Label(); h.Font = new Font("Segoe UI Semibold", 13f); h.Text = "Chọn phần mềm muốn kết nối với AI"; h.SetBounds(22, 18, 556, 30); f.Controls.Add(h);
         var sub = new Label(); sub.Font = new Font("Segoe UI", 9.5f); sub.ForeColor = Color.FromArgb(75, 85, 99); sub.AutoSize = false;
-        sub.Text = "Đây là các phần mềm tìm thấy trên máy này. Tích cái nào cần dùng với AI; muốn thêm phần mềm khác thì chạy lại file cài này."; sub.SetBounds(22, 50, 470, 40); f.Controls.Add(sub);
+        sub.Text = "Đây là các phần mềm tìm thấy trên máy này. Tích cái nào cần dùng với AI; muốn thêm phần mềm khác thì chạy lại file cài này."; sub.SetBounds(22, 50, 556, 40); f.Controls.Add(sub);
         int y = 100;
         var boxes = new List<CheckBox>(); var keys = new List<string>();
         foreach (var d in found)
         {
-            var cb = new CheckBox(); cb.Font = new Font("Segoe UI", 10.5f); cb.AutoSize = false; cb.SetBounds(26, y, 460, 28);
+            var cb = new CheckBox(); cb.Font = new Font("Segoe UI", 10.5f); cb.AutoSize = false; cb.SetBounds(26, y, 546, 28);
             string info = d.ContainsKey("info") ? (string)d["info"] : "";
             cb.Text = (string)d["label"] + (info.Length > 0 && info != (string)d["label"] ? "   ·   " + info : "") + (d.ContainsKey("running") && (bool)d["running"] ? "   (đang mở)" : "");
-            f.Controls.Add(cb); boxes.Add(cb); keys.Add((string)d["cad"]); y += 32;
+            int ch = Math.Max(28, TextH(cb.Text, cb.Font, 480) + 6); cb.Height = ch; cb.CheckAlign = ContentAlignment.TopLeft; cb.TextAlign = ContentAlignment.TopLeft;
+            f.Controls.Add(cb); boxes.Add(cb); keys.Add((string)d["cad"]); y += ch + 4;
         }
         var all = new LinkLabel(); all.Text = "Chọn tất cả"; all.Font = new Font("Segoe UI", 9.5f); all.SetBounds(26, y, 120, 22);
         all.LinkClicked += delegate { foreach (var b in boxes) b.Checked = true; }; f.Controls.Add(all); y += 30;
@@ -152,9 +163,9 @@ static class Program
         var radios = new List<RadioButton>(); var ids = new List<string>();
         if (ais != null && ais.Count > 0)
         {
-            var h2 = new Label(); h2.Font = new Font("Segoe UI Semibold", 11.5f); h2.Text = "Trợ lý AI muốn dùng"; h2.SetBounds(22, y, 470, 26); f.Controls.Add(h2); y += 28;
+            var h2 = new Label(); h2.Font = new Font("Segoe UI Semibold", 11.5f); h2.Text = "Trợ lý AI muốn dùng"; h2.SetBounds(22, y, 556, 26); f.Controls.Add(h2); y += 28;
             var sub2 = new Label(); sub2.Font = new Font("Segoe UI", 9.5f); sub2.ForeColor = Color.FromArgb(75, 85, 99); sub2.AutoSize = false;
-            sub2.Text = "Bộ cài tự tải và cài trợ lý bạn chọn. Lần đầu mở, bạn chỉ cần đăng nhập tài khoản (có hướng dẫn tiếng Việt)."; sub2.SetBounds(22, y, 470, 36); f.Controls.Add(sub2); y += 38;
+            sub2.Text = "Bộ cài tự tải và cài trợ lý bạn chọn. Lần đầu mở, bạn chỉ cần đăng nhập tài khoản (có hướng dẫn tiếng Việt)."; sub2.SetBounds(22, y, 556, 36); f.Controls.Add(sub2); y += 38;
             var desc = new Dictionary<string, string> {
                 { "codex", "ChatGPT (Codex)  ·  khuyên dùng, đăng nhập ChatGPT, gói Free cũng được" },
                 { "antigravity", "Antigravity (Gemini)  ·  đăng nhập tài khoản Google (Gmail)" },
@@ -164,24 +175,26 @@ static class Program
             foreach (var a in ais)
             {
                 string id = (string)a["id"]; bool inst = a.ContainsKey("installed") && (bool)a["installed"];
-                var rb = new RadioButton(); rb.Font = new Font("Segoe UI", 10f); rb.AutoSize = false; rb.SetBounds(26, y, 470, 26);
+                var rb = new RadioButton(); rb.Font = new Font("Segoe UI", 10f); rb.AutoSize = false; rb.SetBounds(26, y, 556, 26);
                 rb.Text = (desc.ContainsKey(id) ? desc[id] : (string)a["label"]) + (inst ? "   (đã có)" : "");
                 rb.Checked = !anyInstalled && id == "codex";
-                f.Controls.Add(rb); radios.Add(rb); ids.Add(id); y += 28;
+                int rh = Math.Max(26, TextH(rb.Text, rb.Font, 480) + 4); rb.Height = rh; rb.CheckAlign = ContentAlignment.TopLeft; rb.TextAlign = ContentAlignment.TopLeft;
+                f.Controls.Add(rb); radios.Add(rb); ids.Add(id); y += rh + 2;
             }
-            var none = new RadioButton(); none.Font = new Font("Segoe UI", 10f); none.AutoSize = false; none.SetBounds(26, y, 470, 26);
+            var none = new RadioButton(); none.Font = new Font("Segoe UI", 10f); none.AutoSize = false; none.SetBounds(26, y, 556, 26);
             none.Text = anyInstalled ? "Giữ trợ lý đang có trên máy, không cài thêm" : "Chưa cài, chọn sau trong khung chat của CAD";
             none.Checked = anyInstalled; f.Controls.Add(none); radios.Add(none); ids.Add(""); y += 30;
         }
         y += 8;
-        var ok = new Button(); ok.Text = "Cài và kết nối"; ok.Font = new Font("Segoe UI", 10f); ok.SetBounds(262, y, 130, 34); ok.Enabled = false;
+        var ok = new Button(); ok.Text = "Cài và kết nối"; ok.Font = new Font("Segoe UI", 10f); ok.SetBounds(348, y, 130, 34); ok.Enabled = false;
         ok.FlatStyle = FlatStyle.Flat; ok.BackColor = Color.FromArgb(0, 104, 236); ok.ForeColor = Color.White; ok.FlatAppearance.BorderSize = 0;
         ok.DialogResult = DialogResult.OK; f.Controls.Add(ok); f.AcceptButton = ok;
-        var no = new Button(); no.Text = "Hủy"; no.Font = new Font("Segoe UI", 10f); no.SetBounds(402, y, 90, 34); no.DialogResult = DialogResult.Cancel; f.Controls.Add(no); f.CancelButton = no;
+        var no = new Button(); no.Text = "Hủy"; no.Font = new Font("Segoe UI", 10f); no.SetBounds(488, y, 90, 34); no.DialogResult = DialogResult.Cancel; f.Controls.Add(no); f.CancelButton = no;
         EventHandler upd = delegate { bool any = false; foreach (var b in boxes) if (b.Checked) any = true; ok.Enabled = any; ok.BackColor = any ? Color.FromArgb(0, 104, 236) : Color.FromArgb(156, 163, 175); };
         foreach (var b in boxes) b.CheckedChanged += upd;
         upd(null, null);
-        f.ClientSize = new Size(514, y + 56);
+        f.ClientSize = new Size(600, y + 56);
+        Fit(f);
         if (f.ShowDialog() != DialogResult.OK) return null;
         var res = new List<string>();
         for (int i = 0; i < boxes.Count; i++) if (boxes[i].Checked) res.Add(keys[i]);
@@ -237,7 +250,7 @@ static class Program
         catch { }
         var f = new Form();
         f.Text = "Steve AI Connect " + ver; f.StartPosition = FormStartPosition.CenterScreen; f.FormBorderStyle = FormBorderStyle.FixedDialog;
-        f.MaximizeBox = false; f.MinimizeBox = false; f.AutoScaleMode = AutoScaleMode.Dpi; f.BackColor = Color.White; f.TopMost = true;
+        f.MaximizeBox = false; f.MinimizeBox = false; f.BackColor = Color.White; f.TopMost = true;
         try { f.Icon = Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location); } catch { }
         int y = 18;
         bool ok = code == 0 && json != null && errs.Count == 0;
@@ -255,7 +268,7 @@ static class Program
                    (hasOffice ? "\n\nOffice: trong Claude Code hoặc Codex, nhờ AI đọc, tạo, sửa file Word, Excel, PowerPoint (thư mục Tài liệu, Desktop, Downloads; thư mục khác thì AI mở hộp thoại để bạn chọn)." : "");
         if (errs.Count > 0) msg += "\n\n⚠ " + string.Join("\n⚠ ", errs.GetRange(0, Math.Min(3, errs.Count)).ToArray()) + "\nCần hỗ trợ: " + Contact;
         var m = new Label(); m.Font = new Font("Segoe UI", 10f); m.AutoSize = false; m.Text = msg;
-        int mh = TextRenderer.MeasureText(msg, m.Font, new Size(460, 0), TextFormatFlags.WordBreak).Height + 8;
+        int mh = TextH(msg, m.Font, 430) + 16;   // a little narrower than the label: the label wraps a bit earlier than the measure
         m.SetBounds(22, y, 460, mh); f.Controls.Add(m); y += mh + 10;
         foreach (var c in cads)
         {
@@ -279,6 +292,7 @@ static class Program
         var close = new Button(); close.Text = "Đóng"; close.Font = new Font("Segoe UI", 10f); close.SetBounds(382, y + 4, 100, 32);
         close.Click += delegate { f.Close(); }; f.Controls.Add(close); f.CancelButton = close;
         f.ClientSize = new Size(504, y + 50);
+        Fit(f);
         Application.Run(f);
     }
 
@@ -295,7 +309,7 @@ static class Program
         var f = new Form();
         f.FormBorderStyle = FormBorderStyle.None; f.StartPosition = FormStartPosition.CenterScreen;
         f.ShowInTaskbar = true; f.Text = "Steve AI Connect"; f.TopMost = true;
-        f.BackColor = Color.FromArgb(15, 23, 42); f.AutoScaleMode = AutoScaleMode.Dpi;
+        f.BackColor = Color.FromArgb(15, 23, 42);
         f.ClientSize = new Size(440, 120);
         try { f.Icon = Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location); } catch { }
         var t1 = new Label(); t1.Text = "Steve AI Connect"; t1.ForeColor = Color.White; t1.Font = new Font("Segoe UI Semibold", 14f);
@@ -305,6 +319,7 @@ static class Program
         var bar = new ProgressBar(); bar.Style = ProgressBarStyle.Marquee; bar.MarqueeAnimationSpeed = 30; bar.SetBounds(26, 90, 388, 8);
         f.Controls.Add(t1); f.Controls.Add(t2); f.Controls.Add(bar);
         status = t2;
+        Fit(f);
         return f;
     }
 }
