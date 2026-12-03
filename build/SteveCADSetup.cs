@@ -83,6 +83,9 @@ static class Program
             splash.Hide();
             List<string> errs;
             lock (lines) errs = lines.FindAll(x => x.IndexOf("Lỗi", StringComparison.Ordinal) >= 0 || x.StartsWith("LỖI"));
+            // the same failure is often logged twice ("Lỗi: x" by the step, "LỖI: x" by the script): show it once
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            errs = errs.FindAll(x => { string k = x.Trim(); int i = k.IndexOf(':'); if (i >= 0 && i < 8) k = k.Substring(i + 1).Trim(); return seen.Add(k); });
             ShowDone(done, g.ExitCode, errs, script, ps);
             return 0;
         }

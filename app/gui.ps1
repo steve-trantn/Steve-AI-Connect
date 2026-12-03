@@ -332,8 +332,9 @@ $adv.add_LinkClicked({ $menu.Show($adv, (New-Object Drawing.Point 0, 0), [Window
 $miScript.add_CheckedChanged({ if (-not $script:Filling) { Set-Setting 'AllowScript' ([bool]$miScript.Checked) } })
 
 # =====================================================================
-# Page 1: Bắt đầu - a guided 3-step workflow for people who do not want to learn the tool:
-#   1 Kết nối (one click, everything found on the PC)  ->  2 Mở phần mềm CAD  ->  3 Hỏi AI
+# Page 1: Bắt đầu - a guided 2-step workflow for people who do not want to learn the tool:
+#   1 Kết nối (tick the programs, one click)  ->  2 Mở trợ lý (chat with the AI on the open drawing)
+# The CAD is opened by the user as usual; the launch cards below are kept off-screen (used by the Kết nối page).
 # The page opens on the first step that is not done yet; finished steps show a green check.
 # =====================================================================
 # real program icons (the installed exe's own icon, or the shipped Gemini logo), falls back to a lettered badge.
@@ -350,14 +351,15 @@ function Get-ProgramImage([string]$file, [string]$key, [int]$size) {
 function New-Pic($img) { $pb = New-Object Windows.Forms.PictureBox; $pb.SizeMode = 'Zoom'; $pb.BackColor = [Drawing.Color]::Transparent; $pb.Image = $img; return $pb }
 
 # ---------- stepper ----------
-$script:Step = 1; $script:Done = @{ 1 = $false; 2 = $false; 3 = $false }
-$stepInfo = @{ 1 = @('Kết nối', 'làm một lần'); 2 = @('Mở phần mềm CAD', 'chọn phiên bản'); 3 = @('Hỏi AI', 'gõ bằng tiếng Việt') }
+$script:Step = 1; $script:Done = @{ 1 = $false; 2 = $false }; $script:CadUp = $false
+$stepInfo = @{ 1 = @('Kết nối', 'làm một lần'); 2 = @('Mở trợ lý', 'gõ bằng tiếng Việt') }
+$stepX = @{ 1 = 220; 2 = 540 }   # circle centres
 $stepUi = @{}
 # connector lines between the circles, in separate pieces so nothing is drawn across a circle
 $rails = @{}
-foreach ($n in 1, 2) { $rails[$n] = Put (New-Object Windows.Forms.Panel) (132 + ($n - 1) * 248 + 26) 27 196 2; $rails[$n].BackColor = $Pal.line; $pgHome.Controls.Add($rails[$n]) }
-foreach ($n in 1, 2, 3) {
-  $cx = 132 + ($n - 1) * 248
+$rails[1] = Put (New-Object Windows.Forms.Panel) ($stepX[1] + 26) 27 ($stepX[2] - $stepX[1] - 52) 2; $rails[1].BackColor = $Pal.line; $pgHome.Controls.Add($rails[1])
+foreach ($n in 1, 2) {
+  $cx = $stepX[$n]
   $dot = Put (New-Object Windows.Forms.Panel) ($cx - 17) 11 34 34; $dot.BackColor = $Pal.page; $dot.Cursor = 'Hand'; $dot.Tag = $n
   $dot.add_Paint({
     param($s, $e)
@@ -379,7 +381,7 @@ foreach ($n in 1, 2, 3) {
 }
 $sep = Put (New-Object Windows.Forms.Panel) 14 98 732 1; $sep.BackColor = $Pal.line; $pgHome.Controls.Add($sep)
 
-# one panel per step
+# one panel per step: 1 Kết nối, 2 Mở trợ lý; 3 = the CAD launch cards, never shown (kept for the Kết nối page and the icons)
 $stepPg = @{}
 foreach ($n in 1, 2, 3) { $p = Put (New-Object Windows.Forms.Panel) 0 106 $W 336; $p.BackColor = $Pal.page; $p.Visible = $false; $pgHome.Controls.Add($p); $stepPg[$n] = $p }
 function Add-StepTitle($p, $title, $text) {
@@ -400,16 +402,16 @@ function Set-HomeNote([string]$m, [string]$lvl = '') {
   $homeNote.ForeColor = $(if ($col) { $col } else { $Pal.muted })
 }
 function Show-Step([int]$n) {
-  $n = [Math]::Max(1, [Math]::Min(3, $n)); $script:Step = $n
-  foreach ($k2 in 1, 2) { $rails[$k2].BackColor = $(if ($script:Done[$k2]) { $Pal.green } else { $Pal.line }) }
-  foreach ($k2 in 1, 2, 3) { $stepPg[$k2].Visible = ($k2 -eq $n); $stepUi[$k2].dot.Invalidate(); $stepUi[$k2].t1.ForeColor = $(if ($k2 -eq $n) { $Pal.accent } else { $Pal.text }) }
-  $bBack.Visible = $n -gt 1; $bNext.Visible = $n -lt 3
+  $n = [Math]::Max(1, [Math]::Min(2, $n)); $script:Step = $n
+  $rails[1].BackColor = $(if ($script:Done[1]) { $Pal.green } else { $Pal.line })
+  foreach ($k2 in 1, 2) { $stepPg[$k2].Visible = ($k2 -eq $n); $stepUi[$k2].dot.Invalidate(); $stepUi[$k2].t1.ForeColor = $(if ($k2 -eq $n) { $Pal.accent } else { $Pal.text }) }
+  $stepPg[3].Visible = $false
+  $bBack.Visible = $n -gt 1; $bNext.Visible = $n -lt 2
   # "Tiếp tục" is the main button once the step is done; before that it is a quiet "Bỏ qua"
   if ($script:Done[$n]) { $bNext.Text = 'Tiếp tục  →'; Set-ButtonLook $bNext 'primary' } else { $bNext.Text = 'Bỏ qua  →'; Set-ButtonLook $bNext 'ghost' }
   Set-HomeNote $(switch ($n) {
     1 { if ($script:Done[1]) { 'Đã kết nối. Bấm Tiếp tục.' } else { 'Bấm nút xanh ở trên. Lần đầu mất khoảng 1-3 phút.' } }
-    2 { if ($script:Done[2]) { 'CAD đã mở. Mở bản vẽ cần làm rồi bấm Tiếp tục.' } else { 'Bấm Khởi động ở phần mềm bạn muốn dùng.' } }
-    3 { 'Bấm “Mở Steve AI”, rồi gõ yêu cầu vào cửa sổ chat.' }
+    2 { if ($script:CadUp) { 'Bấm “Mở Steve AI”, rồi gõ yêu cầu vào cửa sổ chat.' } else { 'Mở ZWCAD / AutoCAD và bản vẽ cần làm, rồi bấm “Mở Steve AI”.' } }
   })
 }
 
@@ -547,8 +549,8 @@ function Show-GeminiKeyDialog {
 }
 $s1Ai.gemini.st.add_Click({ if ($aiTile.gemini.ok -and -not $aiTile.gemini.conn -and -not (Test-GeminiKey)) { Show-GeminiKeyDialog } })
 
-# ---------- step 2: start the CAD (pick the version when several are installed) ----------
-$s2 = $stepPg[2]
+# ---------- CAD launch cards (not shown on the guided page any more; the Kết nối page and the step 1 icons use them) ----------
+$s2 = $stepPg[3]
 Add-StepTitle $s2 'Mở phần mềm CAD' 'Bấm “Khởi động” ở phần mềm bạn muốn dùng. Máy có nhiều phiên bản thì chọn bản trong danh sách trước. CAD mở xong thì mở bản vẽ cần làm.'
 $rescan = Put (New-Link '↻  Quét lại' $Fnt.s $Pal.accent) ($W - 100) 8 84 18; $rescan.TextAlign = 'TopRight'
 $tip.SetToolTip($rescan, 'Tìm lại các phiên bản CAD đã cài (sau khi cài thêm bản mới)')
@@ -636,24 +638,19 @@ function Update-RunState {
       $tip.SetToolTip($l.go, $(if ($l.list.Count -gt 1) { 'Chọn phiên bản ở danh sách phía trên rồi bấm Khởi động' } else { "Khởi động $($script:CadLabel[$c])" }))
     }
   }
-  $wasDone = $script:Done[2]
-  $script:Done[2] = $running.Count -gt 0
+  $wasDone = $script:CadUp
+  $script:CadUp = $running.Count -gt 0
   if ($running) { $s2Info.Text = "✓  $(($running | ForEach-Object { $script:CadLabel[$_] }) -join ', ') đang chạy. Mở bản vẽ cần làm rồi bấm ““Tiếp tục””."; $s2Info.ForeColor = $Pal.green }
   elseif ($script:Starting.Count) { $s2Info.Text = '◌  Đang khởi động CAD, chờ khoảng 10-30 giây…'; $s2Info.ForeColor = $Pal.accent }
   else { $s2Info.Text = ''; }
-  if ($wasDone -ne $script:Done[2]) {
-    # the CAD the user just started is up: move on to the AI step by itself
-    if ($script:Done[2] -and $script:AutoNext -and $script:Step -eq 2) { $script:AutoNext = $false; Show-Step 3; Set-HomeNote "✓ $($script:CadLabel[$running[0]]) đã mở. Giờ bấm ““Mở Steve AI””." 'ok' }
-    elseif ($script:Step -eq 2) { Show-Step 2 }
-    foreach ($n in 1, 2, 3) { $stepUi[$n].dot.Invalidate() }
-  }
+  if ($wasDone -ne $script:CadUp -and $script:Step -eq 2) { Show-Step 2 }   # the note under the page follows the CAD
   Update-AiReady
 }
 $rescan.add_LinkClicked({ Fill-Launchers -Refresh; Set-HomeNote 'Đã quét lại các phiên bản CAD.' 'ok' })
 
-# ---------- step 3: talk to the AI ----------
-$s3 = $stepPg[3]
-Add-StepTitle $s3 'Trò chuyện với AI' 'Bấm “Mở Steve AI”: một cửa sổ chat hiện ra. Gõ yêu cầu bằng tiếng Việt, AI sẽ đọc và vẽ trực tiếp trên bản vẽ đang mở.'
+# ---------- step 2: open the assistant ----------
+$s3 = $stepPg[2]
+Add-StepTitle $s3 'Mở trợ lý AI' 'Mở ZWCAD / AutoCAD và bản vẽ cần làm như mọi khi, rồi bấm “Mở Steve AI”: một cửa sổ chat hiện ra. Gõ yêu cầu bằng tiếng Việt, AI sẽ đọc và vẽ trực tiếp trên bản vẽ đang mở.'
 $ai = New-Card $s3 14 74 732 168
 $aiIn = $ai.inner
 $lAi = Put (New-Label 'Trợ lý' $Fnt.s $Pal.muted) 18 14 60 18
@@ -704,7 +701,7 @@ function Update-AiReady {
   if (-not $mine) { & $set "⚠  $($script:ClientLabel[$cl]) chưa được kết nối. Quay lại bước 1." $Pal.warn; return }
   $up = @($mine | Where-Object { Test-CadRunning $_ })
   if ($up) { & $set "✓  Sẵn sàng  ·  $(($up | ForEach-Object { $script:CadLabel[$_] }) -join ', ') đang chạy" $Pal.green }
-  else { & $set '⚠  Chưa mở phần mềm CAD nào. Quay lại bước 2.' $Pal.warn }
+  else { & $set '⚠  Chưa mở phần mềm CAD nào. Mở ZWCAD / AutoCAD và bản vẽ cần làm.' $Pal.warn }
 }
 
 # step state from the real state of the PC; the page opens on the first unfinished step
@@ -712,10 +709,10 @@ function Update-Steps {
   # done = an assistant that works inside the CAD is installed and connected (Claude Desktop alone cannot do that)
   $script:Done[1] = @($script:AiChoices | Where-Object { @($script:Conn[$_]).Count }).Count -gt 0
   Update-Step1
-  foreach ($n in 1, 2, 3) { $stepUi[$n].dot.Invalidate() }
+  foreach ($n in 1, 2) { $stepUi[$n].dot.Invalidate() }
   if ($script:Step) { Show-Step $script:Step }
 }
-function Get-FirstOpenStep { if (-not $script:Done[1]) { 1 } elseif (-not $script:Done[2]) { 2 } else { 3 } }
+function Get-FirstOpenStep { if (-not $script:Done[1]) { 1 } else { 2 } }
 
 # =====================================================================
 # Page 2: Kết nối
@@ -1123,11 +1120,11 @@ $form.add_Shown({
   Fill-Tools ''
   try { [void][SteveCad.Win]::SendMessage($search.Handle, 0x1501, [IntPtr]1, 'Tìm tool, ví dụ: kích thước, 3D, PDF...') } catch {}
   Write-Log "Chọn phần mềm CAD và trợ lý AI rồi bấm Kết nối." 'title'
-  Write-Log "Kết nối xong, sang thẻ Bắt đầu: khởi động CAD rồi bấm 'Mở Steve AI' (hoặc gõ AI trong ZWCAD / AutoCAD)."
+  Write-Log "Kết nối xong, sang thẻ Bắt đầu: mở CAD và bản vẽ rồi bấm 'Mở Steve AI' (hoặc gõ AI trong ZWCAD / AutoCAD)."
   # first run (nothing connected yet): open on the setup page
   # the guided page, on the first step that is not done yet
   Show-Page 'home'; Show-Step (Get-FirstOpenStep)
-  $form.ActiveControl = $(switch ($script:Step) { 1 { $bAuto } 2 { $cadLaunch[$script:CadList[0]].go } default { $bOpen } })
+  $form.ActiveControl = $(if ($script:Step -eq 1) { $bAuto } else { $bOpen })
   $timer.Start()
   if (-not ($env:STEVECAD_SELFTEST -or $env:STEVECAD_SNAPSHOT) -and $script:RegisterUrl -and $null -eq (Get-Setting 'SendErrors' $null)) {
     $q = "Khi công cụ gặp lỗi, có tự gửi báo lỗi cho Steve để sửa không?`n`nChỉ gửi: nội dung lỗi, vị trí trong mã, phiên bản Windows, CAD và công cụ.`nKhông gửi: tên, email, SĐT, tên máy, đường dẫn, tên hay nội dung bản vẽ, nội dung chat.`n`nĐổi lại bất cứ lúc nào trong Tùy chọn nâng cao."
@@ -1147,13 +1144,13 @@ $form.add_Shown({
       $l = $cadLaunch[$c]
       if (-not $l.list.Count) { [void]$res.Add("SKIP  Khởi động $c (chưa cài)"); continue }
       & $try "Tag nút Khởi động $c còn nguyên" { if (-not ($l.go.Tag -is [hashtable]) -or $l.go.Tag.key -ne $c) { throw "Tag = '$($l.go.Tag)'" } }
-      & $try "bấm Khởi động $c" { Show-Step 2; $l.go.PerformClick() }
       if ($l.list.Count -gt 1) { & $try "đổi phiên bản $c" { $l.cb.SelectedIndex = $l.list.Count - 1; $l.cb.SelectedIndex = 0 } }
     }
-    foreach ($n0 in 1, 2, 3) { & $try "chuyển bước $n0" { Show-Step $n0 } }
-    & $try 'Tiếp tục / Quay lại' { Show-Step 2; $bNext.PerformClick(); $bBack.PerformClick() }
+    foreach ($n0 in 1, 2) { & $try "chuyển bước $n0" { Show-Step $n0 } }
+    & $try 'chỉ còn 2 bước, thẻ khởi động CAD ẩn' { Show-Step 9; if ($script:Step -ne 2 -or $stepPg[3].Visible) { throw "Step=$($script:Step)" } }
+    & $try 'Tiếp tục / Quay lại' { Show-Step 1; $bNext.PerformClick(); $bBack.PerformClick() }
     foreach ($c in $segs.Keys) { if ($segs[$c].Enabled) { & $try "chọn trợ lý $c" { $segs[$c].PerformClick() } } }
-    & $try 'bấm Mở Steve AI' { Show-Step 3; $bOpen.PerformClick() }
+    & $try 'bấm Mở Steve AI' { Show-Step 2; $bOpen.PerformClick() }
     if ($env:STEVECAD_REGTEST) { . $env:STEVECAD_REGTEST }   # registration test script (needs a local test server)
     & $try 'mở trang nâng cao và quay về' { Show-Page 'conn'; Show-Page 'home' }
     & $try 'tab Công cụ & tìm kiếm' { Show-Page 'tools'; $search.Text = 'kich thuoc'; $search.Text = ''; Show-Page 'home' }

@@ -471,12 +471,15 @@ function Install-PythonEnv {
   if (-not $py) { $py = Find-Python }
   if (-not $py) {
     Write-Log "  Máy chưa có Python 3.10+ (cần cho ZWCAD/AutoCAD)." 'warn'
-    if (-not (Find-Exe 'winget')) { throw "Không có winget. Cài Python 3.12 từ python.org rồi bấm Connect lại." }
-    if (-not (Confirm-User "Cài Python 3.12 (miễn phí, từ Microsoft winget) ngay bây giờ?")) { throw "Cần Python để chạy MCP cho ZWCAD/AutoCAD." }
+    if (-not (Confirm-User "Cài Python 3.12 (miễn phí) ngay bây giờ?")) { throw "Cần Python để chạy MCP cho ZWCAD/AutoCAD." }
     Write-Log "  Đang cài Python 3.12..."
-    Invoke-Exe (Find-Exe 'winget') @('install', '--id', 'Python.Python.3.12', '-e', '--scope', 'user', '--accept-source-agreements', '--accept-package-agreements') | Out-Null
-    $py = Find-Python
-    if (-not $py) { throw "Cài Python chưa xong. Đóng công cụ, mở lại rồi bấm Connect." }
+    if (Find-Exe 'winget') {
+      Invoke-Exe (Find-Exe 'winget') @('install', '--id', 'Python.Python.3.12', '-e', '--scope', 'user', '--accept-source-agreements', '--accept-package-agreements') | Out-Null
+      $py = Find-Python
+    }
+    # no winget (Windows 10 LTSC / Server, App Installer removed...) or winget failed: the official installer from python.org
+    if (-not $py -and (Install-PythonFromWeb)) { $py = Find-Python }
+    if (-not $py) { throw "Không cài được Python tự động. Cài Python 3.12 từ python.org (hoặc dùng bộ cài Full) rồi bấm Connect lại." }
   }
   Write-Log "  Python: $($py -join ' ')"
   Write-Log "  Tạo môi trường Python riêng và cài thư viện..."
@@ -505,10 +508,24 @@ function Invoke-Compile {
 function Install-BundledPython {
   $exe = @(Get-ChildItem (Join-Path $script:Root 'offline') -Filter 'python-3.12*-amd64.exe' -ErrorAction SilentlyContinue | Select-Object -First 1)
   if (-not $exe) { return $false }
-  $sig = Get-AuthenticodeSignature $exe[0].FullName
-  if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Python Software Foundation') { Write-Log "  Bộ cài Python đi kèm không qua kiểm tra chữ ký: bỏ qua." 'warn'; return $false }
-  Write-Log "  Đang cài Python 3.12 (bộ cài có sẵn, khoảng 1 phút)..."
-  $rc = Invoke-Exe $exe[0].FullName @('/quiet', 'InstallAllUsers=0', 'PrependPath=0', 'Include_launcher=0', 'Include_test=0', 'Include_doc=0', 'Include_tcltk=0', 'Include_pip=1', 'Shortcuts=0', 'AssociateFiles=0') -Quiet
+  return (Install-PythonExe $exe[0].FullName 'bộ cài có sẵn')
+}
+# Machines without winget: the same official installer, downloaded from python.org over HTTPS, same signature check.
+function Install-PythonFromWeb {
+  $dst = Join-Path $env:TEMP "steveai-python-3.12.10-amd64-$PID.exe"
+  try {
+    Write-Log "  Máy không có winget: tải Python 3.12 từ python.org (khoảng 25 MB)..."
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    (New-Object Net.WebClient).DownloadFile('https://www.python.org/ftp/python/3.12.10/python-3.12.10-amd64.exe', $dst)
+    return (Install-PythonExe $dst 'tải từ python.org')
+  } catch { Write-Log "  Tải Python từ python.org thất bại: $($_.Exception.Message)" 'warn'; return $false }
+  finally { Remove-Item $dst -Force -ErrorAction SilentlyContinue }
+}
+function Install-PythonExe([string]$file, [string]$from) {
+  $sig = Get-AuthenticodeSignature $file
+  if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Python Software Foundation') { Write-Log "  Bộ cài Python ($from) không qua kiểm tra chữ ký: bỏ qua." 'warn'; return $false }
+  Write-Log "  Đang cài Python 3.12 ($from, khoảng 1 phút)..."
+  $rc = Invoke-Exe $file @('/quiet', 'InstallAllUsers=0', 'PrependPath=0', 'Include_launcher=0', 'Include_test=0', 'Include_doc=0', 'Include_tcltk=0', 'Include_pip=1', 'Shortcuts=0', 'AssociateFiles=0') -Quiet
   return ($rc -eq 0)
 }
 
