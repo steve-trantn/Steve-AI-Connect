@@ -40,7 +40,7 @@ function Write-CadMenu {
   Add-Btn 'OPEN'   "Steve AI"        'Mở cửa sổ chat với trợ lý AI mặc định (lệnh tắt: AI)' 'AI' 'AI' $blue $gold
   Add-Btn 'CLAUDE' 'Claude Code'     'Mở Claude Code nối với bản vẽ (STEVEAI-CLAUDE)' 'STEVEAI-CLAUDE' 'CL' ([Drawing.Color]::FromArgb(204, 120, 92)) $white
   Add-Btn 'CODEX'  'ChatGPT Codex'   'Mở ChatGPT Codex nối với bản vẽ (STEVEAI-CODEX)' 'STEVEAI-CODEX' 'CO' ([Drawing.Color]::FromArgb(16, 163, 127)) $white
-  Add-Btn 'GEMINI' 'Antigravity'     'Mở Antigravity (Gemini) nối với bản vẽ (STEVEAI-ANTIGRAVITY)' 'STEVEAI-ANTIGRAVITY' 'AG' ([Drawing.Color]::FromArgb(52, 168, 83)) $white
+  Add-Btn 'GEMINI' 'Antigravity (Gemini)' 'Mở Antigravity (Gemini) nối với bản vẽ (STEVEAI-ANTIGRAVITY)' 'STEVEAI-ANTIGRAVITY' 'AG' ([Drawing.Color]::FromArgb(52, 168, 83)) $white
   $skills = @(Get-SkillList)
   $i = 0
   foreach ($s in $skills) {
@@ -51,6 +51,7 @@ function Write-CadMenu {
     $btn["SK$i"].draw = $s.name; $btn["SK$i"].group = $s.group
   }
   Add-Btn 'SKILL'  'Chọn skill…'     'Chọn một skill trong danh sách rồi mở AI chạy skill đó (STEVEAI-SKILL)' 'STEVEAI-SKILL' '≡' $gold $dark
+  Add-Btn 'TKB'    'Thống kê block'  'Chọn block / đối tượng (1 hoặc nhiều, Enter), đếm số lượng, vẽ bảng vào CAD và xuất Excel (TKBLOCK)' 'TKBLOCK' 'TK' $gold $dark
   Add-Btn 'CONN'   "Thiết lập"       'Đăng ký, chọn hoặc cài trợ lý AI, kết nối lại, ngay trong khung chat (STEVECAD)' 'STEVECAD' 'S' $blue $white
   Add-Btn 'UPD'    'Cập nhật'        'Kiểm tra và cài bản mới của Steve AI Connect; cài xong cần đóng rồi mở lại CAD (STEVEAI-UPDATE)' 'STEVEAI-UPDATE' '^' $blue $white
   Add-Btn 'OPT'    'Tùy chọn'        'Mở Tùy chọn nâng cao của Steve AI Connect (STEVEAI-OPTIONS)' 'STEVEAI-OPTIONS' 'O' $blue $white
@@ -60,7 +61,7 @@ function Write-CadMenu {
   Add-Btn 'HELP'   'Hướng dẫn'       "Các lệnh Steve AI và liên hệ hỗ trợ: $($script:Contact) (STEVEAI-HELP)" 'STEVEAI-HELP' '?' ([Drawing.Color]::FromArgb(95, 99, 104)) $white
 
   # drawn icons (app\icons.ps1); the assistants keep their real logos
-  foreach ($p0 in @(@('OPEN', 'open'), @('SKILL', 'list'), @('CONN', 'connect'), @('HELP', 'help'), @('UPD', 'update'), @('OPT', 'options'), @('SHARE', 'share'), @('FEAT', 'feature'), @('DIAG', 'diag'))) { $btn[$p0[0]].draw = $p0[1] }
+  foreach ($p0 in @(@('OPEN', 'open'), @('TKB', 'table'), @('SKILL', 'list'), @('CONN', 'connect'), @('HELP', 'help'), @('UPD', 'update'), @('OPT', 'options'), @('SHARE', 'share'), @('FEAT', 'feature'), @('DIAG', 'diag'))) { $btn[$p0[0]].draw = $p0[1] }
 
   $hdr = '<?xml version="1.0"?>'
   $ns = 'xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"'
@@ -117,13 +118,14 @@ $body
     $pSk += & $panel "G$gi" $gn $body
     $groups += @{ key = "G$gi"; title = $gn; ids = $ids }
   }
+  $pTk = & $panel 'TK' 'Thống kê' (& $rbtn 'TKB' 'LargeWithText')
   $pCn = & $panel 'CONN' 'Hỗ trợ' ((& $stack 'CN' @('CONN', 'UPD', 'OPT')) + "`r`n" + (& $stack 'CN2' @('SHARE', 'FEAT', 'DIAG')) + "`r`n" + (& $stack 'CN3' @('HELP')))
-  $refs = foreach ($p in @('AI') + @($groups | ForEach-Object { $_.key }) + 'CONN') { "      <RibbonPanelSourceReference UID=`"RBN_SAI_PR_$p`" PanelId=`"RBN_SAI_P_$p`" ResizeStyle=`"Default`">`r`n        $rev`r`n      </RibbonPanelSourceReference>" }
+  $refs = foreach ($p in @('AI') + @($groups | ForEach-Object { $_.key }) + 'TK' + 'CONN') { "      <RibbonPanelSourceReference UID=`"RBN_SAI_PR_$p`" PanelId=`"RBN_SAI_P_$p`" ResizeStyle=`"Default`">`r`n        $rev`r`n      </RibbonPanelSourceReference>" }
   $ribbon = @"
 $hdr
 <RibbonRoot>
   <RibbonPanelSourceCollection $ns>
-$pAi$pSk$pCn  </RibbonPanelSourceCollection>
+$pAi$pSk$pTk$pCn  </RibbonPanelSourceCollection>
   <RibbonTabSourceCollection>
     <RibbonTabSource Text="Steve AI" UID="RBN_SAI_TAB" DisplayType="Full" DefaultDisplay="AddToWorkSpace" WorkspaceBehavior="MergeOrAddTab">
       $rev
@@ -139,7 +141,7 @@ $($refs -join "`r`n")
   $pmi = { param($id) "    <PopMenuItem IsSeparator=`"false`" hasDiesel=`"false`" UID=`"PMI_SAI_$id`">`r`n      $rev`r`n      <NameRef UID=`"XLS_SAI_M_$id`" xlate=`"true`">$(ConvertTo-Xml $btn[$id].text)</NameRef>`r`n      <MenuItem>`r`n        <MacroRef MenuMacroID=`"MMU_SAI_$id`" />`r`n      </MenuItem>`r`n    </PopMenuItem>" }
   $sepItem = { $script:SaiSep++; "    <PopMenuItem IsSeparator=`"true`" hasDiesel=`"false`" UID=`"PMI_SAI_S$($script:SaiSep)`">`r`n      $rev`r`n    </PopMenuItem>" }
   $script:SaiSep = 0
-  $items = @('OPEN', 'CLAUDE', 'CODEX', 'GEMINI' | ForEach-Object { & $pmi $_ }) + (& $sepItem) + @($groups | ForEach-Object { @($_.ids | ForEach-Object { & $pmi $_ }) + (& $sepItem) }) + @('CONN', 'UPD', 'OPT', 'SHARE', 'FEAT', 'DIAG', 'HELP' | ForEach-Object { & $pmi $_ })
+  $items = @('OPEN', 'CLAUDE', 'CODEX', 'GEMINI' | ForEach-Object { & $pmi $_ }) + (& $sepItem) + @($groups | ForEach-Object { @($_.ids | ForEach-Object { & $pmi $_ }) + (& $sepItem) }) + (& $pmi 'TKB') + (& $sepItem) + @('CONN', 'UPD', 'OPT', 'SHARE', 'FEAT', 'DIAG', 'HELP' | ForEach-Object { & $pmi $_ })
   $pop = "$hdr`r`n<PopMenuRoot $ns>`r`n  <PopMenu hasDiesel=`"false`" UID=`"PMU_SAI_ROOT`">`r`n    $rev`r`n    <Alias>POP1</Alias>`r`n    <Name xlate=`"true`" UID=`"XLS_SAI_POP`">Steve AI</Name>`r`n$($items -join "`r`n")`r`n  </PopMenu>`r`n</PopMenuRoot>`r`n"
 
   $parts = [ordered]@{
@@ -175,8 +177,8 @@ $($refs -join "`r`n")
   # the same buttons for the AutoCAD / Civil 3D plugin (chat\SteveAIRibbon.cs): a text file and the icons
   $icoDir = Join-Path $script:AppHome 'icons'; New-Item -ItemType Directory -Force $icoDir | Out-Null
   foreach ($n in $images.Keys) { try { [IO.File]::WriteAllBytes((Join-Path $icoDir $n), [byte[]]$images[$n]) } catch {} }
-  $rows = foreach ($d0 in @(, @('Trợ lý AI', @('OPEN', 'CLAUDE', 'CODEX', 'GEMINI'))) + @($groups | ForEach-Object { , @($_.title, $_.ids) }) + @(, @('Hỗ trợ', @('CONN', 'UPD', 'OPT', 'SHARE', 'FEAT', 'DIAG', 'HELP')))) {
-    foreach ($id in $d0[1]) { $b = $btn[$id]; (@($d0[0], $(if ($id -eq 'OPEN') { 'large' } else { 'small' }), $b.text, $b.tip, "(if (not steveai-run) (load `"$lisp`")) $($b.cmd)", "SAI_$id") | ForEach-Object { $_ -replace '[\t\r\n]+', ' ' }) -join "`t" }
+  $rows = foreach ($d0 in @(, @('Trợ lý AI', @('OPEN', 'CLAUDE', 'CODEX', 'GEMINI'))) + @($groups | ForEach-Object { , @($_.title, $_.ids) }) + @(, @('Thống kê', @('TKB'))) + @(, @('Hỗ trợ', @('CONN', 'UPD', 'OPT', 'SHARE', 'FEAT', 'DIAG', 'HELP')))) {
+    foreach ($id in $d0[1]) { $b = $btn[$id]; (@($d0[0], $(if ($id -in 'OPEN', 'TKB') { 'large' } else { 'small' }), $b.text, $b.tip, "(if (not steveai-run) (load `"$lisp`")) $($b.cmd)", "SAI_$id") | ForEach-Object { $_ -replace '[\t\r\n]+', ' ' }) -join "`t" }
   }
   [IO.File]::WriteAllLines((Join-Path $script:AppHome 'ribbon.txt'), [string[]]$rows, (New-Object Text.UTF8Encoding $false))
 

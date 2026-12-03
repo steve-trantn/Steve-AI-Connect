@@ -9,6 +9,7 @@
 ;;   STEVEAI-CLAUDE / STEVEAI-CODEX / STEVEAI-ANTIGRAVITY
 ;;   STEVEAI-SKILL    chon mot skill roi mo AI chay skill do
 ;;   AI-<SKILL>       chay ngay mot skill, vi du AI-CONG-3D
+;;   TKBLOCK          thong ke block / doi tuong da chon -> bang CAD + Excel (khong can AI)
 ;;   STEVECAD         mo Steve AI Connect (ket noi, danh sach tool)
 ;;   STEVEAI-SHARE / STEVEAI-FEATURE / STEVEAI-DIAG / STEVEAI-UPDATE / STEVEAI-OPTIONS   mo thang muc do trong Steve AI Connect
 ;;   Tab ribbon "Steve AI" (file SteveAI.cuix) duoc nap tu dong.
@@ -18,6 +19,22 @@
 (setq *steveai-cuix* "@CUIX@")
 (setq *steveai-bin* "@BIN@")
 (setq *steveai-skills* '(@SKILLS@))
+(setq *steveai-trust* "@TRUST@")   ; Steve AI's own folders, ";" between them; "" = turned off in the options
+
+;; AutoCAD: keep Steve AI's folders in Trusted Locations (TRUSTEDPATHS) of the profile in use, so AutoCAD never asks
+;; "Load / Do not load" (a click on "Do not load" left the AI command missing). Only adds what is missing; AutoCAD
+;; saves the list itself on exit. ZWCAD has no such check.
+(defun steveai-split (s / i r)
+  (while (setq i (vl-string-search ";" s)) (setq r (cons (substr s 1 i) r) s (substr s (+ i 2))))
+  (reverse (cons s r)))
+(defun steveai-trust ( / have add)
+  (if (and (/= *steveai-trust* "") (not (wcmatch (strcase (getvar "PROGRAM")) "*ZWCAD*")))
+    (progn
+      (setq have (mapcar '(lambda (d) (strcase (vl-string-right-trim "\\" (vl-string-trim " " d)))) (steveai-split (getvar "TRUSTEDPATHS"))))
+      (foreach d (steveai-split *steveai-trust*) (if (not (member (strcase d) have)) (setq add (cons d add))))
+      (if add
+        (setvar "TRUSTEDPATHS" (vl-string-trim ";" (strcat (getvar "TRUSTEDPATHS") ";" (apply 'strcat (mapcar '(lambda (d) (strcat d ";")) (reverse add))))))))))
+(vl-catch-all-apply 'steveai-trust nil)
 
 (defun steveai-ps (file extra)
   (startapp "powershell.exe"
@@ -184,6 +201,149 @@
   )
 )
 (vl-catch-all-apply 'steveai-update-notice nil)
+
+;; ========================================================
+;; TKBLOCK: thong ke block / doi tuong da chon -> bang trong CAD va / hoac file Excel. Khong can AI.
+;; Chu tieng Viet trong bang viet bang ma \U+XXXX (file nay la ASCII).
+;; ========================================================
+(setq *steveai-pyw* "@PYW@")
+(setq *steveai-tkxlsx* "@TKXLSX@")
+
+;; kind "B" = block (ten that cua dynamic block), "D" = doi tuong khac (theo loai)
+(defun steveai-tk-key (e / d o n)
+  (setq d (entget e))
+  (if (= (cdr (assoc 0 d)) "INSERT")
+    (progn
+      (setq o (vlax-ename->vla-object e))
+      (setq n (vl-catch-all-apply 'vla-get-EffectiveName (list o)))
+      (if (or (vl-catch-all-error-p n) (/= (type n) 'STR) (= n "")) (setq n (cdr (assoc 2 d))))
+      (list "B" n))
+    (list "D" (cdr (assoc 0 d)))))
+
+;; ((kind name count) ...): block truoc, theo ten; roi doi tuong khac
+(defun steveai-tk-count (ss / i k r)
+  (setq i 0 r nil)
+  (repeat (sslength ss)
+    (setq k (steveai-tk-key (ssname ss i)) i (1+ i))
+    (if (assoc k r)
+      (setq r (subst (cons k (1+ (cdr (assoc k r)))) (assoc k r) r))
+      (setq r (cons (cons k 1) r))))
+  (mapcar '(lambda (x) (list (car (car x)) (cadr (car x)) (cdr x)))
+    (vl-sort r '(lambda (a b) (if (= (car (car a)) (car (car b)))
+                                (< (strcase (cadr (car a))) (strcase (cadr (car b))))
+                                (= (car (car a)) "B"))))))
+
+(defun steveai-tk-space (doc)
+  (if (and (= (getvar "TILEMODE") 0) (= (getvar "CVPORT") 1)) (vla-get-PaperSpace doc) (vla-get-ModelSpace doc)))
+
+;; bang AcadTable: tieu de, hang dau cot, moi loai mot hang (kem hinh block neu CAD cho phep), hang tong
+(defun steveai-tk-style (doc / st)
+  (setq st (vla-add (vla-get-TextStyles doc) "SteveAI_Arial"))
+  (vla-SetFont st "Arial" :vlax-false :vlax-false 0 34)
+  st)
+
+(defun steveai-tk-table (rows pt h / doc tb n r pic tot blk ok)
+  (setq doc (vla-get-ActiveDocument (vlax-get-acad-object)) n (length rows))
+  (setq tb (vla-AddTable (steveai-tk-space doc) (vlax-3d-point pt) (+ n 3) 4 (* h 2.4) (* h 10)))
+  (vl-catch-all-apply 'vla-put-RegenerateTableSuppressed (list tb :vlax-true))
+;; Arial (TrueType): Vietnamese marks render cleanly; narrow cell margins so short headers do not wrap
+  (if (not (vl-catch-all-error-p (vl-catch-all-apply 'steveai-tk-style (list doc))))
+    (vl-catch-all-apply 'vla-SetTextStyle (list tb 7 "SteveAI_Arial")))
+  (vl-catch-all-apply 'vla-put-HorzCellMargin (list tb (* h 0.35)))
+  (vl-catch-all-apply 'vla-put-VertCellMargin (list tb (* h 0.35)))
+  (foreach rt '(1 4) (vl-catch-all-apply 'vla-SetTextHeight (list tb rt h)))
+  (vl-catch-all-apply 'vla-SetTextHeight (list tb 2 (* h 1.3)))
+  (vl-catch-all-apply 'vla-MergeCells (list tb 0 0 0 3))
+  (vla-SetText tb 0 0 "TH\U+1ED0NG K\U+00CA BLOCK / \U+0110\U+1ED0I T\U+01AF\U+1EE2NG")
+  (vla-SetText tb 1 0 "STT")
+  (vla-SetText tb 1 1 "H\U+00ECnh")
+  (vla-SetText tb 1 2 "T\U+00EAn block / \U+0111\U+1ED1i t\U+01B0\U+1EE3ng")
+  (vla-SetText tb 1 3 "S\U+1ED1 l\U+01B0\U+1EE3ng")
+  (setq r 2 tot 0 pic nil)
+  (foreach x rows
+    (vla-SetText tb r 0 (itoa (1- r)))
+    (vla-SetText tb r 2 (if (= (car x) "B") (cadr x) (strcat (cadr x) " (\U+0111\U+1ED1i t\U+01B0\U+1EE3ng)")))
+    (vla-SetText tb r 3 (itoa (caddr x)))
+    (setq tot (+ tot (caddr x)))
+    (if (= (car x) "B")
+      (progn
+        (setq blk (vl-catch-all-apply 'vla-item (list (vla-get-Blocks doc) (cadr x))))
+        (if (not (vl-catch-all-error-p blk))
+          (progn
+            (setq ok (vl-catch-all-apply 'vla-SetBlockTableRecordId (list tb r 1 (vla-get-ObjectID blk) :vlax-true)))
+            (if (vl-catch-all-error-p ok)
+              (setq ok (vl-catch-all-apply '(lambda () (vla-SetBlockTableRecordId32 tb r 1 (vla-get-ObjectID32 blk) :vlax-true)))))
+            (if (not (vl-catch-all-error-p ok)) (setq pic T))))))
+    (setq r (1+ r)))
+  (vla-SetText tb r 2 "T\U+1ED4NG C\U+1ED8NG")
+  (vla-SetText tb r 3 (itoa tot))
+  (vl-catch-all-apply 'vla-SetColumnWidth (list tb 0 (* h 4.5)))
+  (vl-catch-all-apply 'vla-SetColumnWidth (list tb 1 (* h 5)))
+  (vl-catch-all-apply 'vla-SetColumnWidth (list tb 2 (* h 22)))
+  (vl-catch-all-apply 'vla-SetColumnWidth (list tb 3 (* h 7)))
+  (vl-catch-all-apply 'vla-SetAlignment (list tb 1 5))   ; acDataRow: acMiddleCenter
+  (vl-catch-all-apply 'vla-SetAlignment (list tb 4 5))   ; acHeaderRow
+  (setq r 2)
+  (repeat (1+ n) (vl-catch-all-apply 'vla-SetCellAlignment (list tb r 2 4)) (setq r (1+ r)))   ; cot ten: can trai
+  (setq r 0) (repeat (+ n 3) (vl-catch-all-apply 'vla-SetRowHeight (list tb r (* h (if (= r 0) 2.6 2.2)))) (setq r (1+ r)))
+  (if (not pic) (vl-catch-all-apply 'vla-DeleteColumns (list tb 1 1)))   ; CAD khong ve duoc hinh block: bo cot Hinh
+  (vl-catch-all-apply 'vla-put-RegenerateTableSuppressed (list tb :vlax-false))
+  tb)
+
+;; khong tao duoc AcadTable: viet danh sach bang chu
+(defun steveai-tk-text (rows pt h / y)
+  (setq y (cadr pt))
+  (foreach s (cons "TH\U+1ED0NG K\U+00CA BLOCK / \U+0110\U+1ED0I T\U+01AF\U+1EE2NG"
+                   (mapcar '(lambda (x) (strcat (cadr x) " : " (itoa (caddr x)))) rows))
+    (entmake (list '(0 . "TEXT") (list 10 (car pt) y 0.0) (cons 40 h) (cons 1 s)))
+    (setq y (- y (* h 1.8)))))
+
+;; file Excel: ghi danh sach ra file tam (UTF-16), Python cua Steve AI (openpyxl) tao .xlsx roi mo len
+(defun steveai-tk-excel (rows / fso tmp f out)
+  (cond
+    ((not (and (findfile *steveai-pyw*) (findfile *steveai-tkxlsx*)))
+      (princ "\nSteve AI: chua co Python cua Steve AI. Mo Steve AI Connect, bam Ket noi lai."))
+    ((setq out (getfiled "Luu file Excel thong ke"
+                         (strcat (getvar "DWGPREFIX") (vl-filename-base (getvar "DWGNAME")) " - thong ke block.xlsx") "xlsx" 1))
+      (setq tmp (strcat (getenv "TEMP") "\\steveai-tkblock.txt"))
+      (setq fso (vlax-create-object "Scripting.FileSystemObject"))
+      (setq f (vlax-invoke fso 'CreateTextFile tmp :vlax-true :vlax-true))
+      (foreach x rows (vlax-invoke f 'WriteLine (strcat (car x) "\t" (cadr x) "\t" (itoa (caddr x)))))
+      (vlax-invoke f 'Close)
+      (vlax-release-object fso)
+      (startapp *steveai-pyw* (strcat "\"" *steveai-tkxlsx* "\" \"" tmp "\" \"" out "\" \"" (getvar "DWGNAME") "\""))
+      (princ (strcat "\nSteve AI: dang ghi file Excel, file tu mo khi xong: " out)))
+    (T (princ "\nSteve AI: khong xuat Excel."))))
+
+(defun c:TKBLOCK ( / *error* ss rows k pt h doc tb hd)
+  (vl-load-com)
+  (setq doc (vla-get-ActiveDocument (vlax-get-acad-object)))
+  (defun *error* (m) (vl-catch-all-apply 'vla-EndUndoMark (list doc)) (if (not (wcmatch (strcase m) "*CANCEL*,*QUIT*,*BREAK*")) (princ (strcat "\nLoi: " m))) (princ))
+  (princ "\nChon cac block / doi tuong can thong ke (chon 1 hoac nhieu, Enter de xong):")
+  (if (not (setq ss (ssget)))
+    (princ "\nChua chon doi tuong nao.")
+    (progn
+      (setq rows (steveai-tk-count ss))
+      (princ (strcat "\nDa thong ke " (itoa (sslength ss)) " doi tuong, " (itoa (length rows)) " loai:"))
+      (foreach x rows (princ (strcat "\n  " (cadr x) " : " (itoa (caddr x)))))
+      (initget "Bang Excel Ca")
+      (setq k (getkword "\nXuat ra [Bang CAD/Excel/Ca hai] <Ca hai>: "))
+      (if (not k) (setq k "Ca"))
+      (if (member k '("Bang" "Ca"))
+        (if (setq pt (getpoint "\nChon diem dat bang (goc tren ben trai): "))
+          (progn
+            (setq hd (/ (getvar "VIEWSIZE") 60.0))
+            (initget 6)
+            (setq h (getdist pt (strcat "\nChieu cao chu <" (rtos hd 2 2) ">: ")))
+            (if (not h) (setq h hd))
+            (vla-StartUndoMark doc)
+            (setq tb (vl-catch-all-apply 'steveai-tk-table (list rows (trans pt 1 0) h)))
+            (if (vl-catch-all-error-p tb) (steveai-tk-text rows (trans pt 1 0) h))
+            (vla-EndUndoMark doc)
+            (princ "\nDa ve bang thong ke (go U de hoan tac)."))))
+      (if (member k '("Excel" "Ca")) (steveai-tk-excel rows))))
+  (princ))
+(defun c:STEVEAI-TKBLOCK () (c:TKBLOCK))
 
 (princ "\nSteve AI: go AI (hoac bam tab ribbon Steve AI) de mo tro ly AI.")
 (princ)

@@ -116,6 +116,12 @@ function New-DrawnIcon([string]$name, [int]$size) {
       foreach ($y0 in 5, 14, 23) { $g.FillEllipse((& $br '#F5B301'), 2, $y0, 6, 6); & $line '#8FA3B8' 3 "13,$($y0 + 3) 29,$($y0 + 3)" }
     }
     'list' { foreach ($y0 in 4, 13, 22) { & $poly '#F5B301' "2,$y0 8,$y0 8,$($y0 + 6) 2,$($y0 + 6)"; & $line '#7C8FA5' 2.6 "13,$($y0 + 3) 29,$($y0 + 3)" } }
+    'table' {   # statistics table: gold header row, grid, block squares in the first column
+      & $poly '#F5B301' '3,4 29,4 29,10 3,10'
+      & $edge '#7C8FA5' 2 '3,4 29,4 29,28 3,28'
+      & $line '#7C8FA5' 2 '3,16 29,16'; & $line '#7C8FA5' 2 '3,22 29,22'; & $line '#7C8FA5' 2 '11,10 11,28'; & $line '#7C8FA5' 2 '23,10 23,28'
+      & $poly '#0068EC' '5,12 9,12 9,15 5,15'; & $poly '#0068EC' '5,18 9,18 9,21 5,21'
+    }
     'connect' {   # two nodes joined
       & $line '#7C8FA5' 3 '8,23 24,9'; $g.FillEllipse((& $br '#0068EC'), 1, 15, 15, 15); $g.FillEllipse((& $br '#F5B301'), 17, 2, 13, 13)
       & $line '#FFFFFF' 2 '5.5,22.5 8,25 12,20'

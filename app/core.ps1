@@ -800,7 +800,8 @@ function Update-Workspace {
     New-Item -ItemType Directory -Force $dst | Out-Null
     Get-ChildItem $sk -Directory | ForEach-Object { Copy-Item $_.FullName $dst -Recurse -Force }
   }
-  Copy-Item (Join-Path $script:Root 'templates\Mo Gemini.cmd') $script:Workspace -Force
+  # v1.13 dropped Gemini CLI: its old launcher would only show a key message
+  Remove-Item (Join-Path $script:Workspace 'Mo Gemini.cmd') -Force -ErrorAction SilentlyContinue
 }
 
 # ======================= Steve AI inside ZWCAD / AutoCAD =======================
@@ -874,6 +875,11 @@ function Write-CadLisp {
   try { Write-CadMenu; $menu = $script:CadMenu -replace '\\', '/' } catch { Write-Log "  Không tạo được tab ribbon Steve AI: $($_.Exception.Message)" 'warn' }
   $t = $t.Replace('@CUIX@', $menu)
   $t = $t.Replace('@BIN@', ((Join-Path $script:ToolDir 'chat\bin') -replace '\\', '/') + '/')
+  # TKBLOCK: the Excel file is written by the app's own Python (openpyxl)
+  $t = $t.Replace('@PYW@', ((Join-Path $script:AppHome 'venv\Scripts\pythonw.exe') -replace '\\', '/'))
+  $t = $t.Replace('@TKXLSX@', ((Join-Path $script:ServerDir 'tk_xlsx.py') -replace '\\', '/'))
+  # AutoCAD Trusted Locations, kept by the LISP itself (see steveai-trust); backslashes doubled inside a LISP string
+  $t = $t.Replace('@TRUST@', $(if (Get-Setting 'TrustAcad' $true) { ((@(Get-AcadTrustDirs) -join ';') -replace '\\', '\\' -replace '"', '') } else { '' }))
   New-Item -ItemType Directory -Force $script:AppHome | Out-Null
   [IO.File]::WriteAllText($script:CadLisp, $t, [Text.Encoding]::ASCII)
   # SteveAI.mnl next to SteveAI.cuix: ZWCAD / AutoCAD load a menu's .mnl into every drawing together with the
@@ -922,8 +928,22 @@ function Remove-AcadStartup {
 function Get-AcadTrustDirs { return @($script:AppHome, (Join-Path $script:ToolDir 'chat\bin'), (Join-Path $script:AcadBundle 'Contents')) }
 function Set-AcadTrust([bool]$On) {
   if ($env:STEVECAD_DRYRUN) { return $true }   # tests
-  if (@(Get-CadProcess 'autocad').Count) { return $false }
   $mine = @(Get-AcadTrustDirs)
+  # AutoCAD open: it writes its own list back on exit, over the registry. So set it in the running session too
+  # (AutoCAD then keeps it). Without this, installing while AutoCAD was open left the folders untrusted and AutoCAD
+  # asked "Load / Do not load"; one click on "Do not load" and the AI command was missing. Never asks the customer:
+  # agreeing to install covers it. A busy AutoCAD does not hang the app: 5 s at most, then the registry alone.
+  if (@(Get-CadProcess 'autocad').Count) {
+    $ps = [PowerShell]::Create()
+    [void]$ps.AddScript({ param($mine, $on)
+      $d = [Runtime.InteropServices.Marshal]::GetActiveObject('AutoCAD.Application').ActiveDocument
+      $old = [string]$d.GetVariable('TRUSTEDPATHS')
+      $have = @($old -split ';' | ForEach-Object { $_.Trim().TrimEnd('\') } | Where-Object { $_ })
+      $new = if ($on) { (@($have) + @($mine | Where-Object { $have -notcontains $_ })) -join ';' } else { @($have | Where-Object { $mine -notcontains $_ }) -join ';' }
+      if ($new -ne ($have -join ';')) { $d.SetVariable('TRUSTEDPATHS', $new) } }).AddArgument($mine).AddArgument($On)
+    $h = $ps.BeginInvoke()
+    if ($h.AsyncWaitHandle.WaitOne(5000)) { try { $ps.EndInvoke($h) } catch {} }
+  }
   foreach ($k in @(Get-Item 'HKCU:\Software\Autodesk\AutoCAD\R*\ACAD-*\Profiles\*' -ErrorAction SilentlyContinue)) {
     $v = Join-Path $k.PSPath 'Variables'
     if (-not (Test-Path -LiteralPath $v)) { continue }
@@ -950,7 +970,7 @@ function Install-CadAddon([string[]]$Cads) {
   foreach ($c in @($Cads | Where-Object { $_ -in 'zwcad', 'autocad', 'adscivil' })) {
     $cad = if ($c -eq 'adscivil') { 'zwcad' } else { $c }
     $keys = @()
-    if ($cad -eq 'autocad') { Write-AcadBundle; Remove-AcadStartup } else { $keys = @(Get-StartupKeys $cad); if (-not $keys) { continue } }
+    if ($cad -eq 'autocad') { Write-AcadBundle; Remove-AcadStartup; if (Get-Setting 'TrustAcad' $true) { try { [void](Set-AcadTrust $true) } catch {} } } else { $keys = @(Get-StartupKeys $cad); if (-not $keys) { continue } }
     foreach ($k in $keys) {
       $items = @(Get-StartupList $k | Where-Object { $_ -notmatch 'SteveAI\.lsp$' }) + $script:CadLisp
       Set-StartupList $k $items

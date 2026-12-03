@@ -118,14 +118,16 @@ function script:Invoke-UpdateCheckNow { $script:hits += 'update' }
   $lsp = [IO.File]::ReadAllText((Join-Path $script:Root 'templates\SteveAI.lsp'))
   $rows = @([IO.File]::ReadAllLines((Join-Path $script:AppHome 'ribbon.txt')) | Where-Object { $_ -like "Hỗ trợ`t*" })
   $tit = @([IO.File]::ReadAllLines((Join-Path $script:AppHome 'ribbon.txt')) | ForEach-Object { ($_ -split "`t")[0] } | Select-Object -Unique)
-  if (($tit -join '|') -ne 'Trợ lý AI|Bản vẽ|Khối lượng|Mô hình 3D / BIM|Kiểm tra KCS|Chuyển đổi|Skill của tôi|Hỗ trợ') { throw "nhóm: $($tit -join '|')" }
+  if (($tit -join '|') -ne 'Trợ lý AI|Bản vẽ|Khối lượng|Mô hình 3D / BIM|Kiểm tra KCS|Chuyển đổi|Skill của tôi|Thống kê|Hỗ trợ') { throw "nhóm: $($tit -join '|')" }
   if (@($miss).Count -ne @([IO.File]::ReadAllLines((Join-Path $script:AppHome 'ribbon.txt'))).Count) { throw 'ribbon.txt và cuix khác số nút' }
   if ($rows.Count -ne 7) { throw "ribbon.txt $($rows.Count)" }
+  $rows += @([IO.File]::ReadAllLines((Join-Path $script:AppHome 'ribbon.txt')) | Where-Object { $_ -like "Thống kê`tlarge`t*TKBLOCK`tSAI_TKB" })
+  if ($rows.Count -ne 8) { throw 'thiếu nút Thống kê block (TKBLOCK)' }
   foreach ($l in $rows) { $f = $l -split "`t"; $c = ($f[4] -split ' ')[-1]; if (-not $lsp.Contains("(defun c:$c ")) { throw "thiếu lệnh $c" }; if (-not (Test-Path (Join-Path $script:AppHome "icons\$($f[5])16.png"))) { throw "thiếu icon $($f[5])" } }
-  $d = 0; foreach ($ch in ($lsp -replace '(?m);.*$', '' -replace '"(\\.|[^"\\])*"', '').ToCharArray()) { if ($ch -eq '(') { $d++ } elseif ($ch -eq ')') { $d-- } }; if ($d) { throw "ngoặc LISP lệch $d" }
+  $d = 0; foreach ($ch in ($lsp -replace '"(\\.|[^"\\])*"|;[^\r\n]*', '').ToCharArray()) { if ($ch -eq '(') { $d++ } elseif ($ch -eq ')') { $d-- } }; if ($d) { throw "ngoặc LISP lệch $d" }
   # sheet of the new icons, for a look
   $b = New-Object Drawing.Bitmap 720, 150; $g = [Drawing.Graphics]::FromImage($b); $g.Clear([Drawing.Color]::FromArgb(59, 68, 83)); $g.FillRectangle([Drawing.Brushes]::WhiteSmoke, 360, 0, 360, 150); $i = 0
-  foreach ($n in 'connect', 'update', 'options', 'share', 'feature', 'diag', 'help') { foreach ($ox in 0, 360) { $g.DrawImage((New-DrawnIcon $n 32), ($ox + 8 + $i * 50), 20, 48, 48); $g.DrawImage((New-DrawnIcon $n 16), ($ox + 14 + $i * 50), 100, 16, 16) }; $i++ }
+  foreach ($n in 'table', 'connect', 'update', 'options', 'share', 'feature', 'diag', 'help') { foreach ($ox in 0, 360) { $g.DrawImage((New-DrawnIcon $n 32), ($ox + 8 + $i * 44), 20, 48, 48); $g.DrawImage((New-DrawnIcon $n 16), ($ox + 14 + $i * 44), 100, 16, 16) }; $i++ }
   $b.Save("$env:STEVECAD_WS\icons.png"); $g.Dispose(); $b.Dispose()
 }
 

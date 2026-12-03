@@ -157,7 +157,7 @@ static class Program
             sub2.Text = "Bộ cài tự tải và cài trợ lý bạn chọn. Lần đầu mở, bạn chỉ cần đăng nhập tài khoản (có hướng dẫn tiếng Việt)."; sub2.SetBounds(22, y, 470, 36); f.Controls.Add(sub2); y += 38;
             var desc = new Dictionary<string, string> {
                 { "codex", "ChatGPT (Codex)  ·  khuyên dùng, đăng nhập ChatGPT, gói Free cũng được" },
-                { "antigravity", "Antigravity (Google)  ·  đăng nhập tài khoản Google (Gmail)" },
+                { "antigravity", "Antigravity (Gemini)  ·  đăng nhập tài khoản Google (Gmail)" },
                 { "claudecode", "Claude Code  ·  cần tài khoản Claude trả phí (Pro/Max)" } };
             bool anyInstalled = false;
             foreach (var a in ais) if (a.ContainsKey("installed") && (bool)a["installed"]) anyInstalled = true;

@@ -301,6 +301,7 @@ $miTrust.add_Click({ Set-Trust ([bool]$miTrust.Checked) })
 function Set-Trust([bool]$on) {
   Set-Setting 'TrustAcad' $on; $miTrust.Checked = $on
   $done = Set-AcadTrust $on
+  try { Write-CadLisp } catch {}   # the LISP keeps the list too (steveai-trust)
   if (-not $done) { [void][Windows.Forms.MessageBox]::Show($form, 'AutoCAD / Civil 3D đang mở. Đóng hết rồi mở lại Steve AI Connect để áp dụng.', $script:AppName, 'OK', 'Information') }
 }
 $miTerm = New-Object Windows.Forms.ToolStripMenuItem 'Mở Steve AI bằng cửa sổ terminal (kiểu cũ)'; $miTerm.CheckOnClick = $true; $miTerm.ForeColor = $Pal.text
@@ -633,11 +634,11 @@ $aiIn = $ai.inner
 $lAi = Put (New-Label 'Trợ lý' $Fnt.s $Pal.muted) 18 14 60 18
 $segs = @{}; $sx = 18
 foreach ($c in $script:LaunchClients) {
-  $segText = @{ claudecode = 'Claude Code'; codex = 'ChatGPT'; antigravity = 'Antigravity' }[$c]   # short, fits on one line
-  $b = Put (New-Button ('  ' + $segText) 'seg') $sx 34 150 34; $b.Name = $c
+  $segText = @{ claudecode = 'Claude Code'; codex = 'ChatGPT'; antigravity = 'Antigravity (Gemini)' }[$c]   # short, fits on one line
+  $b = Put (New-Button ('  ' + $segText) 'seg') $sx 34 200 34; $b.Name = $c
   $b.Image = Get-ProgramImage '' $c 18; $b.ImageAlign = 'MiddleLeft'; $b.TextImageRelation = 'ImageBeforeText'; $b.Padding = New-Object Windows.Forms.Padding (S 10), 0, (S 6), 0
   $b.add_Click({ $script:AiPick = $this.Name; Set-Setting 'DefaultAI' $this.Name; Update-Segs; Update-AiReady })
-  $aiIn.Controls.Add($b); $segs[$c] = $b; $sx += 156
+  $aiIn.Controls.Add($b); $segs[$c] = $b; $sx += 206
 }
 function Update-Segs { foreach ($c in $segs.Keys) { if ($segs[$c].Enabled) { Set-ButtonLook $segs[$c] 'seg' ($c -eq $script:AiPick) } } }
 $lSk = Put (New-Label 'Việc làm sẵn (skill, không bắt buộc)' $Fnt.s $Pal.muted) 18 78 300 18
@@ -762,7 +763,7 @@ foreach ($c in $script:CadList) { $cadTile[$c] = New-Tile $pgConn $c $script:Cad
 [void](Add-Caption $pgConn '2. Trợ lý AI' 16 120)
 $aiTile = @{}; $x = 14
 # five assistants in one row: short names on the tiles
-$tileName = @{ claude = 'Claude Desktop'; claudecode = 'Claude Code'; codex = 'ChatGPT'; antigravity = 'Antigravity' }
+$tileName = @{ claude = 'Claude Desktop'; claudecode = 'Claude Code'; codex = 'ChatGPT'; antigravity = 'Antigravity (Gemini)' }
 foreach ($c in $script:ClientList) { $aiTile[$c] = New-Tile $pgConn $c $tileName[$c] $x 140 176 74; $tip.SetToolTip($aiTile[$c].ttl, $script:ClientLabel[$c]); $x += 186 }
 
 [void](Add-Caption $pgConn '3. Kết nối' 16 228 200)
