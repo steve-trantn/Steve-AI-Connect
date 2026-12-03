@@ -1,8 +1,8 @@
 # Steve AI Connect
 
-**Kết nối ZWCAD · AutoCAD · ADSCivil với Claude · ChatGPT · Gemini bằng một cú bấm.**
+**Kết nối ZWCAD · AutoCAD · ADSCivil · Revit · Office (Word, Excel, PowerPoint) với Claude · ChatGPT · Gemini bằng một cú bấm.**
 
-Sau khi kết nối, bạn chỉ cần trò chuyện với trợ lý AI và nó sẽ **điều khiển trực tiếp phần mềm CAD đang mở**: đọc layer và đối tượng, vẽ, sửa, chèn block, chạy lệnh, tra tiêu chuẩn TCVN (với ADSCivil)... Việc kết nối dùng **MCP** (Model Context Protocol).
+Sau khi kết nối, bạn chỉ cần trò chuyện với trợ lý AI bằng tiếng Việt và nó sẽ **điều khiển trực tiếp phần mềm đang mở**: đọc layer và đối tượng, vẽ, sửa, chèn block, chạy lệnh, dựng 3D, xuất IFC, tra tiêu chuẩn TCVN (với ADSCivil), đọc mô hình Revit, lập file Excel, Word, PowerPoint... Việc kết nối dùng **MCP** (Model Context Protocol).
 
 ![Steve AI Connect](docs/screenshot.png)
 
@@ -10,8 +10,14 @@ Sau khi kết nối, bạn chỉ cần trò chuyện với trợ lý AI và nó 
 
 ## Dùng thế nào
 
-1. **Tải về:** vào trang [**Releases**](https://github.com/steve-trantn/Steve-AI-Connect/releases/latest), tải file **`Steve-AI-Connect-Full-*.exe`** khi cài máy mới (đã có sẵn thư viện và Python, cài nhanh, không cần Internet cho phần này) hoặc **`Steve-AI-Connect-Setup-*.exe`** (nhẹ, tải thư viện khi cài) (một file duy nhất, có thể gửi qua Zalo, email, USB).
-2. **Bấm đúp file exe.** Từ v1.10 file cài tự làm hết, không mở thêm ứng dụng nào: chép chương trình (không cần quyền admin), chuẩn bị Python, nạp tab **Steve AI** vào mọi ZWCAD / AutoCAD / ADSCivil có trên máy, nối với các trợ lý AI đã có. Cài xong có nút **Mở ZWCAD / AutoCAD…** để mở luôn.
+1. **Tải về:** vào trang [**Releases**](https://github.com/steve-trantn/Steve-AI-Connect/releases/latest) và chọn một trong hai file (mỗi bản là một file duy nhất, gửi qua Zalo, email, USB đều được):
+
+   | File | Dùng khi |
+   |---|---|
+   | **`Steve-AI-Connect-Full-*.exe`** (khoảng 80 MB) | **Cài máy mới.** Đã có sẵn Python 3.12 và mọi thư viện: cài nhanh, không cần Internet cho phần này, không cần winget. Nên dùng cho máy khách, máy công ty có tường lửa. |
+   | **`Steve-AI-Connect-Setup-*.exe`** (khoảng 1 MB) | Máy đã cài bản cũ, hoặc máy có Internet ổn định. Thư viện tải khi cài. Công cụ tự cập nhật bằng file này. |
+
+2. **Bấm đúp file exe.** Màn đầu tiên liệt kê phần mềm tìm thấy trên máy (ZWCAD, AutoCAD, ADSCivil, Revit, Office): **tích phần mềm cần dùng với AI** rồi bấm cài. File cài tự làm phần còn lại: chép chương trình (không cần quyền admin), chuẩn bị Python, nạp tab **Steve AI** vào CAD đã chọn, nối với các trợ lý AI đã có trên máy. Cài xong có nút **Mở ZWCAD / AutoCAD…** để mở luôn.
 3. **Trong CAD:** sang tab **Steve AI** trên ribbon, bấm **Steve AI** (hoặc gõ `AI`). Lần đầu, khung chat tự mở trang **Thiết lập**:
    - **Đăng ký một lần** (miễn phí): nhập email, họ và tên, SĐT, nhận mã 6 số qua email rồi xác nhận. Máy khác chỉ cần **Đăng nhập** bằng email. Đăng ký xong dùng được cả khi không có mạng; nếu lúc đăng ký không kết nối được máy chủ thì được dùng tạm 7 ngày.
    - **Trợ lý AI:** máy đã có Claude Code / ChatGPT Codex / Gemini CLI thì đã được nối sẵn. Chưa có thì bấm **Cài và kết nối** ở trợ lý muốn dùng (tải từ kho chính thức, khoảng 1-3 phút); Gemini cần dán API key miễn phí.
@@ -19,9 +25,16 @@ Sau khi kết nối, bạn chỉ cần trò chuyện với trợ lý AI và nó 
    - Gõ yêu cầu bằng tiếng Việt, ví dụ *"Bản vẽ đang mở có những layer nào?"*.
 4. Mở lại trang Thiết lập bất cứ lúc nào: nút **Thiết lập** trên ribbon (lệnh `STEVECAD`) hoặc menu **⋯ → Thiết lập** trong khung chat.
 
-Cửa sổ **Steve AI Connect** cũ vẫn còn trong menu Start (và link *Tùy chọn nâng cao* ở cuối trang Thiết lập) cho người quen tay: tự chọn từng cặp CAD ⇄ trợ lý, kiểm tra, ngắt kết nối, xem nhật ký, gỡ cài đặt.
+### Cửa sổ Steve AI Connect (Start menu)
 
-Câu hỏi để thử (ZWCAD, AutoCAD):
+Trang **Bắt đầu** chỉ có 2 bước:
+
+1. **Kết nối** (làm một lần): tích phần mềm cần dùng với AI (ZWCAD, AutoCAD, ADSCivil, Revit, Word / Excel / PowerPoint), xem trợ lý AI có trên máy, bấm **Kết nối**. Muốn thêm phần mềm khác thì quay lại đây tích thêm.
+2. **Mở trợ lý:** mở ZWCAD / AutoCAD và bản vẽ như mọi khi, chọn trợ lý (Claude Code, ChatGPT, Gemini CLI), chọn kèm một skill nếu muốn, bấm **Mở Steve AI** rồi gõ yêu cầu.
+
+Thẻ **Công cụ & Skill** liệt kê mọi tool và skill, có ô tìm kiếm. Link *Mở phần nâng cao* (và *Tùy chọn nâng cao* ở cuối trang Thiết lập trong khung chat) dành cho người quen tay: tự chọn từng cặp phần mềm ⇄ trợ lý, kiểm tra, ngắt kết nối, xem nhật ký, gỡ cài đặt.
+
+### Câu hỏi để thử (ZWCAD, AutoCAD)
 
 | Mục đích | Câu hỏi |
 |---|---|
@@ -38,9 +51,9 @@ Câu hỏi để thử (ZWCAD, AutoCAD):
 
 ### Revit và Office
 
-- **Revit** (từ v1.11): add-in Steve AI chạy trong Revit 2024–2027. Trợ lý AI đọc mô hình, bóc khối lượng, sửa tham số, xuất IFC. Revit chưa có khung chat bên trong, nên dùng Claude Code hoặc Codex chạy ngoài Revit. Lần đầu mở Revit, chọn **Always Load** cho add-in.
-- **Office** (từ v1.12): trợ lý AI đọc, tạo và sửa file Word, Excel, PowerPoint. Không cần cài Microsoft Office. AI chỉ làm việc trong các thư mục Tài liệu, Desktop, Downloads, OneDrive và thư mục bạn tự chọn qua hộp thoại. Mỗi lần sửa đều có bản sao lưu. Chi tiết: [CAD/Office/README.md](CAD/Office/README.md).
-- Ở bước 1 của cửa sổ **Steve AI Connect** (hoặc màn chọn khi chạy Setup), tích phần mềm cần dùng với AI. Chỉ phần mềm được tích mới được kết nối.
+- **Revit** (từ v1.11, bản thử): add-in Steve AI chạy trong Revit 2024–2027, 38 tool. Trợ lý AI đọc phần tử, tham số, phòng, bảng thống kê; bóc khối lượng; vẽ tường, sàn, đặt family; sửa tham số hàng loạt; xuất IFC. Mỗi lần sửa là một bước Ctrl+Z. Revit chưa có khung chat bên trong, nên dùng Claude Code hoặc Codex chạy ngoài Revit. Lần đầu mở Revit, chọn **Always Load** cho add-in.
+- **Office** (từ v1.12, bản thử): 26 tool, trợ lý AI đọc (cả PDF), tạo và sửa file Word, Excel, PowerPoint. Không cần cài Microsoft Office. AI chỉ làm việc trong các thư mục Tài liệu, Desktop, Downloads, OneDrive và thư mục bạn tự chọn qua hộp thoại. Mỗi lần sửa đều có bản sao lưu. Chi tiết: [CAD/Office/README.md](CAD/Office/README.md).
+- Ở bước 1 của cửa sổ **Steve AI Connect** (hoặc màn chọn khi chạy Setup), tích phần mềm cần dùng với AI. Chỉ phần mềm được tích mới được kết nối, máy mới không tích sẵn ô nào.
 
 | Mục đích | Câu hỏi |
 |---|---|
@@ -58,15 +71,17 @@ Khởi động lại máy cũng không mất kết nối. Từ v1.10 không còn
 
 > File exe chưa có chữ ký số nên Windows SmartScreen có thể cảnh báo "Windows protected your PC": bấm **More info → Run anyway** (Thông tin thêm → Vẫn chạy).
 
-## Phần mềm CAD hỗ trợ
+## Phần mềm hỗ trợ
 
 | CAD | MCP server | Yêu cầu | Chi tiết |
 |---|---|---|---|
 | **ZWCAD** | **Steve CAD MCP** (viết riêng, [server/](server)), 76 tool | ZWCAD 2020+; Python tự cài nếu thiếu | [CAD/ZWCAD](CAD/ZWCAD) |
 | **AutoCAD** | **Steve CAD MCP**, cùng 76 tool | AutoCAD 2018+ (bản đầy đủ, không phải LT) | [CAD/AutoCAD](CAD/AutoCAD) |
 | **ADSCivil** | `AdsMcpServer.exe` có sẵn trong ADSCivil 2027, khoảng 290 tool nghiệp vụ | ADSCivil NW 2027 For ZWCAD 2026 | [CAD/ADSCivil](CAD/ADSCivil) |
+| **Revit** (bản thử) | add-in Steve AI ([revit/](revit)) + server `revit`, 38 tool | Revit 2024–2027 | [CAD/Revit](CAD/Revit) |
+| **Word, Excel, PowerPoint** (bản thử) | server `office` ([server/stevecad/office.py](server/stevecad/office.py)), 26 tool | Không cần cài Microsoft Office | [CAD/Office](CAD/Office) |
 
-Máy có phần mềm nào thì ô đó mới bật. Nối nhiều CAD cùng lúc được: mỗi CAD là một server riêng (`zwcad`, `autocad`, `adscivil`).
+Máy có phần mềm nào thì ô đó mới bật. Nối nhiều phần mềm cùng lúc được: mỗi phần mềm là một server riêng (`zwcad`, `autocad`, `adscivil`, `revit`, `office`).
 
 **Steve CAD MCP (ZWCAD, AutoCAD) có gì:**
 
@@ -109,7 +124,8 @@ ChatGPT bản web không dùng được vì chỉ nhận MCP server từ xa qua 
 
 ## Công cụ làm gì trên máy
 
-- **ZWCAD, AutoCAD:** chép Steve CAD MCP vào `%LOCALAPPDATA%\SteveCADConnect\server` và tạo môi trường Python riêng (thư viện `mcp`, `pywin32`, `pillow`, `ezdxf`, `openpyxl`). Server chỉ nói chuyện với CAD qua COM, không gửi dữ liệu ra ngoài.
+- **ZWCAD, AutoCAD, Revit, Office:** chép Steve CAD MCP vào `%LOCALAPPDATA%\SteveCADConnect\server` và tạo môi trường Python riêng (thư viện `mcp`, `pywin32`, `pillow`, `ezdxf`, `pdfminer.six`, `pypdfium2`, `openpyxl`, `XlsxWriter`, `python-docx`, `python-pptx`). Server chỉ nói chuyện với phần mềm trên máy (COM, add-in Revit), không gửi dữ liệu ra ngoài.
+- **Python:** bản **Full** cài Python 3.12 đi kèm (bộ cài chính thức của python.org, kiểm chữ ký) và thư viện có sẵn, không tải gì. Bản thường dùng Python 3.10+ có trên máy; chưa có thì cài qua winget, máy không có winget thì tải bộ cài chính thức từ python.org. Lỗi cài thư viện được ghi ở `%LOCALAPPDATA%\SteveCADConnect\pip.log`.
 - **Cho AI chạy script (tuỳ chọn, mặc định tắt):** ô *"cho AI chạy script Python"* bật tool `run_script` để AI xử lý hàng loạt. AI sẽ tự chạy mã trên máy, nên chỉ bật khi cần.
 - **Đăng ký server** vào cấu hình của từng trợ lý AI đã chọn. Mọi file cấu hình được sao lưu trước khi sửa (`*.bak-<thời gian>`).
 - **Tạo thư mục làm việc** `%USERPROFILE%\Steve-CAD-AI` với lời dặn cho AI (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`): luôn đọc bản vẽ thật bằng tool, hỏi trước khi xóa, lưu hoặc đóng bản vẽ.
@@ -146,6 +162,8 @@ Cài bằng `-Connect` không cần đăng ký ngay: máy được dùng tạm 7
 
 | Hiện tượng | Cách xử lý |
 |---|---|
+| Cài báo *"Cài thư viện Python thất bại"* hoặc *"Không cài được Python tự động"* | Máy chặn Internet tới kho thư viện Python (tường lửa, proxy). Cài lại bằng bản **`Steve-AI-Connect-Full-*.exe`**. Vẫn lỗi thì gửi ảnh hộp thoại và file `%LOCALAPPDATA%\SteveCADConnect\pip.log` cho hỗ trợ |
+| Cài xong báo *"Chưa có phần mềm nào được chọn"* | Chạy lại file cài và tích ít nhất một phần mềm ở màn đầu tiên. Từ v1.12.0 lỗi Python không còn gây ra thông báo này |
 | AI trả lời "không xem được màn hình", không thấy dòng gọi tool (`zwcad/...`, `adscivil/...`) | Thoát hẳn trợ lý AI rồi mở lại, mở cuộc trò chuyện mới. Codex: mở thư mục `Steve-CAD-AI`. Log lỗi Codex nằm ở `%USERPROFILE%\.codex\logs_2.sqlite` |
 | Gemini: `IneligibleTierError` | Dùng API key, không đăng nhập Google |
 | Gemini: server bị `Disabled` | Mở Gemini bằng nút **Mở Steve AI** (mở trong thư mục đã đánh dấu tin cậy) |
@@ -162,15 +180,17 @@ Cài bằng `-Connect` không cần đăng ký ngay: máy được dùng tạm 7
 Steve AI Connect.cmd    bấm đúp để mở công cụ
 Uninstall.cmd               gỡ toàn bộ
 LICENSE, NOTICE             giấy phép Apache 2.0 và thông tin ghi nguồn
-app/                        SteveCADConnect.ps1 (dòng lệnh), gui.ps1 (giao diện), core.ps1, SteveAI.ps1 (mở cửa sổ AI), cadmenu.ps1 (tab ribbon)
+app/                        SteveCADConnect.ps1 (dòng lệnh), gui.ps1 (giao diện), core.ps1, SteveAI.ps1 (mở cửa sổ AI), cadmenu.ps1 (tab ribbon), revit.ps1
 CAD/ZWCAD/                  lời dặn AI cho ZWCAD
 CAD/AutoCAD/                lời dặn AI cho AutoCAD
-server/                     Steve CAD MCP (ZWCAD, AutoCAD)
+CAD/Revit/, CAD/Office/     lời dặn AI cho Revit và Word / Excel / PowerPoint
+server/                     Steve CAD MCP (ZWCAD, AutoCAD), revit.py, office.py
+revit/                      add-in Steve AI cho Revit (C#)
 CAD/ADSCivil/               lời dặn AI, tự nạp ADSCivil 2026 (ads-ai-autoload.lsp, install-2026-autoload.ps1)
 templates/                  lời dặn chung, SteveAI.lsp (lệnh AI, STEVEAI trong CAD), launcher Gemini
 chat/                       khung chat (SteveAIChat.exe) và plugin gắn vào ZWCAD (SteveAIPanel)
 register/                   máy chủ đăng ký (Google Apps Script) và cách cài
-build/                      build-exe.ps1 + SteveCADSetup.cs: đóng gói thành dist\Steve-AI-Connect-Setup-<version>.exe
+build/                      build-exe.ps1 + SteveCADSetup.cs: đóng gói thành dist\Steve-AI-Connect-Setup-<version>.exe (-Full: dist\Steve-AI-Connect-Full-<version>.exe)
 ```
 
 ## Liên hệ
@@ -191,7 +211,7 @@ Dựa trên Steve AI Connect của Steve Tran - https://github.com/steve-trantn/
 
 Trong công cụ cũng có sẵn: **⚙ Tùy chọn nâng cao → Giới thiệu & ghi nguồn → Chép thông tin ghi nguồn**. Trích dẫn trong tài liệu, báo cáo: dùng nút **Cite this repository** ở trang GitHub (file [CITATION.cff](CITATION.cff)).
 
-ZWCAD, AutoCAD, ADSCivil, Claude, ChatGPT và Gemini là thương hiệu của các chủ sở hữu tương ứng. Repo không chứa file nào của các phần mềm đó (kể cả `AdsMcpServer.exe` của ADSCivil); công cụ dùng bản đã cài trên máy người dùng.
+ZWCAD, AutoCAD, Revit, ADSCivil, Microsoft Office (Word, Excel, PowerPoint), Claude, ChatGPT và Gemini là thương hiệu của các chủ sở hữu tương ứng. Repo không chứa file nào của các phần mềm đó (kể cả `AdsMcpServer.exe` của ADSCivil); công cụ dùng bản đã cài trên máy người dùng.
 
 ## ☕ Ủng hộ
 
