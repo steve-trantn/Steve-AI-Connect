@@ -3,7 +3,10 @@ const host = window.chrome.webview, $ = id => document.getElementById(id);
 const post = m => host.postMessage(m);
 let size = +(localStorage.font || 13), running = false, client = '', skills = [], inPanel = false, tables = false, started = false, docName = '';
 const term = new Terminal({ fontFamily: 'Cascadia Mono, Consolas, monospace', fontSize: size, cursorBlink: true, scrollback: 8000,
-  theme: { background: '#0d1421', foreground: '#e6edf6', cursor: '#60a5fa', selectionBackground: '#2b4a7d' },
+  // the assistants print hints in dim grey (Antigravity: "? for shortcuts", account line): lighter grey and a minimum
+  // contrast so faint text stays readable on the dark panel
+  theme: { background: '#0d1421', foreground: '#e6edf6', cursor: '#60a5fa', selectionBackground: '#2b4a7d', brightBlack: '#9aa8bb' },
+  minimumContrastRatio: 4.5,
   linkHandler: { activate: (e, u) => post({ t: 'link', u }) } });
 const fit = new FitAddon.FitAddon();
 term.loadAddon(fit); term.open($('term')); fit.fit();

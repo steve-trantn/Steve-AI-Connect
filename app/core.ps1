@@ -339,7 +339,7 @@ function Find-Codex {
 
 # ---------- logos of the AI assistants ----------
 # Taken from the installed apps (their own exe icon), like the CAD logos; Gemini CLI is only a Node.js script
-# with no icon, so its official logo ships in app\logos\gemini.png. Returns a file path (exe or png) or $null.
+# with no icon, so its official logo ships in app\logos\gemini.png (Antigravity CLI: app\logos\antigravity.png). Returns a file path (exe or png) or $null.
 $script:AiIconCache = @{}
 function Get-AiIconSource([string]$client) {
   if ($script:AiIconCache.ContainsKey($client)) { return $script:AiIconCache[$client] }
@@ -363,7 +363,7 @@ function Get-AiIconSource([string]$client) {
       $f = if ($png -and (Test-Path $png)) { $png } elseif ($p -and (Test-Path (Join-Path $p.InstallLocation 'app\ChatGPT.exe'))) { Join-Path $p.InstallLocation 'app\ChatGPT.exe' } else { Find-Codex }
     }
     'gemini'     { $f = Join-Path $PSScriptRoot 'logos\gemini.png' }
-    'antigravity' { $f = Find-Exe 'agy' }
+    'antigravity' { $f = Join-Path $PSScriptRoot 'logos\antigravity.png' }   # agy.exe has no icon: official logo (from Google's Antigravity app)
   }
   if ($f -and -not (Test-Path $f)) { $f = $null }
   $script:AiIconCache[$client] = $f

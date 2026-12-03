@@ -9,7 +9,7 @@
 ;;   STEVEAI-CLAUDE / STEVEAI-CODEX / STEVEAI-ANTIGRAVITY
 ;;   STEVEAI-SKILL    chon mot skill roi mo AI chay skill do
 ;;   AI-<SKILL>       chay ngay mot skill, vi du AI-CONG-3D
-;;   TKBLOCK          thong ke block / doi tuong da chon -> bang CAD + Excel (khong can AI)
+;;   TKBLOCK          thong ke block / doi tuong (da chon hoac tat ca block) -> bang CAD + Excel (khong can AI)
 ;;   STEVECAD         mo Steve AI Connect (ket noi, danh sach tool)
 ;;   STEVEAI-SHARE / STEVEAI-FEATURE / STEVEAI-DIAG / STEVEAI-UPDATE / STEVEAI-OPTIONS   mo thang muc do trong Steve AI Connect
 ;;   Tab ribbon "Steve AI" (file SteveAI.cuix) duoc nap tu dong.
@@ -305,7 +305,7 @@
       (princ "\nSteve AI: chua co Python cua Steve AI. Mo Steve AI Connect, bam Ket noi lai."))
     ((setq out (getfiled "Luu file Excel thong ke"
                          (strcat (getvar "DWGPREFIX") (vl-filename-base (getvar "DWGNAME")) " - thong ke block.xlsx") "xlsx" 1))
-      (setq tmp (strcat (getenv "TEMP") "\\steveai-tkblock.txt"))
+      (setq tmp (strcat (vl-string-right-trim "\\/" (getvar "TEMPPREFIX")) "\\steveai-tkblock.txt"))
       (setq fso (vlax-create-object "Scripting.FileSystemObject"))
       (setq f (vlax-invoke fso 'CreateTextFile tmp :vlax-true :vlax-true))
       (foreach x rows (vlax-invoke f 'WriteLine (strcat (car x) "\t" (cadr x) "\t" (itoa (caddr x)))))
@@ -319,8 +319,16 @@
   (vl-load-com)
   (setq doc (vla-get-ActiveDocument (vlax-get-acad-object)))
   (defun *error* (m) (vl-catch-all-apply 'vla-EndUndoMark (list doc)) (if (not (wcmatch (strcase m) "*CANCEL*,*QUIT*,*BREAK*")) (princ (strcat "\nLoi: " m))) (princ))
-  (princ "\nChon cac block / doi tuong can thong ke (chon 1 hoac nhieu, Enter de xong):")
-  (if (not (setq ss (ssget)))
+  ;; objects picked before the command: count those. Otherwise: every block of the drawing, or pick (Enter)
+  (if (not (setq ss (cadr (ssgetfirst))))
+    (progn
+      (initget "Tatca Chon")
+      (if (= (getkword "\nThong ke [Tat ca block trong ban ve/Chon doi tuong] <Chon doi tuong>: ") "Tatca")
+        (if (not (setq ss (ssget "_X" '((0 . "INSERT"))))) (princ "\nBan ve khong co block nao."))
+        (progn
+          (princ "\nChon cac block / doi tuong can thong ke (chon 1 hoac nhieu, Enter de xong):")
+          (setq ss (ssget))))))
+  (if (not ss)
     (princ "\nChua chon doi tuong nao.")
     (progn
       (setq rows (steveai-tk-count ss))
