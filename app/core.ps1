@@ -27,10 +27,12 @@ $script:ServerDir = Join-Path $script:AppHome 'server'
 $script:Settings  = Join-Path $script:AppHome 'settings.json'
 
 $script:CadList    = @('zwcad', 'autocad', 'adscivil')
-$script:CadLabel   = @{ zwcad = 'ZWCAD'; autocad = 'AutoCAD'; adscivil = 'ADSCivil'; revit = 'Revit' }
+$script:CadLabel   = @{ zwcad = 'ZWCAD'; autocad = 'AutoCAD'; adscivil = 'ADSCivil'; revit = 'Revit'; office = 'Office' }
 # Revit has no panel or ribbon of ours inside it (only the MCP server + an add-in), so the window (gui.ps1) keeps CadList;
 # everything else (Setup, command line, workspace, uninstall) uses CadListAll.
-$script:CadListAll = @($script:CadList + 'revit')
+# office: Word / Excel / PowerPoint FILES (server\stevecad\office.py); needs no program, so it is always available,
+# but it is connected only when the person ticks it.
+$script:CadListAll = @($script:CadList + 'revit' + 'office')
 . (Join-Path $PSScriptRoot 'revit-lib.ps1')
 $script:ClientList = @('claude', 'claudecode', 'codex', 'gemini')
 $script:ClientLabel = @{ claude = 'Claude Desktop'; claudecode = 'Claude Code'; codex = 'ChatGPT (Codex)'; gemini = 'Gemini CLI' }
@@ -167,12 +169,22 @@ function Get-CadStatus {
                    info = $(if ($d27) { 'ADSCivil NW 2027' + $(if ($d26) { ' + 2026' } else { '' }) } elseif ($d26) { 'chỉ có 2026 - cần bản 2027' } else { 'chưa cài ADSCivil' }) }
   $rv = @(Get-RevitInstalls)
   $s.revit = @{ ok = [bool]$rv.Count; info = $(if ($rv.Count) { 'Revit ' + (($rv | ForEach-Object { $_.Year }) -join ', ') } else { 'chưa cài Revit' }) }
+  $s.office = @{ ok = $true; info = $(if (Get-OfficeExe 'WINWORD.EXE') { 'Word, Excel, PowerPoint' } else { 'file Word, Excel, PowerPoint' }) }
   return $s
 }
 
+# path of an Office program (App Paths), '' when Office is not installed
+function Get-OfficeExe([string]$exe) {
+  foreach ($h in 'HKLM', 'HKCU') {
+    $v = (Get-ItemProperty "$($h):\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\$exe" -ErrorAction SilentlyContinue).'(default)'
+    if ($v -and (Test-Path $v.Trim('"'))) { return $v.Trim('"') }
+  }
+  return ''
+}
 # ---------- start the CAD programs ----------
 function Get-CadProcess([string]$cad) {
   $n = @{ zwcad = 'ZWCAD'; adscivil = 'ZWCAD'; autocad = 'acad'; revit = 'Revit' }[$cad]
+  if (-not $n) { return @() }   # office: files, no program to watch
   return @(Get-Process $n -ErrorAction SilentlyContinue)
 }
 # ADSCivil runs inside ZWCAD.exe / acad.exe: a CAD process is ADSCivil when it has loaded ADSCivil modules (Ads.*).
@@ -240,6 +252,8 @@ function Get-CadLaunchers([string]$cad, [switch]$Refresh) {
     }
   } elseif ($cad -eq 'revit') {
     foreach ($i in Get-RevitInstalls) { & $add (Join-Path $i.Dir 'Revit.exe') '' "Revit $($i.Year)" $i.Year }
+  } elseif ($cad -eq 'office') {
+    # nothing to start: the assistant works on the files
   } else {
     $rx = @{ zwcad = '^ZWCAD (20\d\d)( .*)?$'; autocad = '^(AutoCAD|Civil 3D) (20\d\d)( .+)?$' }[$cad]
     $exeName = @{ zwcad = 'ZWCAD.exe'; autocad = 'acad.exe' }[$cad]
@@ -1222,10 +1236,11 @@ function Invoke-Setup([string[]]$Only = @()) {
   $cads = @($script:CadListAll | Where-Object { $st[$_].ok })
   # the customer ticked what to connect (Setup.exe); without a list (old command lines) it is every program found
   if ($Only.Count) { $cads = @($cads | Where-Object { $_ -in $Only }); if (-not $env:STEVECAD_DRYRUN) { Set-Setting 'CadChosen' $cads } }
+  else { $cads = @($cads | Where-Object { $_ -ne 'office' -or 'office' -in @(Get-Setting 'CadChosen' @()) }) }   # old command lines: Office only when chosen before
   $res = @{ cads = @(); clients = @(); errors = 0 }
   # found CADs are listed first: a later failure in the steps below must not make the window say there is no CAD
-  $res.cads = @(foreach ($c in $cads) { try { $l = Get-CadLauncher $c; if ($l) { @{ cad = $c; label = [string]$l.label; id = [string]$l.id } } } catch {} })
-  if (-not $cads) { Write-Log 'Máy chưa có ZWCAD, AutoCAD, ADSCivil hoặc Revit.' 'warn'; return $res }
+  $res.cads = @(foreach ($c in $cads) { if ($c -eq 'office') { @{ cad = 'office'; label = 'Office'; id = '' }; continue }; try { $l = Get-CadLauncher $c; if ($l) { @{ cad = $c; label = [string]$l.label; id = [string]$l.id } } } catch {} })
+  if (-not $cads) { Write-Log 'Chưa chọn phần mềm nào (hoặc máy chưa có ZWCAD, AutoCAD, ADSCivil, Revit).' 'warn'; return $res }
   $ks = Get-ClientStatus
   $clis = @($script:ClientList | Where-Object { $ks[$_].ok -and ($_ -ne 'gemini' -or (Test-GeminiKey)) })
   # the server also runs the tables in the panel (no assistant needed), and ADSCivil runs on ZWCAD
@@ -1243,8 +1258,8 @@ function Invoke-Setup([string[]]$Only = @()) {
   try { Repair-CadAddon } catch {}
   if (-not $env:STEVECAD_DRYRUN -and $null -eq (Get-Setting 'TrustAcad' $null) -and (Test-CadAddon 'autocad')) { Set-Setting 'TrustAcad' $true }
   if (-not $env:STEVECAD_DRYRUN) { try { [void](Update-RunningZwcad) } catch {} }
-  # each CAD with the version picked last time (else the first one found)
-  $res.cads = @(foreach ($c in $cads) { $l = Get-CadLauncher $c; if ($l) { @{ cad = $c; label = [string]$l.label; id = [string]$l.id } } })
+  # each CAD with the version picked last time (else the first one found); Office has nothing to open
+  $res.cads = @(foreach ($c in $cads) { if ($c -eq 'office') { @{ cad = 'office'; label = 'Office'; id = '' }; continue }; $l = Get-CadLauncher $c; if ($l) { @{ cad = $c; label = [string]$l.label; id = [string]$l.id } } })
   return $res
 }
 
@@ -1341,15 +1356,18 @@ function Invoke-Test([string[]]$Cads) {
       $spec = Get-ServerSpec $c
       if (-not (Test-Path $spec.command) -or ($spec.args -and -not (Test-Path $spec.args[0]))) { Write-Log "[$($script:CadLabel[$c])] chưa cài - bấm Connect trước." 'warn'; continue }
       $proc = @{ zwcad = 'ZWCAD'; adscivil = 'ZWCAD'; autocad = 'acad'; revit = 'Revit' }[$c]
-      $running = [bool](Get-Process $proc -ErrorAction SilentlyContinue)
-      $call = if (-not $running) { '' } elseif ($c -eq 'adscivil') { 'get_drawing_info' } else { 'info' }
+      $running = ($c -eq 'office') -or [bool]$(if ($proc) { Get-Process $proc -ErrorAction SilentlyContinue })   # office: files, nothing to be running
+      $call = if (-not $running) { '' } elseif ($c -eq 'adscivil') { 'get_drawing_info' } elseif ($c -eq 'office') { 'office_info' } else { 'info' }
       $r = Test-McpServer $spec $call
       Write-Log "[$($script:CadLabel[$c])] server chạy, $($r.tools) tool." 'ok'
       if (-not $running) { Write-Log "  $($script:CadLabel[$c]) chưa mở - mở phần mềm và một bản vẽ để thử đọc bản vẽ." 'warn' }
       elseif ($c -eq 'adscivil') { Write-Log ("  " + ($r.text -replace '\s+', ' ').Substring(0, [Math]::Min(220, ($r.text -replace '\s+', ' ').Length))) }
       else {
         try { $j = $r.text | ConvertFrom-Json } catch { $j = $null }
-        if ($c -eq 'revit') {
+        if ($c -eq 'office') {
+          if ($j -and $j.allowed_folders) { Write-Log "  Thư mục được phép: $(@($j.allowed_folders) -join '; ')" 'ok' } else { Write-Log "  $($r.text)" 'warn' }
+        }
+        elseif ($c -eq 'revit') {
           if ($j -and $j.document) { Write-Log "  Đọc được dự án $($j.document) (Revit $($j.revit))." 'ok' }
           else { Write-Log "  Chưa đọc được dự án: $($r.text)" 'warn' }
         }

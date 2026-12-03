@@ -39,6 +39,9 @@ try {
   & powershell -NoProfile -ExecutionPolicy Bypass -STA -File "$copy\tests\notify.ps1" $copy; if ($LASTEXITCODE) { $fail++ }
   & $py -X utf8 "$copy\tests\tdtn.py" $copy; if ($LASTEXITCODE) { $fail++ }
   if (Test-Path $vpy) { & $vpy -X utf8 "$copy\tests\kcs.py" $copy; if ($LASTEXITCODE) { $fail++ } } else { Write-Host 'SKIP  kcs.py (server not installed)' }
+  # Office server: needs python-docx / python-pptx in the venv (installed by v1.12 or later)
+  $offOk = (Test-Path $vpy) -and ((Start-Process $vpy -ArgumentList '-c "import docx, pptx"' -NoNewWindow -Wait -PassThru).ExitCode -eq 0)
+  if ($offOk) { & $vpy -X utf8 "$copy\tests\office.py"; if ($LASTEXITCODE) { $fail++ } } else { Write-Host 'SKIP  office.py (venv without python-docx / python-pptx)' }
   # 2. the work behind the panels inside the CAD
   $env:USERPROFILE = $hm
   & $py -X utf8 "$copy\tests\ui.py" $copy "$hm\Steve-CAD-AI"; if ($LASTEXITCODE) { $fail++ }

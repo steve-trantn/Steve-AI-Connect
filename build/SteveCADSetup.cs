@@ -208,12 +208,14 @@ static class Program
         var h = new Label(); h.Font = new Font("Segoe UI Semibold", 13f); h.AutoSize = false; h.SetBounds(22, y, 460, 30);
         h.Text = ok ? "✓  Đã cài xong" : "Đã cài, có lỗi cần xem";
         h.ForeColor = ok ? Color.FromArgb(22, 128, 61) : Color.FromArgb(180, 83, 9); f.Controls.Add(h); y += 38;
-        string msg; bool hasRevit = false; foreach (var c0 in cads) if ((string)c0["cad"] == "revit") hasRevit = true;
+        string msg; bool hasRevit = false, hasOffice = false, hasCad = false;
+        foreach (var c0 in cads) { string k = (string)c0["cad"]; if (k == "revit") hasRevit = true; else if (k == "office") hasOffice = true; else hasCad = true; }
         if (cads.Count == 0) msg = "Chưa có phần mềm nào được chọn, hoặc máy chưa có ZWCAD, AutoCAD, ADSCivil, Revit. Chạy lại file cài này khi đã chọn phần mềm.";
-        else msg = "Mở CAD, sang tab Steve AI trên ribbon rồi bấm Steve AI (hoặc gõ lệnh AI).\n" +
+        else msg = (hasCad ? "Mở CAD, sang tab Steve AI trên ribbon rồi bấm Steve AI (hoặc gõ lệnh AI).\n" : "") +
                    (nAi > 0 ? "Lần đầu: đăng ký (miễn phí) ngay trong khung chat." : "Lần đầu: đăng ký (miễn phí) và chọn trợ lý AI cần cài, ngay trong khung chat.") +
-                   "\nCAD đang mở thì lưu bản vẽ, đóng hẳn rồi mở lại." +
-                   (hasRevit ? "\n\nRevit: chưa có khung chat trong Revit. Dùng Claude Code hoặc Codex bên ngoài; lần đầu mở Revit hãy chọn Always Load cho add-in Steve AI." : "");
+                   (hasCad ? "\nCAD đang mở thì lưu bản vẽ, đóng hẳn rồi mở lại." : "") +
+                   (hasRevit ? "\n\nRevit: chưa có khung chat trong Revit. Dùng Claude Code hoặc Codex bên ngoài; lần đầu mở Revit hãy chọn Always Load cho add-in Steve AI." : "") +
+                   (hasOffice ? "\n\nOffice: trong Claude Code hoặc Codex, nhờ AI đọc, tạo, sửa file Word, Excel, PowerPoint (thư mục Tài liệu, Desktop, Downloads; thư mục khác thì AI mở hộp thoại để bạn chọn)." : "");
         if (errs.Count > 0) msg += "\n\n⚠ " + string.Join("\n⚠ ", errs.GetRange(0, Math.Min(3, errs.Count)).ToArray()) + "\nCần hỗ trợ: " + Contact;
         var m = new Label(); m.Font = new Font("Segoe UI", 10f); m.AutoSize = false; m.Text = msg;
         int mh = TextRenderer.MeasureText(msg, m.Font, new Size(460, 0), TextFormatFlags.WordBreak).Height + 8;
@@ -221,6 +223,7 @@ static class Program
         foreach (var c in cads)
         {
             string cad = (string)c["cad"], label = (string)c["label"];
+            if (cad == "office") continue;   // files: nothing to open
             var b = new Button(); b.Text = "Mở " + label; b.Font = new Font("Segoe UI", 10f); b.SetBounds(22, y, 460, 36);
             b.FlatStyle = FlatStyle.Flat; b.BackColor = Color.FromArgb(0, 104, 236); b.ForeColor = Color.White; b.FlatAppearance.BorderSize = 0;
             b.Click += delegate

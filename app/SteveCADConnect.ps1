@@ -56,7 +56,7 @@ if ($Connect -or $Disconnect -or $Test -or $Uninstall -or $Launch -or $ListVersi
     if ($col) { Write-Host $m -ForegroundColor $col } else { Write-Host $m }
   }
   $cs = Get-CadStatus; $ks = Get-ClientStatus
-  if (-not $Cad)    { $Cad    = @($script:CadListAll | Where-Object { $cs[$_].ok }) }
+  if (-not $Cad)    { $Cad    = @($script:CadListAll | Where-Object { $cs[$_].ok -and $_ -ne 'office' }) }   # Office only when named: -Cad office
   if (-not $Client) { $Client = @($script:ClientList | Where-Object { $ks[$_].ok }) }
   $Cad = @($Cad -split ',' | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ })
   $Client = @($Client -split ',' | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ })

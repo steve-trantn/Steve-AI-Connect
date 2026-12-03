@@ -14,7 +14,7 @@ Any copy, modified version or derivative work MUST keep this NOTICE file and
 credit: "Based on Steve AI Connect by Steve Tran
 (https://github.com/steve-trantn/Steve-AI-Connect)".
 
-ZWCAD, AutoCAD, ADSCivil, Claude, ChatGPT/Codex and Gemini are trademarks of
+ZWCAD, AutoCAD, ADSCivil, Revit, Microsoft Office (Word, Excel, PowerPoint), Claude, ChatGPT/Codex and Gemini are trademarks of
 their respective owners. This repository contains no program files of those products;
 the tool uses the copies installed on the user's computer. The product logos
 shown in the tool are read from those installed programs, except the Gemini
@@ -23,3 +23,7 @@ show that the tool works with Gemini.
 
 The chat window includes xterm.js (MIT, chat/web/vendor) and the Microsoft Edge WebView2 SDK
 (license: LICENSE-WebView2.txt, next to the program).
+
+The Office server (server/stevecad/office.py) is our own code. It uses python-docx and python-pptx (MIT),
+openpyxl (MIT), lxml (BSD) and XlsxWriter (BSD), installed from PyPI; the Setup for new customers carries their
+unchanged wheels and the official Python installer (PSF License) in offline\.

@@ -69,6 +69,7 @@ $Url = @{ claude = 'https://claude.ai/download'; claudecode = 'https://claude.co
 $Badge = @{
   zwcad = @('ZW', (Rgb 0 120 200), [Drawing.Color]::White); autocad = @('A', (Rgb 196 40 48), [Drawing.Color]::White)
   adscivil = @('ADS', (Rgb 255 196 0), (Rgb 17 24 39)); revit = @('R', (Rgb 0 96 168), [Drawing.Color]::White)
+  office = @('O', (Rgb 216 59 1), [Drawing.Color]::White)
   claude = @('C', (Rgb 204 120 92), [Drawing.Color]::White); claudecode = @('CC', (Rgb 204 120 92), [Drawing.Color]::White)
   codex = @('GPT', (Rgb 16 163 127), [Drawing.Color]::White); gemini = @('G', (Rgb 66 133 244), [Drawing.Color]::White)
 }
@@ -416,9 +417,9 @@ function Show-Step([int]$n) {
 $s1 = $stepPg[1]
 Add-StepTitle $s1 'Steve AI MCP Connect' 'Tích phần mềm cần dùng với AI rồi bấm “Kết nối”. Chỉ cần làm một lần; muốn thêm phần mềm khác thì quay lại đây.'
 function New-ListCard($p, $title, $x, $keys, $labels, [switch]$Check) {
-  $cd = New-Card $p $x 74 360 158
+  $cd = New-Card $p $x 74 360 166
   $cap = Put (New-Label $title.ToUpper() $Fnt.cap $Pal.muted) 14 10 330 18; $cd.inner.Controls.Add($cap)
-  $rows = @{}; $y = 34
+  $rows = @{}; $y = 32
   foreach ($k2 in $keys) {
     $dx = 0; $cb = $null
     if ($Check) {
@@ -428,33 +429,35 @@ function New-ListCard($p, $title, $x, $keys, $labels, [switch]$Check) {
     $pic = Put (New-Pic $null) (14 + $dx) $y 22 22
     $nm = Put (New-Label $labels[$k2] $Fnt.n $Pal.text) (44 + $dx) ($y + 1) ($(if ($Check) { 196 } else { 170 }) - $dx) 22
     $st = Put (New-Label '' $Fnt.s $Pal.faint) $(if ($Check) { 244 } else { 210 }) ($y + 3) $(if ($Check) { 102 } else { 136 }) 20; $st.TextAlign = 'TopRight'
-    $cd.inner.Controls.AddRange(@($pic, $nm, $st)); $rows[$k2] = @{ pic = $pic; nm = $nm; st = $st; cb = $cb }; $y += 30
+    $cd.inner.Controls.AddRange(@($pic, $nm, $st)); $rows[$k2] = @{ pic = $pic; nm = $nm; st = $st; cb = $cb }; $y += 26
   }
   return $rows
 }
 $s1Cad = New-ListCard $s1 'Phần mềm trên máy' 14 $script:CadListAll $script:CadLabel -Check
 # Revit has no tile on the advanced page: its state comes straight from the core
-$script:RevitSt = (Get-CadStatus).revit; $script:S1Init = $false
+# Revit and Office have no tile on the advanced page: their state comes straight from the core
+$script:ExtraSt = Get-CadStatus; $script:S1Init = $false
 $s1Ai = New-ListCard $s1 'Trợ lý AI trên máy' 386 $script:ClientList $script:ClientLabel
-$bAuto = Put (New-Button '⚡  Kết nối' 'primary') 14 248 280 48; $bAuto.Font = $Fnt.big
+$bAuto = Put (New-Button '⚡  Kết nối' 'primary') 14 256 280 48; $bAuto.Font = $Fnt.big
 $tip.SetToolTip($bAuto, 'Nối các phần mềm đã tích với các trợ lý AI có trên máy')
-$autoInfo = Put (New-Label '' $Fnt.s $Pal.muted) 308 248 438 48
+$autoInfo = Put (New-Label '' $Fnt.s $Pal.muted) 308 256 438 48
 # no assistant that can work inside the CAD: choose one, the button installs and connects it
-$instCb = Put (New-Combo) 308 272 438 28; $instCb.Visible = $false
+$instCb = Put (New-Combo) 308 280 438 28; $instCb.Visible = $false
 $script:InstallIds = 'claudecode', 'codex', 'gemini'
 foreach ($t in 'Claude Code (khuyên dùng) - cần tài khoản Claude trả phí', 'ChatGPT Codex - cần tài khoản ChatGPT', 'Gemini CLI - cần API key Google (có mức miễn phí)') { [void]$instCb.Items.Add($t) }
 $instCb.SelectedIndex = 0
 $tip.SetToolTip($instCb, 'Công cụ tải từ kho chính thức của nhà phát hành. Đăng nhập tài khoản ở lần mở đầu tiên.')
-$prog = Put (New-Object Windows.Forms.ProgressBar) 14 302 280 6; $prog.Style = 'Marquee'; $prog.MarqueeAnimationSpeed = 30; $prog.Visible = $false
-$advLink = Put (New-Link 'Muốn tự chọn từng phần mềm, kiểm tra hay xem nhật ký? Mở phần nâng cao' $Fnt.s $Pal.accent) 14 314 500 18
+$prog = Put (New-Object Windows.Forms.ProgressBar) 14 310 280 6; $prog.Style = 'Marquee'; $prog.MarqueeAnimationSpeed = 30; $prog.Visible = $false
+$advLink = Put (New-Link 'Muốn tự chọn từng phần mềm, kiểm tra hay xem nhật ký? Mở phần nâng cao' $Fnt.s $Pal.accent) 14 322 500 18
 $advLink.add_LinkClicked({ Show-Page 'conn' })
 $s1.Controls.AddRange(@($bAuto, $autoInfo, $instCb, $prog, $advLink))
 
 # state of one program in the step 1 list: @{ ok; conn; sub }
 function Get-S1Cad([string]$c) {
-  if ($c -eq 'revit') {
-    $conn = [bool]@($script:ClientList | Where-Object { @($script:Conn[$_]) -contains 'revit' }).Count
-    return @{ ok = [bool]$script:RevitSt.ok; conn = $conn; sub = $(if ($script:RevitSt.ok) { $script:RevitSt.info } else { '' }) }
+  if ($c -in 'revit', 'office') {
+    $x = $script:ExtraSt[$c]
+    $conn = [bool]@($script:ClientList | Where-Object { @($script:Conn[$_]) -contains $c }).Count
+    return @{ ok = [bool]$x.ok; conn = $conn; sub = $(if ($c -eq 'office') { 'Word, Excel, PowerPoint' } elseif ($x.ok) { $x.info } else { '' }) }
   }
   $t = $cadTile[$c]; return @{ ok = [bool]$t.ok; conn = [bool]$t.conn; sub = $(if ($t.ok -and $t.sub.Text -and $t.sub.Text -notlike '⚠*') { $t.sub.Text } else { '' }) }
 }
@@ -476,7 +479,7 @@ function Update-Step1 {
   }
   foreach ($c in $script:CadListAll) {
     $r = $s1Cad[$c]; $t = Get-S1Cad $c
-    if (-not $r.pic.Image) { $r.pic.Image = Get-ProgramImage $(if ($c -ne 'revit' -and $cadLaunch[$c].list.Count) { $cadLaunch[$c].list[0].file } elseif ($c -eq 'revit') { @(Get-CadLaunchers 'revit')[0].file }) $c 22 }
+    if (-not $r.pic.Image) { $r.pic.Image = Get-ProgramImage $(if ($c -ne 'revit' -and $cadLaunch[$c].list.Count) { $cadLaunch[$c].list[0].file } elseif ($c -eq 'revit') { @(Get-CadLaunchers 'revit')[0].file } elseif ($c -eq 'office') { Get-OfficeExe 'WINWORD.EXE' }) $c 22 }
     $r.nm.Text = $(if ($t.sub) { $t.sub } else { $script:CadLabel[$c] }); $r.cb.Enabled = $t.ok
     if (-not $t.ok) { $r.st.Text = 'chưa cài'; $r.st.ForeColor = $Pal.faint; $r.nm.ForeColor = $Pal.faint }
     elseif ($t.conn) { $r.st.Text = '✓  đã kết nối'; $r.st.ForeColor = $Pal.green; $r.nm.ForeColor = $Pal.text }
@@ -492,8 +495,8 @@ function Update-Step1 {
   }
   $pick = Get-AutoPick
   $instCb.Visible = [bool]($pick.cads -and $pick.install); $autoInfo.Height = S $(if ($instCb.Visible) { 22 } else { 48 })
-  $anyOk = [bool]@($script:CadListAll | Where-Object { (Get-S1Cad $_).ok }).Count
-  if (-not $anyOk) { $bAuto.Enabled = $false; $autoInfo.Text = '⚠  Máy chưa có ZWCAD, AutoCAD, ADSCivil hoặc Revit.'; $autoInfo.ForeColor = $Pal.warn }
+  $anyCad = [bool]@($script:CadListAll | Where-Object { $_ -ne 'office' -and (Get-S1Cad $_).ok }).Count
+  if (-not $pick.cads -and -not $anyCad) { $bAuto.Enabled = $false; $autoInfo.Text = '⚠  Máy chưa có ZWCAD, AutoCAD, ADSCivil hoặc Revit. Vẫn tích được Office để làm việc với file Word, Excel, PowerPoint.'; $autoInfo.ForeColor = $Pal.warn }
   elseif (-not $pick.cads) { $bAuto.Enabled = $false; $bAuto.Text = '⚡  Kết nối'; Set-ButtonLook $bAuto 'primary'; $autoInfo.Text = '←  Tích phần mềm cần dùng với AI ở danh sách bên trái.'; $autoInfo.ForeColor = $Pal.accent }
   elseif ($pick.install) {
     $bAuto.Enabled = -not $script:Busy; $bAuto.Text = '⚡  Cài trợ lý và kết nối'; Set-ButtonLook $bAuto 'primary'

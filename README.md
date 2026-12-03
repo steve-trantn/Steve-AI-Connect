@@ -10,7 +10,7 @@ Sau khi kết nối, bạn chỉ cần trò chuyện với trợ lý AI và nó 
 
 ## Dùng thế nào
 
-1. **Tải về:** vào trang [**Releases**](https://github.com/steve-trantn/Steve-AI-Connect/releases/latest), tải file **`Steve-AI-Connect-Setup-*.exe`** (một file duy nhất, có thể gửi qua Zalo, email, USB).
+1. **Tải về:** vào trang [**Releases**](https://github.com/steve-trantn/Steve-AI-Connect/releases/latest), tải file **`Steve-AI-Connect-Full-*.exe`** khi cài máy mới (đã có sẵn thư viện và Python, cài nhanh, không cần Internet cho phần này) hoặc **`Steve-AI-Connect-Setup-*.exe`** (nhẹ, tải thư viện khi cài) (một file duy nhất, có thể gửi qua Zalo, email, USB).
 2. **Bấm đúp file exe.** Từ v1.10 file cài tự làm hết, không mở thêm ứng dụng nào: chép chương trình (không cần quyền admin), chuẩn bị Python, nạp tab **Steve AI** vào mọi ZWCAD / AutoCAD / ADSCivil có trên máy, nối với các trợ lý AI đã có. Cài xong có nút **Mở ZWCAD / AutoCAD…** để mở luôn.
 3. **Trong CAD:** sang tab **Steve AI** trên ribbon, bấm **Steve AI** (hoặc gõ `AI`). Lần đầu, khung chat tự mở trang **Thiết lập**:
    - **Đăng ký một lần** (miễn phí): nhập email, họ và tên, SĐT, nhận mã 6 số qua email rồi xác nhận. Máy khác chỉ cần **Đăng nhập** bằng email. Đăng ký xong dùng được cả khi không có mạng; nếu lúc đăng ký không kết nối được máy chủ thì được dùng tạm 7 ngày.
@@ -35,6 +35,18 @@ Câu hỏi để thử (ZWCAD, AutoCAD):
 | 3D | "Dựng cống 3D từ bản vẽ này: cao độ đáy đầu vào 3.31, đầu ra 3.25, tuyến cống hướng 30°." |
 | IFC | "Đặt cống về toạ độ X=..., Y=..., góc 30°, đặt layer theo tên cống và lý trình rồi xuất IFC 4.3." |
 | PDF | "Đọc bản vẽ cống trong D:\cong.pdf và dựng mô hình 3D." |
+
+### Revit và Office
+
+- **Revit** (từ v1.11): add-in Steve AI chạy trong Revit 2024–2027. Trợ lý AI đọc mô hình, bóc khối lượng, sửa tham số, xuất IFC. Revit chưa có khung chat bên trong, nên dùng Claude Code hoặc Codex chạy ngoài Revit. Lần đầu mở Revit, chọn **Always Load** cho add-in.
+- **Office** (từ v1.12): trợ lý AI đọc, tạo và sửa file Word, Excel, PowerPoint. Không cần cài Microsoft Office. AI chỉ làm việc trong các thư mục Tài liệu, Desktop, Downloads, OneDrive và thư mục bạn tự chọn qua hộp thoại. Mỗi lần sửa đều có bản sao lưu. Chi tiết: [CAD/Office/README.md](CAD/Office/README.md).
+- Ở bước 1 của cửa sổ **Steve AI Connect** (hoặc màn chọn khi chạy Setup), tích phần mềm cần dùng với AI. Chỉ phần mềm được tích mới được kết nối.
+
+| Mục đích | Câu hỏi |
+|---|---|
+| Excel | "Lập file Excel khối lượng từ các block đang đếm được, lưu vào Tài liệu." |
+| Word | "Điền mẫu biên bản D:\Mau\bien-ban.docx với tên dự án Cầu Rồng, lưu ra file mới." |
+| PowerPoint | "Làm 5 slide báo cáo tiến độ từ file Excel này, dùng mẫu của công ty." |
 
 Khởi động lại máy cũng không mất kết nối. Từ v1.10 không còn shortcut trên Desktop (shortcut cũ được gỡ); **Steve AI Connect** và **Steve AI** nằm trong Start menu.
 
