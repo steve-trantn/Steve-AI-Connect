@@ -41,7 +41,10 @@ if ($Setup) {
   $script:LogSink = { param($m, $lvl) if ($m -and $lvl -ne 'detail') { $out.WriteLine(($m -replace '\s+', ' ').Trim()) } }
   $code = 0; $res = @{ cads = @(); clients = @(); errors = 1 }
   try { $only = @($Cad -split ',' | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ }); $res = Invoke-Setup $only; if ($res.errors) { $code = 1 } }
-  catch { Write-Log "LỖI: $($_.Exception.Message)" 'error'; Add-ErrorLog 'setup' $_.Exception.Message $_.ScriptStackTrace; $code = 1 }
+  catch {
+    Write-Log "LỖI: $($_.Exception.Message)" 'error'; Add-ErrorLog 'setup' $_.Exception.Message $_.ScriptStackTrace; $code = 1
+    if ($script:SetupRes) { $res = $script:SetupRes; $res.errors++ }   # keep the programs found: the window must not say none was chosen
+  }
   $res.version = [string]$script:Version
   $out.WriteLine('@@DONE ' + ($res | ConvertTo-Json -Depth 5 -Compress))
   exit $code

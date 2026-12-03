@@ -106,6 +106,7 @@ function Invoke-Exe([string]$File, [string[]]$ArgList = @(), [switch]$Quiet) {
   $o = $p.StandardOutput.ReadToEndAsync(); $e = $p.StandardError.ReadToEndAsync()
   while (-not $p.HasExited) { Start-Sleep -Milliseconds 100; Invoke-UiPump }
   $p.WaitForExit()
+  $script:LastExeOut = $o.Result + "`n" + $e.Result
   if (-not $Quiet) {
     (($o.Result + "`n" + $e.Result) -split "`r?`n") | Where-Object { $_.Trim() } | ForEach-Object { Write-Log "      $_" 'detail' }
   }
@@ -442,8 +443,9 @@ function Find-Python([int]$Minor = 0) {
   foreach ($c in $cands) {
     try {
       $pre = @($c | Select-Object -Skip 1)
-      $v = & $c[0] @pre -c "import sys;print('%d.%d' % sys.version_info[:2])" 2>$null
-      if ($LASTEXITCODE -eq 0 -and "$v" -match '^3\.(\d+)$' -and [int]$Matches[1] -ge 10 -and ($Minor -eq 0 -or [int]$Matches[1] -eq $Minor)) { return , $c }
+      $v = & $c[0] @pre -c "import sys,struct;print('%d.%d-%d' % (sys.version_info[0], sys.version_info[1], struct.calcsize('P')*8))" 2>$null
+      # -Minor (the offline wheels): only a 64-bit Python of that version; a 32-bit 3.12 cannot use win_amd64 wheels
+      if ($LASTEXITCODE -eq 0 -and "$v" -match '^3\.(\d+)-(\d+)$' -and [int]$Matches[1] -ge 10 -and ($Minor -eq 0 -or ([int]$Matches[1] -eq $Minor -and $Matches[2] -eq '64'))) { return , $c }
     } catch {}
   }
   return $null
@@ -454,48 +456,77 @@ function Install-PythonEnv {
   $req = Join-Path $script:Root 'server\requirements.txt'
   $want = [IO.File]::ReadAllText($req).Trim()
   if ((Test-Path $script:VenvPy) -and (Test-Path $mark) -and ([IO.File]::ReadAllText($mark).Trim() -eq $want)) { return }
-  if (Test-Path $script:VenvPy) {
-    Write-Log "  Cập nhật thư viện Python..."
-    if ((Invoke-Exe $script:VenvPy @('-m', 'pip', 'install', '-q', '--disable-pip-version-check', '--no-compile', '-r', $req)) -ne 0) { throw "Cài thư viện Python thất bại (kiểm tra Internet)." }
-    Invoke-Compile; [IO.File]::WriteAllText($mark, $want, $script:Utf8); return
-  }
-  # offline\ (put in the Setup by build-exe.ps1): the wheels of every library for Python 3.12 and the official 3.12 installer.
-  # With them nothing is downloaded, which is the slowest part of a first install.
+  # offline\ (put in the Setup by build-exe.ps1): the wheels of every library for Python 3.12 (64-bit) and the official
+  # 3.12 installer. With them nothing is downloaded: the slowest part of a first install, and the one a firewall breaks.
   $wheels = Join-Path $script:Root 'offline\wheels'
   $haveWheels = (Test-Path $wheels) -and @(Get-ChildItem $wheels -Filter '*.whl').Count -gt 0
-  $py = $null
-  if ($haveWheels) {
-    $py = Find-Python 12
-    if (-not $py) { [void](Install-BundledPython); $py = Find-Python 12 }
-  }
-  if (-not $py) { $py = Find-Python }
-  if (-not $py) {
-    Write-Log "  Máy chưa có Python 3.10+ (cần cho ZWCAD/AutoCAD)." 'warn'
-    if (-not (Confirm-User "Cài Python 3.12 (miễn phí) ngay bây giờ?")) { throw "Cần Python để chạy MCP cho ZWCAD/AutoCAD." }
-    Write-Log "  Đang cài Python 3.12..."
-    if (Find-Exe 'winget') {
-      Invoke-Exe (Find-Exe 'winget') @('install', '--id', 'Python.Python.3.12', '-e', '--scope', 'user', '--accept-source-agreements', '--accept-package-agreements') | Out-Null
-      $py = Find-Python
+  $venv = Join-Path $script:AppHome 'venv'
+  # a venv left by an earlier (failed) install: keep it only when its Python runs; with the wheels it must be 3.12 64-bit,
+  # else it is made again from the 3.12 that Setup brings (a venv that cannot be removed is kept and updated online)
+  if (Test-Path $script:VenvPy) {
+    $vv = ''; try { $vv = "$(& $script:VenvPy -c "import sys,struct;print('%d.%d-%d' % (sys.version_info[0], sys.version_info[1], struct.calcsize('P')*8))" 2>$null)" } catch {}
+    if (-not $vv -or ($haveWheels -and $vv -ne '3.12-64')) {
+      # rename first: a venv in use (a running MCP server) cannot be renamed and stays whole; a half-deleted one would not
+      $old = "$venv.old-$([Guid]::NewGuid().ToString('N').Substring(0, 8))"
+      try {
+        Rename-Item $venv (Split-Path $old -Leaf) -ErrorAction Stop
+        Write-Log "  Môi trường Python cũ không dùng được ($(if ($vv) { $vv } else { 'hỏng' })): tạo lại."
+        Remove-Item $old -Recurse -Force -ErrorAction SilentlyContinue
+      } catch { Write-Log "  Môi trường Python cũ đang được dùng: giữ lại và cập nhật." 'detail' }
     }
-    # no winget (Windows 10 LTSC / Server, App Installer removed...) or winget failed: the official installer from python.org
-    if (-not $py -and (Install-PythonFromWeb)) { $py = Find-Python }
-    if (-not $py) { throw "Không cài được Python tự động. Cài Python 3.12 từ python.org (hoặc dùng bộ cài Full) rồi bấm Connect lại." }
   }
-  Write-Log "  Python: $($py -join ' ')"
-  Write-Log "  Tạo môi trường Python riêng và cài thư viện..."
-  $pre = @($py | Select-Object -Skip 1)
-  if ((Invoke-Exe $py[0] ($pre + @('-m', 'venv', (Join-Path $script:AppHome 'venv'))) -Quiet) -ne 0) { throw "Tạo môi trường Python thất bại." }
+  if (-not (Test-Path $script:VenvPy)) {
+    $py = $null
+    if ($haveWheels) {
+      $py = Find-Python 12
+      if (-not $py) { [void](Install-BundledPython); $py = Find-Python 12 }
+    }
+    if (-not $py) { $py = Find-Python }
+    if (-not $py) {
+      Write-Log "  Máy chưa có Python 3.10+ (cần cho ZWCAD/AutoCAD)." 'warn'
+      if (-not (Confirm-User "Cài Python 3.12 (miễn phí) ngay bây giờ?")) { throw "Cần Python để chạy MCP cho ZWCAD/AutoCAD." }
+      Write-Log "  Đang cài Python 3.12..."
+      if (Find-Exe 'winget') {
+        Invoke-Exe (Find-Exe 'winget') @('install', '--id', 'Python.Python.3.12', '-e', '--scope', 'user', '--accept-source-agreements', '--accept-package-agreements') | Out-Null
+        $py = Find-Python
+      }
+      # no winget (Windows 10 LTSC / Server, App Installer removed...) or winget failed: the official installer from python.org
+      if (-not $py -and (Install-PythonFromWeb)) { $py = Find-Python }
+      if (-not $py) { throw "Không cài được Python tự động. Cài Python 3.12 từ python.org (hoặc dùng bộ cài Full) rồi bấm Connect lại." }
+    }
+    Write-Log "  Python: $($py -join ' ')"
+    Write-Log "  Tạo môi trường Python riêng..."
+    $pre = @($py | Select-Object -Skip 1)
+    if ((Invoke-Exe $py[0] ($pre + @('-m', 'venv', $venv)) -Quiet) -ne 0) { throw "Tạo môi trường Python thất bại: $(Get-ExeReason)" }
+  } else { Write-Log "  Cập nhật thư viện Python..." }
+  Write-Log "  Cài thư viện Python..."
   $done = $false
   if ($haveWheels) {
     # --no-index: only the wheels in the Setup. Another Python version (no matching wheel) fails here and falls back to the Internet.
     $done = ((Invoke-Exe $script:VenvPy @('-m', 'pip', 'install', '-q', '--disable-pip-version-check', '--no-compile', '--no-index', '--find-links', $wheels, '-r', $req) -Quiet) -eq 0)
-    if (-not $done) { Write-Log "  Thư viện cài sẵn không dùng được, tải từ Internet..." 'warn' }
+    if (-not $done) { Save-PipLog 'offline'; Write-Log "  Thư viện cài sẵn không dùng được ($(Get-ExeReason)), tải từ Internet..." 'warn' }
   }
-  if (-not $done -and (Invoke-Exe $script:VenvPy @('-m', 'pip', 'install', '-q', '--disable-pip-version-check', '--no-compile', '-r', $req)) -ne 0) { throw "Cài thư viện Python thất bại (kiểm tra Internet)." }
+  if (-not $done -and (Invoke-Exe $script:VenvPy @('-m', 'pip', 'install', '-q', '--disable-pip-version-check', '--no-compile', '-r', $req) -Quiet) -ne 0) {
+    Save-PipLog 'online'
+    throw "Cài thư viện Python thất bại: $(Get-ExeReason). Máy cần Internet (hoặc dùng bộ cài Full). Chi tiết: $(Join-Path $script:AppHome 'pip.log')"
+  }
   Invoke-Compile
   [IO.File]::WriteAllText($mark, $want, $script:Utf8)
   # the offline copies are not needed any more (the next Setup brings them again)
   if ($done) { Remove-Item (Join-Path $script:Root 'offline') -Recurse -Force -ErrorAction SilentlyContinue }
+}
+# the line of the last program's output that says why it failed (pip: "ERROR: ..."), short enough for a message box
+function Get-ExeReason {
+  $l = @(([string]$script:LastExeOut) -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+  $r = @($l | Where-Object { $_ -match '^(ERROR|error):' } | Select-Object -Last 1)
+  if (-not $r) { $r = @($l | Select-Object -Last 1) }
+  $t = $(if ($r) { ($r[0] -replace '^(ERROR|error):\s*', '') } else { 'không rõ lý do' })
+  if ($t.Length -gt 160) { $t = $t.Substring(0, 157) + '…' }
+  return $t
+}
+# the whole pip output, for support (the Setup window shows only one line)
+function Save-PipLog([string]$what) {
+  try { [IO.File]::AppendAllText((Join-Path $script:AppHome 'pip.log'), "== $((Get-Date).ToString('yyyy-MM-dd HH:mm:ss')) pip $what`n$($script:LastExeOut)`n", $script:Utf8) } catch {}
 }
 # .pyc for the installed libraries on every processor core (pip --no-compile skipped them): 2-15 s instead of ~45 s,
 # and the first start of the MCP server stays fast. A failure only makes that first start slower.
@@ -523,7 +554,14 @@ function Install-PythonFromWeb {
 }
 function Install-PythonExe([string]$file, [string]$from) {
   $sig = Get-AuthenticodeSignature $file
-  if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Python Software Foundation') { Write-Log "  Bộ cài Python ($from) không qua kiểm tra chữ ký: bỏ qua." 'warn'; return $false }
+  $psf = $sig.SignerCertificate -and $sig.SignerCertificate.Subject -match 'O=Python Software Foundation'
+  if ($sig.Status -ne 'Valid' -or -not $psf) {
+    # old PCs without updated root certificates cannot finish the chain (UnknownError / NotTrusted): the exact file that
+    # build-exe.ps1 pinned (python.org 3.12.10 amd64) is still accepted; anything else is refused
+    $sha = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
+    if ($sha -ne '67b5635e80ea51072b87941312d00ec8927c4db9ba18938f7ad2d27b328b95fb') { Write-Log "  Bộ cài Python ($from) không qua kiểm tra chữ ký: bỏ qua." 'warn'; return $false }
+    Write-Log "  Chữ ký bộ cài Python chưa xác minh được trên máy này ($($sig.Status)), nhưng đúng mã SHA-256 của bản python.org: dùng." 'detail'
+  }
   Write-Log "  Đang cài Python 3.12 ($from, khoảng 1 phút)..."
   $rc = Invoke-Exe $file @('/quiet', 'InstallAllUsers=0', 'PrependPath=0', 'Include_launcher=0', 'Include_test=0', 'Include_doc=0', 'Include_tcltk=0', 'Include_pip=1', 'Shortcuts=0', 'AssociateFiles=0') -Quiet
   return ($rc -eq 0)
@@ -531,7 +569,9 @@ function Install-PythonExe([string]$file, [string]$from) {
 
 # Copies the Steve CAD MCP server (server\ of this tool) to %LOCALAPPDATA%\SteveCADConnect\server.
 function Install-Server {
-  Install-PythonEnv
+  # one try per run: after a failure the next CAD of the same Connect / Setup gets the same error at once (no second download)
+  if ($script:ServerError) { throw $script:ServerError }
+  try { Install-PythonEnv } catch { $script:ServerError = $_.Exception.Message; throw }
   $src = Join-Path $script:Root 'server'
   if ((Resolve-Path $src).Path.TrimEnd('\') -ne $script:ServerDir) {
     # running MCP servers keep this folder open: update in place, never delete the folder
@@ -1190,14 +1230,18 @@ function Invoke-Connect([string[]]$Cads, [string[]]$Clients, [bool]$Ads2026 = $f
   if (-not $Cads) { throw "Chưa chọn phần mềm CAD nào." }
   if (-not $Clients) { throw "Chưa chọn trợ lý AI nào." }
   Write-Log "== CONNECT: $(($Cads | ForEach-Object { $script:CadLabel[$_] }) -join ', ')  ->  $(($Clients | ForEach-Object { $script:ClientLabel[$_] }) -join ', ')" 'title'
-  $specs = @{}
+  if (-not $script:InSetup) { $script:ServerError = $null }   # a new click of Kết nối tries Python again
+  $specs = @{}; $ok = 0; $fail = 0
   foreach ($c in $Cads) {
     Write-Log "[$($script:CadLabel[$c])] chuẩn bị MCP server..."
-    if ($c -ne 'adscivil') { Install-Server }
+    # a Python failure is reported once and the rest goes on (assistant settings, CAD tab), never ends the whole Setup
+    if ($c -ne 'adscivil') {
+      $had = [bool]$script:ServerError
+      try { Install-Server } catch { if (-not $had) { Write-Log "  Lỗi: $($_.Exception.Message)" 'error' }; if (-not $had -or -not $script:InSetup) { $fail++ } }
+    }
     $specs[$c] = Get-ServerSpec $c
     if ($c -eq 'revit') { Install-RevitAddinStep }
   }
-  $ok = 0; $fail = 0
   foreach ($cl in $Clients) {
     Write-Log "[$($script:ClientLabel[$cl])]"
     try {
@@ -1247,6 +1291,7 @@ function Get-DetectedSoftware {
 }
 function Invoke-Setup([string[]]$Only = @()) {
   $script:NoAsk = $true; $script:ConfirmSink = { param($q) $true }   # running Setup.exe is the consent (e.g. Python from winget)
+  $script:InSetup = $true; $script:ServerError = $null
   Write-Log 'Đang chép chương trình…' 'title'
   Install-Self
   $st = Get-CadStatus
@@ -1257,6 +1302,7 @@ function Invoke-Setup([string[]]$Only = @()) {
   $res = @{ cads = @(); clients = @(); errors = 0 }
   # found CADs are listed first: a later failure in the steps below must not make the window say there is no CAD
   $res.cads = @(foreach ($c in $cads) { if ($c -eq 'office') { @{ cad = 'office'; label = 'Office'; id = '' }; continue }; try { $l = Get-CadLauncher $c; if ($l) { @{ cad = $c; label = [string]$l.label; id = [string]$l.id } } } catch {} })
+  $script:SetupRes = $res   # SteveCADConnect.ps1 -Setup reports these programs even if a later step throws
   if (-not $cads) { Write-Log 'Chưa chọn phần mềm nào (hoặc máy chưa có ZWCAD, AutoCAD, ADSCivil, Revit).' 'warn'; return $res }
   $ks = Get-ClientStatus
   $clis = @($script:ClientList | Where-Object { $ks[$_].ok -and ($_ -ne 'gemini' -or (Test-GeminiKey)) })
@@ -1276,7 +1322,7 @@ function Invoke-Setup([string[]]$Only = @()) {
   if (-not $env:STEVECAD_DRYRUN -and $null -eq (Get-Setting 'TrustAcad' $null) -and (Test-CadAddon 'autocad')) { Set-Setting 'TrustAcad' $true }
   if (-not $env:STEVECAD_DRYRUN) { try { [void](Update-RunningZwcad) } catch {} }
   # each CAD with the version picked last time (else the first one found); Office has nothing to open
-  $res.cads = @(foreach ($c in $cads) { if ($c -eq 'office') { @{ cad = 'office'; label = 'Office'; id = '' }; continue }; $l = Get-CadLauncher $c; if ($l) { @{ cad = $c; label = [string]$l.label; id = [string]$l.id } } })
+  $res.cads = @(foreach ($c in $cads) { if ($c -eq 'office') { @{ cad = 'office'; label = 'Office'; id = '' }; continue }; try { $l = Get-CadLauncher $c; if ($l) { @{ cad = $c; label = [string]$l.label; id = [string]$l.id } } } catch {} })
   return $res
 }
 
