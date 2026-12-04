@@ -33,7 +33,7 @@ def busy_retry(fn, *a, **k):
         try:
             return fn(*a, **k)
         except (pywintypes.com_error, AttributeError) as e:
-            # late binding turns a rejected GetIDsOfNames into AttributeError; the COM error is in __context__
+            # (Com.__getattr__ turns a name lookup the CAD rejected back into its com_error, see _getattr)
             ce = e if isinstance(e, pywintypes.com_error) else e.__context__
             busy = isinstance(ce, pywintypes.com_error) and ce.hresult in BUSY_CODES
             if busy and time.monotonic() < deadline:
@@ -43,6 +43,30 @@ def busy_retry(fn, *a, **k):
             if busy:
                 raise ce from None
             raise
+
+
+DISP_E_UNKNOWNNAME = -2147352570    # 0x80020006: the object really has no member of that name
+DISP_E_MEMBERNOTFOUND = -2147352573  # 0x80020003
+
+
+def _getattr(o, name):
+    """getattr on a late-bound object, keeping the CAD's real answer. pywin32 swallows the com_error of the
+    name lookup (GetIDsOfNames) and raises a bare AttributeError '<unknown>.Name' with no __context__, so a
+    CAD that was only busy looked like a missing member and was never retried (AutoCAD: most errors sent in).
+    Ask COM again: busy / disconnected come back as com_error (retried / reported as the CAD's state);
+    a member that really does not exist stays an AttributeError."""
+    try:
+        return getattr(o, name)
+    except AttributeError:
+        if name.startswith("_"):
+            raise
+        try:
+            o._oleobj_.GetIDsOfNames(name)
+        except pywintypes.com_error as ce:
+            if ce.hresult in (DISP_E_UNKNOWNNAME, DISP_E_MEMBERNOTFOUND):
+                raise AttributeError(name) from None
+            raise ce from None
+        return getattr(o, name)   # the CAD answers now: the member exists
 
 
 def _unwrap(v):
@@ -89,7 +113,7 @@ class Com:
         o = object.__getattribute__(self, "_o")
         if name == "_oleobj_":
             return o._oleobj_
-        v = busy_retry(getattr, o, name)
+        v = busy_retry(_getattr, o, name)
         if callable(v) and not isinstance(v, CDispatch):
             def call(*a, **k):
                 return _wrap(busy_retry(v, *(_unwrap(x) for x in a), **{n: _unwrap(x) for n, x in k.items()}))

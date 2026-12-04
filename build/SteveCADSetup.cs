@@ -9,6 +9,8 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Text;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
@@ -64,7 +66,7 @@ static class Program
             var found = Detect(ps, script, tool, out ais);
             splash.Hide();
             string aiPick = "";
-            List<string> picked = found.Count == 0 ? new List<string>() : PickSoftware(found, ais, out aiPick);
+            List<string> picked = found.Count == 0 ? new List<string>() : PickSoftware(found, ais, tool, out aiPick);
             if (found.Count > 0 && picked == null) return 0;   // cancelled
             splash.Show(); status.Text = "Đang cài đặt…"; Application.DoEvents();
             // v1.10: install without the tool's window. Progress shows here; registration and the assistant are chosen
@@ -136,70 +138,245 @@ static class Program
         return res;
     }
 
-    // the picker: one box per program found, none ticked; "Cài và kết nối" needs at least one. null = cancelled
-    static List<string> PickSoftware(List<Dictionary<string, object>> found, List<Dictionary<string, object>> ais, out string aiPick)
+    // the picker: one card per program found, none ticked; "Cài và kết nối" needs at least one. null = cancelled
+    // v1.13.2: assistants are cards too and several can be picked (Invoke-Setup installs every one of -Client a,b)
+    static List<string> PickSoftware(List<Dictionary<string, object>> found, List<Dictionary<string, object>> ais, string tool, out string aiPick)
     {
+        Func<List<string>> cads; Func<string> aiIds;
+        var f = BuildPicker(found, ais, tool, out cads, out aiIds);
         aiPick = "";
+        if (f.ShowDialog() != DialogResult.OK) return null;
+        aiPick = aiIds();
+        return cads();
+    }
+
+    static readonly Color Blue = Color.FromArgb(37, 99, 235), Ink = Color.FromArgb(17, 24, 39), Muted = Color.FromArgb(107, 114, 128),
+                          Line = Color.FromArgb(229, 231, 235), Navy = Color.FromArgb(15, 23, 42), Gold = Color.FromArgb(255, 196, 0);
+
+    // badge (short text, colour) per program and assistant: plain shapes, not the vendors' logos
+    static readonly Dictionary<string, object[]> Badge = new Dictionary<string, object[]> {
+        { "zwcad", new object[] { "ZW", Color.FromArgb(200, 30, 45) } }, { "autocad", new object[] { "A", Color.FromArgb(220, 38, 38) } },
+        { "adscivil", new object[] { "AD", Color.FromArgb(234, 88, 12) } }, { "revit", new object[] { "R", Color.FromArgb(37, 99, 235) } },
+        { "office", new object[] { "O", Color.FromArgb(194, 65, 12) } },
+        { "codex", new object[] { "CO", Color.FromArgb(16, 163, 127) } }, { "antigravity", new object[] { "AG", Color.FromArgb(52, 168, 83) } },
+        { "claudecode", new object[] { "CL", Color.FromArgb(204, 120, 92) } } };
+
+    // the picker window, without showing it (tests render it with DrawToBitmap). tool = the unpacked tool folder (logos)
+    static Form BuildPicker(List<Dictionary<string, object>> found, List<Dictionary<string, object>> ais, string tool, out Func<List<string>> cads, out Func<string> aiIds)
+    {
         var f = new Form();
         f.Text = "Steve AI Connect"; f.StartPosition = FormStartPosition.CenterScreen; f.FormBorderStyle = FormBorderStyle.FixedDialog;
         f.MaximizeBox = false; f.MinimizeBox = false; f.BackColor = Color.White; f.TopMost = true;
         try { f.Icon = Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location); } catch { }
-        var h = new Label(); h.Font = new Font("Segoe UI Semibold", 13f); h.Text = "Chọn phần mềm muốn kết nối với AI"; h.SetBounds(22, 18, 556, 30); f.Controls.Add(h);
-        var sub = new Label(); sub.Font = new Font("Segoe UI", 9.5f); sub.ForeColor = Color.FromArgb(75, 85, 99); sub.AutoSize = false;
-        sub.Text = "Đây là các phần mềm tìm thấy trên máy này. Tích cái nào cần dùng với AI; muốn thêm phần mềm khác thì chạy lại file cài này."; sub.SetBounds(22, 50, 556, 40); f.Controls.Add(sub);
-        int y = 100;
-        var boxes = new List<CheckBox>(); var keys = new List<string>();
+        const int W = 620, M = 28, CW = W - 2 * M;
+        // header band, the same navy and gold as the progress window
+        var head = new Panel(); head.BackColor = Navy; head.SetBounds(0, 0, W, 78); f.Controls.Add(head);
+        var t1 = new Label(); t1.Text = "Cài đặt Steve AI Connect"; t1.ForeColor = Color.White; t1.Font = new Font("Segoe UI Semibold", 14f); t1.SetBounds(M - 2, 14, CW, 30); head.Controls.Add(t1);
+        var t2 = new Label(); t2.Text = "Chọn phần mềm CAD và trợ lý AI, rồi bấm Cài và kết nối."; t2.ForeColor = Gold; t2.Font = new Font("Segoe UI", 9.5f); t2.SetBounds(M, 46, CW, 22); head.Controls.Add(t2);
+        int y = 96;
+
+        // 1. programs: two cards a row
+        var s1 = new Step(1, "Phần mềm muốn dùng với AI", "Tìm thấy trên máy này. Chọn một hoặc nhiều."); s1.SetBounds(M, y, CW - 110, 44); f.Controls.Add(s1);
+        var cadCards = new List<Card>(); var keys = new List<string>();
+        var all = new LinkLabel(); all.Text = "Chọn tất cả"; all.Font = new Font("Segoe UI", 9.5f); all.TextAlign = ContentAlignment.MiddleRight;
+        all.LinkColor = Blue; all.ActiveLinkColor = Blue; all.LinkBehavior = LinkBehavior.HoverUnderline; all.SetBounds(W - M - 110, y + 2, 110, 22); f.Controls.Add(all);
+        y += 52;
+        int colW = (CW - 12) / 2, i = 0;
         foreach (var d in found)
         {
-            var cb = new CheckBox(); cb.Font = new Font("Segoe UI", 10.5f); cb.AutoSize = false; cb.SetBounds(26, y, 546, 28);
-            string info = d.ContainsKey("info") ? (string)d["info"] : "";
-            cb.Text = (string)d["label"] + (info.Length > 0 && info != (string)d["label"] ? "   ·   " + info : "") + (d.ContainsKey("running") && (bool)d["running"] ? "   (đang mở)" : "");
-            int ch = Math.Max(28, TextH(cb.Text, cb.Font, 480) + 6); cb.Height = ch; cb.CheckAlign = ContentAlignment.TopLeft; cb.TextAlign = ContentAlignment.TopLeft;
-            f.Controls.Add(cb); boxes.Add(cb); keys.Add((string)d["cad"]); y += ch + 4;
+            string key = (string)d["cad"], label = (string)d["label"], info = d.ContainsKey("info") ? (string)d["info"] : "";
+            var c = new Card(); c.Title = label; c.Note = info.Length > 0 && info != label ? info : "Đã cài trên máy";
+            if (d.ContainsKey("running") && (bool)d["running"]) { c.Pill = "Đang mở"; c.TagColor = Color.FromArgb(22, 128, 61); }
+            SetBadge(c, key, tool);
+            c.SetBounds(M + (i % 2) * (colW + 12), y + (i / 2) * 64, colW, 56);
+            f.Controls.Add(c); cadCards.Add(c); keys.Add(key); i++;
         }
-        var all = new LinkLabel(); all.Text = "Chọn tất cả"; all.Font = new Font("Segoe UI", 9.5f); all.SetBounds(26, y, 120, 22);
-        all.LinkClicked += delegate { foreach (var b in boxes) b.Checked = true; }; f.Controls.Add(all); y += 30;
-        // v1.13: the assistant to install for the customer (official installers), who then only signs in
-        var radios = new List<RadioButton>(); var ids = new List<string>();
+        y += ((found.Count + 1) / 2) * 64 + 14;
+        all.LinkClicked += delegate { foreach (var c in cadCards) c.Checked = true; };
+
+        // 2. assistants: one tile each, several allowed; those already on the PC are connected anyway (shown ticked, locked)
+        var aiCards = new List<Card>(); var ids = new List<string>();
         if (ais != null && ais.Count > 0)
         {
-            var h2 = new Label(); h2.Font = new Font("Segoe UI Semibold", 11.5f); h2.Text = "Trợ lý AI muốn dùng"; h2.SetBounds(22, y, 556, 26); f.Controls.Add(h2); y += 28;
-            var sub2 = new Label(); sub2.Font = new Font("Segoe UI", 9.5f); sub2.ForeColor = Color.FromArgb(75, 85, 99); sub2.AutoSize = false;
-            sub2.Text = "Bộ cài tự tải và cài trợ lý bạn chọn. Lần đầu mở, bạn chỉ cần đăng nhập tài khoản (có hướng dẫn tiếng Việt)."; sub2.SetBounds(22, y, 556, 36); f.Controls.Add(sub2); y += 38;
-            var desc = new Dictionary<string, string> {
-                { "codex", "ChatGPT (Codex)  ·  khuyên dùng, đăng nhập ChatGPT, gói Free cũng được" },
-                { "antigravity", "Antigravity (Gemini)  ·  đăng nhập tài khoản Google (Gmail)" },
-                { "claudecode", "Claude Code  ·  cần tài khoản Claude trả phí (Pro/Max)" } };
-            bool anyInstalled = false;
-            foreach (var a in ais) if (a.ContainsKey("installed") && (bool)a["installed"]) anyInstalled = true;
+            var sep = new Panel(); sep.BackColor = Line; sep.SetBounds(M, y, CW, 1); f.Controls.Add(sep); y += 18;
+            var s2 = new Step(2, "Trợ lý AI", "Chọn một hoặc nhiều. Gói miễn phí không dùng được, cần tài khoản trả phí. Bộ cài tự tải về, lần đầu mở chỉ cần đăng nhập. Không chọn thì để sau.");
+            s2.SetBounds(M, y, CW, 58); f.Controls.Add(s2); y += 66;
+            var note = new Dictionary<string, string> { { "codex", "Tài khoản trả phí: ChatGPT Plus trở lên" }, { "antigravity", "Tài khoản trả phí: Google AI Plus trở lên" }, { "claudecode", "Tài khoản trả phí: Claude Pro trở lên" } };
+            var name = new Dictionary<string, string> { { "codex", "ChatGPT Codex" }, { "antigravity", "Antigravity (Gemini)" }, { "claudecode", "Claude Code" } };
+            int n = ais.Count, tw = (CW - 12 * (n - 1)) / n, k = 0;
             foreach (var a in ais)
             {
                 string id = (string)a["id"]; bool inst = a.ContainsKey("installed") && (bool)a["installed"];
-                var rb = new RadioButton(); rb.Font = new Font("Segoe UI", 10f); rb.AutoSize = false; rb.SetBounds(26, y, 556, 26);
-                rb.Text = (desc.ContainsKey(id) ? desc[id] : (string)a["label"]) + (inst ? "   (đã có)" : "");
-                rb.Checked = !anyInstalled && id == "codex";
-                int rh = Math.Max(26, TextH(rb.Text, rb.Font, 480) + 4); rb.Height = rh; rb.CheckAlign = ContentAlignment.TopLeft; rb.TextAlign = ContentAlignment.TopLeft;
-                f.Controls.Add(rb); radios.Add(rb); ids.Add(id); y += rh + 2;
+                var c = new Card(); c.Tile = true; c.Title = name.ContainsKey(id) ? name[id] : (string)a["label"]; c.Note = note.ContainsKey(id) ? note[id] : "";
+                SetBadge(c, id, tool);
+                if (inst) { c.Checked = true; c.Locked = true; c.Pill = "Đã có"; c.TagColor = Muted; }
+                c.SetBounds(M + k * (tw + 12), y, tw, 124);
+                f.Controls.Add(c); aiCards.Add(c); ids.Add(id); k++;
             }
-            var none = new RadioButton(); none.Font = new Font("Segoe UI", 10f); none.AutoSize = false; none.SetBounds(26, y, 556, 26);
-            none.Text = anyInstalled ? "Giữ trợ lý đang có trên máy, không cài thêm" : "Chưa cài, chọn sau trong khung chat của CAD";
-            none.Checked = anyInstalled; f.Controls.Add(none); radios.Add(none); ids.Add(""); y += 30;
+            y += 124 + 8;
         }
-        y += 8;
-        var ok = new Button(); ok.Text = "Cài và kết nối"; ok.Font = new Font("Segoe UI", 10f); ok.SetBounds(348, y, 130, 34); ok.Enabled = false;
-        ok.FlatStyle = FlatStyle.Flat; ok.BackColor = Color.FromArgb(0, 104, 236); ok.ForeColor = Color.White; ok.FlatAppearance.BorderSize = 0;
-        ok.DialogResult = DialogResult.OK; f.Controls.Add(ok); f.AcceptButton = ok;
-        var no = new Button(); no.Text = "Hủy"; no.Font = new Font("Segoe UI", 10f); no.SetBounds(488, y, 90, 34); no.DialogResult = DialogResult.Cancel; f.Controls.Add(no); f.CancelButton = no;
-        EventHandler upd = delegate { bool any = false; foreach (var b in boxes) if (b.Checked) any = true; ok.Enabled = any; ok.BackColor = any ? Color.FromArgb(0, 104, 236) : Color.FromArgb(156, 163, 175); };
-        foreach (var b in boxes) b.CheckedChanged += upd;
+
+        // footer: light band with the buttons
+        y += 14;
+        var foot = new Panel(); foot.BackColor = Color.FromArgb(249, 250, 251); foot.SetBounds(0, y, W, 64); f.Controls.Add(foot);
+        var fl = new Panel(); fl.BackColor = Line; fl.SetBounds(0, 0, W, 1); foot.Controls.Add(fl);
+        var hint = new Label(); hint.Font = new Font("Segoe UI", 9f); hint.ForeColor = Muted; hint.SetBounds(M, 22, 250, 22); foot.Controls.Add(hint);
+        var ok = new PillButton(); ok.Text = "Cài và kết nối"; ok.Primary = true; ok.SetBounds(W - M - 150 - 10 - 90, 14, 150, 36); ok.DialogResult = DialogResult.OK; foot.Controls.Add(ok); f.AcceptButton = ok;
+        var no = new PillButton(); no.Text = "Hủy"; no.SetBounds(W - M - 90, 14, 90, 36); no.DialogResult = DialogResult.Cancel; foot.Controls.Add(no); f.CancelButton = no;
+        EventHandler upd = delegate
+        {
+            int nc = 0, na = 0; foreach (var c in cadCards) if (c.Checked) nc++; foreach (var c in aiCards) if (c.Checked && !c.Locked) na++;
+            ok.Enabled = nc > 0;
+            hint.Text = nc == 0 ? "Chọn ít nhất một phần mềm" : "Đã chọn " + nc + " phần mềm" + (na > 0 ? ", cài " + na + " trợ lý" : "");
+        };
+        foreach (var c in cadCards) c.CheckedChanged += upd;
+        foreach (var c in aiCards) c.CheckedChanged += upd;
         upd(null, null);
-        f.ClientSize = new Size(600, y + 56);
+        f.ClientSize = new Size(W, y + 64);
         Fit(f);
-        if (f.ShowDialog() != DialogResult.OK) return null;
-        var res = new List<string>();
-        for (int i = 0; i < boxes.Count; i++) if (boxes[i].Checked) res.Add(keys[i]);
-        for (int i = 0; i < radios.Count; i++) if (radios[i].Checked) aiPick = ids[i];
-        return res;
+        cads = delegate { var r = new List<string>(); for (int j = 0; j < cadCards.Count; j++) if (cadCards[j].Checked) r.Add(keys[j]); return r; };
+        aiIds = delegate { var r = new List<string>(); for (int j = 0; j < aiCards.Count; j++) if (aiCards[j].Checked && !aiCards[j].Locked) r.Add(ids[j]); return string.Join(",", r.ToArray()); };
+        return f;
+    }
+
+    static void SetBadge(Card c, string key, string tool)
+    {
+        object[] b; if (Badge.TryGetValue(key, out b)) { c.BadgeText = (string)b[0]; c.BadgeColor = (Color)b[1]; } else { c.BadgeText = key.Substring(0, 1).ToUpper(); c.BadgeColor = Blue; }
+        string logo = Path.Combine(tool, @"app\logos\" + key + ".png");   // only Antigravity has one (its official logo)
+        try { if (File.Exists(logo)) using (var img = Image.FromFile(logo)) c.Logo = new Bitmap(img); } catch { }
+    }
+
+    static GraphicsPath Round(RectangleF r, float rad)
+    {
+        var p = new GraphicsPath(); float d = rad * 2;
+        p.AddArc(r.X, r.Y, d, d, 180, 90); p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+        p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90); p.AddArc(r.X, r.Bottom - d, d, d, 90, 90); p.CloseFigure();
+        return p;
+    }
+
+    // drawn controls: every size is in 96-DPI units; Paint scales by K, fonts are in pixels so they scale with it
+    static Graphics Prep(PaintEventArgs e)
+    {
+        var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality; g.ScaleTransform(K, K); return g;
+    }
+    static Font Px(float size, bool bold) { return new Font("Segoe UI" + (bold ? " Semibold" : ""), size, GraphicsUnit.Pixel); }
+
+    // a numbered step: circle, title, one line of help (wraps)
+    class Step : Control
+    {
+        int num; string title, help;
+        public Step(int n, string t, string h) { num = n; title = t; help = h; SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true); BackColor = Color.White; }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = Prep(e); float w = Width / K;
+            using (var b = new SolidBrush(Blue)) g.FillEllipse(b, 0, 1, 24, 24);
+            using (var fn = Px(13, true)) using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                g.DrawString(num.ToString(), fn, Brushes.White, new RectangleF(0, 1, 24, 24), sf);
+            using (var fn = Px(15.5f, true)) using (var b = new SolidBrush(Ink)) g.DrawString(title, fn, b, 34, 1);
+            using (var fn = Px(12.5f, false)) using (var b = new SolidBrush(Muted)) g.DrawString(help, fn, b, new RectangleF(34, 23, w - 34, 40));
+        }
+    }
+
+    // a selectable card: badge, title, note, optional tag, check box. Tile = stacked layout for the assistants
+    class Card : Control
+    {
+        public string Title = "", Note = "", BadgeText = "", Pill = ""; public Color BadgeColor = Blue, TagColor = Muted; public Image Logo;
+        public bool Tile, Locked; bool on, hover;
+        public event EventHandler CheckedChanged;
+        public bool Checked { get { return on; } set { if (on == value) return; on = value; Invalidate(); if (CheckedChanged != null) CheckedChanged(this, EventArgs.Empty); } }
+        public Card()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
+            BackColor = Color.White; Cursor = Cursors.Hand; TabStop = true;
+        }
+        void Toggle() { if (!Locked) Checked = !Checked; }
+        protected override void OnClick(EventArgs e) { Focus(); Toggle(); base.OnClick(e); }
+        protected override void OnKeyDown(KeyEventArgs e) { if (e.KeyCode == Keys.Space) { Toggle(); e.Handled = true; } base.OnKeyDown(e); }
+        protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
+        protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = Prep(e); float w = Width / K, h = Height / K;
+            Color fill = on && !Locked ? Color.FromArgb(239, 246, 255) : hover && !Locked ? Color.FromArgb(249, 250, 251) : Color.White;
+            Color edge = on && !Locked ? Blue : (hover || Focused) && !Locked ? Color.FromArgb(147, 197, 253) : Line;
+            using (var p = Round(new RectangleF(1, 1, w - 2, h - 2), 10)) using (var b = new SolidBrush(fill)) using (var pen = new Pen(edge, on && !Locked ? 1.6f : 1f)) { g.FillPath(b, p); g.DrawPath(pen, p); }
+            float bx = 14, by = Tile ? 14 : (h - 34) / 2;
+            DrawBadge(g, bx, by, 34);
+            DrawCheck(g, w - 14 - 20, Tile ? 16 : (h - 20) / 2);
+            using (var tf = Px(14, true)) using (var nf = Px(12, false)) using (var ib = new SolidBrush(Ink)) using (var mb = new SolidBrush(Muted))
+            using (var sf = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
+            {
+                if (Tile)
+                {
+                    if (Pill.Length > 0) DrawTag(g, bx + 34 + 8, by + 8);
+                    g.DrawString(Title, tf, ib, new RectangleF(14, 58, w - 28, 20), sf);
+                    g.DrawString(Note, nf, mb, new RectangleF(14, 78, w - 28, 32));
+                }
+                else
+                {
+                    float tx = bx + 34 + 12, right = w - 14 - 20 - 10;
+                    if (Pill.Length > 0) right = DrawTag(g, right, h / 2 - 19, true) - 6;
+                    g.DrawString(Title, tf, ib, new RectangleF(tx, h / 2 - 19, right - tx, 20), sf);
+                    g.DrawString(Note, nf, mb, new RectangleF(tx, h / 2 + 1, w - 14 - 20 - 10 - tx, 18), sf);
+                }
+            }
+        }
+        void DrawBadge(Graphics g, float x, float y, float s)
+        {
+            if (Logo != null) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.DrawImage(Logo, x, y, s, s); return; }
+            using (var p = Round(new RectangleF(x, y, s, s), 8)) using (var b = new SolidBrush(BadgeColor)) g.FillPath(b, p);
+            using (var fn = Px(BadgeText.Length > 1 ? 13 : 16, true)) using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                g.DrawString(BadgeText, fn, Brushes.White, new RectangleF(x, y + 0.5f, s, s), sf);
+        }
+        void DrawCheck(Graphics g, float x, float y)
+        {
+            var r = new RectangleF(x, y, 20, 20);
+            using (var p = Round(r, 5))
+            {
+                if (on) { using (var b = new SolidBrush(Locked ? Color.FromArgb(156, 163, 175) : Blue)) g.FillPath(b, p); }
+                else using (var pen = new Pen(Color.FromArgb(209, 213, 219), 1.5f)) g.DrawPath(pen, p);
+            }
+            if (on) using (var pen = new Pen(Color.White, 2.2f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+                g.DrawLines(pen, new[] { new PointF(x + 5, y + 10.5f), new PointF(x + 8.6f, y + 14f), new PointF(x + 15, y + 6.5f) });
+        }
+        // a small pill; right = true: x is its right edge. Returns its left edge
+        float DrawTag(Graphics g, float x, float y, bool right = false)
+        {
+            using (var fn = Px(11, true))
+            {
+                float tw = g.MeasureString(Pill, fn).Width + 10, left = right ? x - tw : x;
+                using (var p = Round(new RectangleF(left, y, tw, 18), 9)) using (var b = new SolidBrush(Color.FromArgb(28, TagColor))) g.FillPath(b, p);
+                using (var b = new SolidBrush(TagColor)) using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                    g.DrawString(Pill, fn, b, new RectangleF(left, y, tw, 18), sf);
+                return left;
+            }
+        }
+    }
+
+    // flat rounded button; Primary = filled blue, else white with a border. Grey when disabled
+    class PillButton : Button
+    {
+        public bool Primary; bool hover;
+        public PillButton() { SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true); Cursor = Cursors.Hand; }
+        protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            e.Graphics.Clear(Parent != null ? Parent.BackColor : Color.White);
+            var g = Prep(e); float w = Width / K, h = Height / K;
+            Color fill = Primary ? (!Enabled ? Color.FromArgb(191, 197, 206) : hover ? Color.FromArgb(29, 78, 216) : Blue) : hover ? Color.FromArgb(243, 244, 246) : Color.White;
+            using (var p = Round(new RectangleF(0.5f, 0.5f, w - 1, h - 1), 8)) using (var b = new SolidBrush(fill))
+            {
+                g.FillPath(b, p);
+                if (!Primary) using (var pen = new Pen(Color.FromArgb(209, 213, 219))) g.DrawPath(pen, p);
+            }
+            using (var fn = Px(13.5f, true)) using (var b = new SolidBrush(Primary ? Color.White : Ink)) using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                g.DrawString(Text, fn, b, new RectangleF(0, 0, w, h), sf);
+        }
     }
 
     static void Unpack(string tool)

@@ -447,7 +447,7 @@ $autoInfo = Put (New-Label '' $Fnt.s $Pal.muted) 308 256 438 48
 # no assistant that can work inside the CAD: choose one, the button installs and connects it
 $instCb = Put (New-Combo) 308 280 438 28; $instCb.Visible = $false
 $script:InstallIds = 'codex', 'antigravity', 'claudecode'
-foreach ($t in 'ChatGPT Codex (khuyên dùng) - đăng nhập ChatGPT, gói Free cũng được', 'Antigravity (Gemini) - đăng nhập tài khoản Google (Gmail)', 'Claude Code - cần tài khoản Claude trả phí') { [void]$instCb.Items.Add($t) }
+foreach ($t in 'ChatGPT Codex - cần tài khoản ChatGPT trả phí (Plus/Pro)', 'Antigravity (Gemini) - cần tài khoản Google trả phí (Google AI Plus trở lên)', 'Claude Code - cần tài khoản Claude trả phí') { [void]$instCb.Items.Add($t) }
 $instCb.SelectedIndex = 0
 $tip.SetToolTip($instCb, 'Công cụ tải từ kho chính thức của nhà phát hành. Đăng nhập tài khoản ở lần mở đầu tiên.')
 $prog = Put (New-Object Windows.Forms.ProgressBar) 14 310 280 6; $prog.Style = 'Marquee'; $prog.MarqueeAnimationSpeed = 30; $prog.Visible = $false

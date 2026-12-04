@@ -23,5 +23,7 @@ $r2 = Invoke-Setup @()
 Check 'setup không có danh sách: mọi phần mềm tìm thấy (tương thích lệnh cũ)' (@($r2.cads).Count -ge 1 -and 'revit' -in @($r2.cads | ForEach-Object { $_.cad }))
 Check 'setup không có danh sách: không tự nối Office' ('office' -notin @($r2.cads | ForEach-Object { $_.cad }))
 Check 'Get-CadProcess office: rỗng (không phải mọi tiến trình)' (@(Get-CadProcess 'office').Count -eq 0)
+$r4 = Invoke-Setup @('revit') @('codex', 'antigravity')
+Check 'setup chọn 2 trợ lý (v1.13.2): cả hai được cài và nối' ('codex' -in @($r4.clients) -and 'antigravity' -in @($r4.clients))
 Check 'Find-Python nhận tham số bản con' ((Get-Command Find-Python).Parameters.ContainsKey('Minor'))
 if ($fail) { "FAILED: $fail"; exit 1 } else { '=== ALL PASSED ===' }

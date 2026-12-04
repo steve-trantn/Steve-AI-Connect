@@ -20,7 +20,7 @@ Sau khi kết nối, bạn chỉ cần trò chuyện với trợ lý AI bằng t
 2. **Bấm đúp file exe.** Màn đầu tiên liệt kê phần mềm tìm thấy trên máy (ZWCAD, AutoCAD, ADSCivil, Revit, Office): **tích phần mềm cần dùng với AI** rồi bấm cài. File cài tự làm phần còn lại: chép chương trình (không cần quyền admin), chuẩn bị Python, nạp tab **Steve AI** vào CAD đã chọn, nối với các trợ lý AI đã có trên máy. Cài xong có nút **Mở ZWCAD / AutoCAD…** để mở luôn.
 3. **Trong CAD:** sang tab **Steve AI** trên ribbon, bấm **Steve AI** (hoặc gõ `AI`). Lần đầu, khung chat tự mở trang **Thiết lập**:
    - **Đăng ký một lần** (miễn phí): nhập email, họ và tên, SĐT, nhận mã 6 số qua email rồi xác nhận. Máy khác chỉ cần **Đăng nhập** bằng email. Đăng ký xong dùng được cả khi không có mạng; nếu lúc đăng ký không kết nối được máy chủ thì được dùng tạm 7 ngày.
-   - **Trợ lý AI:** máy đã có Claude Code / ChatGPT Codex / Antigravity thì đã được nối sẵn. Màn cài đầu tiên cho chọn luôn trợ lý muốn dùng (ChatGPT Codex, Antigravity (Gemini), Claude Code), bộ cài tự tải và cài. Chưa có thì cũng có thể bấm **Cài và kết nối** ở trợ lý muốn dùng (tải từ kho chính thức, khoảng 1-3 phút). Nên chọn **ChatGPT Codex**: đăng nhập tài khoản ChatGPT, gói Free cũng được. Gemini cần API key của dự án Google đã bật thanh toán.
+   - **Trợ lý AI:** máy đã có Claude Code / ChatGPT Codex / Antigravity thì đã được nối sẵn. Màn cài đầu tiên cho chọn luôn một hoặc nhiều trợ lý muốn dùng (ChatGPT Codex, Antigravity (Gemini), Claude Code), bộ cài tự tải và cài. Chưa có thì cũng có thể bấm **Cài và kết nối** ở trợ lý muốn dùng (tải từ kho chính thức, khoảng 1-3 phút). Trợ lý nào cũng cần **tài khoản trả phí** (gói miễn phí không dùng được): ChatGPT Plus/Pro, Google AI Plus trở lên hoặc Claude Pro/Max.
    - Bấm **Bắt đầu chat**. Lần đầu, trợ lý hỏi đăng nhập tài khoản của hãng ngay trong khung chat (màn hình tiếng Anh): để trống ô nhập, chọn bằng ↑ ↓ hoặc số 1-3 rồi Enter; trình duyệt mở ra để đăng nhập (Claude Code: tài khoản Claude; Codex: *Sign in with ChatGPT*).
    - Gõ yêu cầu bằng tiếng Việt, ví dụ *"Bản vẽ đang mở có những layer nào?"*.
 4. Mở lại trang Thiết lập bất cứ lúc nào: nút **Thiết lập** trên ribbon (lệnh `STEVECAD`) hoặc menu **⋯ → Thiết lập** trong khung chat.
@@ -118,7 +118,7 @@ Chi tiết: [server/README.md](server/README.md).
 |---|---|---|
 | **Claude Desktop** | [Claude Desktop](https://claude.ai/download), đăng nhập | Hỗ trợ cả bản Microsoft Store và bản cài thường |
 | **Claude Code** | Claude Code | Nối ở phạm vi user, dùng được ở mọi thư mục |
-| **ChatGPT (Codex)**, khuyên dùng | **Codex CLI** (công cụ tự cài bằng bộ cài chính thức của OpenAI, không cần winget hay Node.js: `irm https://chatgpt.com/codex/install.ps1 | iex`; lỗi thì thử npm. App Codex bản Microsoft Store không chạy được từ cửa sổ lệnh), đăng nhập ChatGPT (gói Free cũng được, hạn mức nhỏ; dùng nhiều nên lên Plus) | Mở thư mục làm việc `Steve-CAD-AI` trong Codex |
+| **ChatGPT (Codex)** | **Codex CLI** (công cụ tự cài bằng bộ cài chính thức của OpenAI, không cần winget hay Node.js: `irm https://chatgpt.com/codex/install.ps1 | iex`; lỗi thì thử npm. App Codex bản Microsoft Store không chạy được từ cửa sổ lệnh), đăng nhập tài khoản ChatGPT trả phí (Plus/Pro; gói Free không dùng được) | Mở thư mục làm việc `Steve-CAD-AI` trong Codex |
 | **Antigravity (Gemini)** | Tài khoản **Google (Gmail)**. Công cụ tự cài bằng bộ cài chính thức của Google (`irm https://antigravity.google/cli/install.ps1 \| iex`), không cần winget hay Node.js | Dùng Gemini của Google (thay cho Gemini CLI, đã bỏ từ v1.13). Nối bằng `agy mcp add`, thư mục `Steve-CAD-AI` được đánh dấu tin cậy sẵn |
 
 ChatGPT bản web không dùng được vì chỉ nhận MCP server từ xa qua HTTPS.
@@ -146,8 +146,8 @@ ChatGPT bản web không dùng được vì chỉ nhận MCP server từ xa qua 
 ## Dòng lệnh (cho IT, cài hàng loạt)
 
 ```bat
-Steve-AI-Connect-Setup-v1.13.1.exe                                                   :: cai het, khong mo cong cu (bam dup cung vay)
-Steve-AI-Connect-Setup-v1.13.1.exe -Connect                                          :: cai + ket noi, ghi nhat ky ra man hinh
+Steve-AI-Connect-Setup-v1.13.2.exe                                                   :: cai het, khong mo cong cu (bam dup cung vay)
+Steve-AI-Connect-Setup-v1.13.2.exe -Connect                                          :: cai + ket noi, ghi nhat ky ra man hinh
 powershell -ExecutionPolicy Bypass -File app\SteveCADConnect.ps1 -Connect                 :: moi CAD + moi tro ly co tren may
 powershell -ExecutionPolicy Bypass -File app\SteveCADConnect.ps1 -Connect -Cad zwcad -Client codex,claude -Test
 powershell -ExecutionPolicy Bypass -File app\SteveCADConnect.ps1 -Connect -Ads2026

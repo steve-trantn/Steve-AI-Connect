@@ -1362,7 +1362,7 @@ function Get-LoginGuide([string]$client) {
   $trust = "• Do you trust ... this folder / project?  →  chọn Yes (bấm 1), Enter. Đây là thư mục Steve-CAD-AI của Steve AI."
   $perm = "• Do you want to proceed / Allow ... ?  →  AI xin phép dùng công cụ CAD: bấm 1 (Yes), hoặc chọn dòng 'don't ask again' để không hỏi lại."
   $g = switch ($client) {
-    'codex'       { @("• Sign in with ChatGPT  →  Enter. Trình duyệt mở ra: đăng nhập tài khoản ChatGPT (gói Free cũng được), bấm Continue, rồi quay lại cửa sổ.") }
+    'codex'       { @("• Sign in with ChatGPT  →  Enter. Trình duyệt mở ra: đăng nhập tài khoản ChatGPT trả phí (Plus/Pro), bấm Continue, rồi quay lại cửa sổ.") }
     'antigravity' { @("• Trình duyệt mở trang đăng nhập Google: chọn tài khoản Gmail, bấm Allow / Cho phép, rồi quay lại cửa sổ.", "• Không thấy trình duyệt mở: chọn đường link trong cửa sổ, Ctrl+C, dán vào trình duyệt.") }
     'claudecode'  { @("• Choose the text style  →  Enter (giữ mặc định).", "• Select login method  →  1 (tài khoản Claude Pro/Max), Enter. Trình duyệt mở ra để đăng nhập.", "• Login successful. Press Enter  →  Enter.") }
     'gemini'      { @("• Gemini dùng API key đã lưu (dự án Google đã bật thanh toán). Lỗi 403 / free tier: đổi sang ChatGPT hoặc Antigravity.") }
