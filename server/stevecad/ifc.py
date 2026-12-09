@@ -534,7 +534,14 @@ def _export(path, schema="IFC4", handles=None, from_layer="", units="m", project
         rep = st.add(f"IFCSHAPEREPRESENTATION({body},'Body',{s_(kinds.pop() if len(kinds) == 1 else 'SolidModel')},({','.join(q['item'] for q in qs)}));")
         pds = st.add(f"IFCPRODUCTDEFINITIONSHAPE($,$,({rep}));")
         cls, pre = culvert.ifc_class(qs[0])
-        el = st.add(f"{cls}('{ifc_guid()}',$,{s_(name)},{s_(desc)},{s_(otype)},{place()},{pds},{s_(tag)},.{pre}.);")
+        if cls == "IFCREINFORCINGBAR":                 # four extra attributes: grade, diameter, section area, bar length (metres)
+            m = re.search(r"Ø\s*(\d+)", qs[0]["part"] or qs[0]["name"] or "")
+            dm = float(m.group(1)) / 1000.0 if m else 0.0
+            area = dm * dm if pre == "RING" else math.pi * dm * dm / 4      # hoops are modelled with a square section
+            ln = sum(q["vol"] for q in qs) / area if area else 0.0
+            el = st.add(f"IFCREINFORCINGBAR('{ifc_guid()}',$,{s_(name)},{s_(desc)},{s_(otype)},{place()},{pds},{s_(tag)},'CB400-V',{f_(dm)},{f_(area)},{f_(ln)},.{pre}.,$);")
+        else:
+            el = st.add(f"{cls}('{ifc_guid()}',$,{s_(name)},{s_(desc)},{s_(otype)},{place()},{pds},{s_(tag)},.{pre}.);")
         if qs[0]["material"]:
             mats.setdefault(qs[0]["material"], []).append(el)
         return el

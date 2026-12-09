@@ -38,6 +38,7 @@ try {
   & powershell -NoProfile -ExecutionPolicy Bypass -File "$copy\tests\install.ps1" $copy; if ($LASTEXITCODE) { $fail++ }
   & powershell -NoProfile -ExecutionPolicy Bypass -STA -File "$copy\tests\notify.ps1" $copy; if ($LASTEXITCODE) { $fail++ }
   & $py -X utf8 "$copy\tests\tdtn.py" $copy; if ($LASTEXITCODE) { $fail++ }
+  & $py -X utf8 "$copy\tests\culvert.py" $copy; if ($LASTEXITCODE) { $fail++ }
   if (Test-Path $vpy) { & $vpy -X utf8 "$copy\tests\com.py"; if ($LASTEXITCODE) { $fail++ }; & $vpy -X utf8 "$copy\tests\mem.py"; if ($LASTEXITCODE) { $fail++ } } else { Write-Host 'SKIP  com.py (server not installed)' }
   if (Test-Path $vpy) { & $vpy -X utf8 "$copy\tests\kcs.py" $copy; if ($LASTEXITCODE) { $fail++ } } else { Write-Host 'SKIP  kcs.py (server not installed)' }
   # Office server: needs python-docx / python-pptx in the venv (installed by v1.12 or later)

@@ -938,3 +938,4 @@ def run_script(code: str) -> str:
 
 # extra tool modules (they register themselves with @tool)
 from . import ifc, pdf, skills, solids, work  # noqa: E402,F401
+from . import culvert_build  # noqa: E402,F401  (after solids and ifc)

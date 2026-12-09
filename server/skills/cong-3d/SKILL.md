@@ -5,6 +5,15 @@ group: Mô hình 3D / BIM
 description: Dựng mô hình cống 3D (khối solid) từ bản vẽ cống DWG hoặc PDF (mặt bằng, cắt dọc, cắt ngang, chính diện), đúng hướng tuyến, góc chéo, cao độ, độ dốc; mỗi bộ phận một màu.
 ---
 
+## Đường nhanh: cống tiêu chuẩn từ thư viện (ưu tiên khi cống thuộc loại định hình)
+
+1. `culvert_types` (lọc được, ví dụ "tròn", "HOP-TC") để chọn loại gần nhất với bản vẽ, rồi `culvert_types(detail=<id>)` để xem mọi số của loại đó kèm tên cột ghi đè. Số thư viện là giá trị mẫu: đối chiếu bản vẽ, số nào khác thì thêm cột cùng tên (ví dụ `wall_t`, `hw_h`, `wing_len`; `up_<tên>` / `down_<tên>` cho một đầu).
+2. Đọc từ bản vẽ: X, Y, Z (đáy trong tại mặt ngoài tường đầu thượng lưu), hướng `az`, chiều dài `L` giữa hai mặt ngoài tường đầu, độ dốc %. Không đoán số liệu thiếu: hỏi người dùng.
+3. Gọi `culvert_batch` với bảng CSV (`name;type;X;Y;Z;az;L;slope`) và `export_ifc_path`. Mỗi cống mất 15–100 giây: gửi 1–2 cống mỗi lần gọi. Cống hộp đổ tại chỗ và cống bản tự có thép; `rebar=0` để tắt, `hoop_d`, `hoop_s`, `long_d`, `long_s`, `cover` để đổi cỡ thép.
+4. Báo kết quả theo tóm tắt công cụ trả về (số khối, thể tích, kg thép). Nói rõ: thép là quy tắc minh hoạ, không phải bảng thép của dự án; loại cống chưa đối chiếu bản vẽ là nội suy. Cống không có trong thư viện, có hố thu, hoặc đầu cống đặc biệt: dùng quy trình dựng thủ công bên dưới.
+
+---
+
 # Skill: Dựng cống 3D từ bản vẽ
 
 Mục tiêu: từ bản vẽ thiết kế cống (cống hộp, cống tròn, cống bản), dựng các **khối solid 3D** cho từng bộ phận. Yêu cầu:

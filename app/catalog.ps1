@@ -75,6 +75,8 @@ $script:ToolCatalog = [ordered]@{
     @('solid_extrude', 'Đùn mặt cắt thành khối, theo hướng tuyến, độ dốc, cao độ', 'Đùn mặt cắt cống dài 20 m, dốc 0.5%'),
     @('solid_boolean', 'Cộng / trừ / giao khối', 'Khoét lỗ cửa trên tường'),
     @('solid_slice', 'Cắt khối bằng mặt phẳng', 'Cắt khối theo mặt phẳng đứng'),
+    @('culvert_types', 'Danh sách loại cống trong thư viện', 'Cho xem các loại cống hộp đổ tại chỗ'),
+    @('culvert_batch', 'Dựng hàng loạt cống 3D từ bảng (kèm đầu cống, thép, IFC)', 'Dựng 5 cống từ bảng này'),
     @('solid_box_from_points', 'Khối hộp từ các điểm', 'Tạo khối móng từ 4 góc'),
     @('boundary_at', 'Tạo đường bao kín từ một điểm', 'Lấy đường bao vùng này'),
     @('view_3d', 'Xoay góc nhìn 3D', 'Xem mô hình hướng Đông Nam')

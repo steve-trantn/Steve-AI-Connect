@@ -48,6 +48,7 @@ Thẻ **Công cụ & Skill** liệt kê mọi tool và skill, có ô tìm kiếm
 | 3D | "Dựng cống 3D từ bản vẽ này: cao độ đáy đầu vào 3.31, đầu ra 3.25, tuyến cống hướng 30°." |
 | IFC | "Đặt cống về toạ độ X=..., Y=..., góc 30°, đặt layer theo tên cống và lý trình rồi xuất IFC 4.3." |
 | PDF | "Đọc bản vẽ cống trong D:\cong.pdf và dựng mô hình 3D." |
+| Cống hàng loạt | "Dựng cống tròn D1000 dài 12 m tại X=..., Y=..., hướng 30°, dốc 0,5 % và cống hộp 2x2,4 m dài 8 m tại ..., xuất IFC." |
 
 ### Revit và Office
 
@@ -75,8 +76,8 @@ Khởi động lại máy cũng không mất kết nối. Từ v1.10 không còn
 
 | CAD | MCP server | Yêu cầu | Chi tiết |
 |---|---|---|---|
-| **ZWCAD** | **Steve CAD MCP** (viết riêng, [server/](server)), 76 tool | ZWCAD 2020+; Python tự cài nếu thiếu | [CAD/ZWCAD](CAD/ZWCAD) |
-| **AutoCAD** | **Steve CAD MCP**, cùng 76 tool | AutoCAD 2018+ (bản đầy đủ, không phải LT) | [CAD/AutoCAD](CAD/AutoCAD) |
+| **ZWCAD** | **Steve CAD MCP** (viết riêng, [server/](server)), 78 tool | ZWCAD 2020+; Python tự cài nếu thiếu | [CAD/ZWCAD](CAD/ZWCAD) |
+| **AutoCAD** | **Steve CAD MCP**, cùng 78 tool | AutoCAD 2018+ (bản đầy đủ, không phải LT) | [CAD/AutoCAD](CAD/AutoCAD) |
 | **ADSCivil** | `AdsMcpServer.exe` có sẵn trong ADSCivil 2027, khoảng 290 tool nghiệp vụ | ADSCivil NW 2027 For ZWCAD 2026 | [CAD/ADSCivil](CAD/ADSCivil) |
 | **Revit** (bản thử) | add-in Steve AI ([revit/](revit)) + server `revit`, 38 tool | Revit 2024–2027 | [CAD/Revit](CAD/Revit) |
 | **Word, Excel, PowerPoint** (bản thử) | server `office` ([server/stevecad/office.py](server/stevecad/office.py)), 26 tool | Không cần cài Microsoft Office | [CAD/Office](CAD/Office) |
@@ -94,6 +95,13 @@ Máy có phần mềm nào thì ô đó mới bật. Nối nhiều phần mềm 
 - **Chụp màn hình:** AI tự xem kết quả đã vẽ.
 - **Dựng 3D:** mặt cắt trong bản vẽ được đưa lên đúng hướng tuyến, góc chéo, cao độ, độ dốc rồi đùn thành khối solid. Các khối cộng, trừ, giao và cắt chéo được.
 - **Toạ độ thật, layer tự động, xuất IFC4 / IFC4.3:** đưa mô hình về toạ độ công trình; đặt layer theo tên cống + lý trình + bộ phận; xuất IFC có thông tin phi hình học (công trình, lý trình, bộ phận, vật liệu, khối lượng).
+- **Dựng cống hàng loạt từ thư viện:** thư viện 33 loại cống (tròn, hộp đúc sẵn, hộp đổ tại chỗ, cống bản) kèm đầu cống. AI chỉ cần một bảng `tên;loại;X;Y;Z;hướng;dài;dốc` là dựng đủ đốt cống, móng, lót, tường đầu, tường cánh, sân, chân khay (cống đổ tại chỗ có cả cốt thép minh hoạ) rồi xuất một file IFC. Số nào khác bản vẽ thì ghi đè ngay trong bảng. Ba kiểu đầu cống lấy từ bản vẽ thật:
+
+  | Cống tròn D1250: tường đầu lớn | Cống tròn D1000: đầu nhỏ, cánh loe | Cống hộp 2,0×2,4 m: đầu loa |
+  |---|---|---|
+  | ![Cống tròn D1250](docs/cong-3d-d1250.png) | ![Cống tròn D1000](docs/cong-3d-d1000.png) | ![Cống hộp 2,0x2,4 m](docs/cong-3d-hop.png) |
+
+  Kích thước trong thư viện là số mẫu, phải đối chiếu hồ sơ dự án; thép là quy tắc minh hoạ, không thay bảng thép thiết kế.
 - **Đọc PDF:** xem trang PDF như ảnh, hoặc nhập nét vẽ vector vào bản vẽ.
 - **Đọc chữ font TCVN3/VNI:** chữ trong bản vẽ cũ được giải mã sang Unicode.
 - **Skill:** quy trình làm sẵn cho việc nhiều bước. `cong-3d` (dựng cống 3D từ DWG/PDF), `viet-lisp` (viết, kiểm tra và chạy thử AutoLISP trên bản vẽ nháp), `kiem-tra-ban-ve` (soát lỗi), `boc-khoi-luong` (bóc khối lượng, xuất Excel), `chuan-layer`, `pdf-sang-cad`, `khung-ten` (điền khung tên, danh mục bản vẽ), `xuat-ifc` (xuất khối 3D ra IFC4 / IFC4X3), `tdtn2ntd` (chuyển số liệu trắc ngang TDT `.tdtn` sang NTD cho ADSCivil, giữ mã địa vật), `tao-skill` (biến quy trình của bạn thành skill riêng, lưu ở `Steve-CAD-AI\skills`).
@@ -146,8 +154,8 @@ ChatGPT bản web không dùng được vì chỉ nhận MCP server từ xa qua 
 ## Dòng lệnh (cho IT, cài hàng loạt)
 
 ```bat
-Steve-AI-Connect-Setup-v1.13.3.exe                                                   :: cai het, khong mo cong cu (bam dup cung vay)
-Steve-AI-Connect-Setup-v1.13.3.exe -Connect                                          :: cai + ket noi, ghi nhat ky ra man hinh
+Steve-AI-Connect-Setup-v1.14.0.exe                                                   :: cai het, khong mo cong cu (bam dup cung vay)
+Steve-AI-Connect-Setup-v1.14.0.exe -Connect                                          :: cai + ket noi, ghi nhat ky ra man hinh
 powershell -ExecutionPolicy Bypass -File app\SteveCADConnect.ps1 -Connect                 :: moi CAD + moi tro ly co tren may
 powershell -ExecutionPolicy Bypass -File app\SteveCADConnect.ps1 -Connect -Cad zwcad -Client codex,claude -Test
 powershell -ExecutionPolicy Bypass -File app\SteveCADConnect.ps1 -Connect -Ads2026

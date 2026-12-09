@@ -1,0 +1,2842 @@
+{
+ "format": "steve-culvert-types",
+ "version": 2,
+ "unit": "mm",
+ "note": "Tham số mẫu GẦN ĐÚNG (giả định), phải đối chiếu hồ sơ thiết kế định hình của dự án. Đơn vị mm, góc độ. Cống tròn: đầu cống (tường đầu, cánh, sân) lấy theo bản vẽ D1250 làm chuẩn rồi nở theo kích thước. Cống hộp, cống bản: đầu loa (sân loe 1:0,5 + hai tường cánh) lấy theo bản vẽ cống hộp 2,0 x 2,4 m rồi nở theo chiều cao. Đầu cống nhỏ (D750 đến D1000): tường đầu mỏng, cánh loe 45 độ (D800) hoặc 30 độ (D1000), sân, tường chống xói, lấy theo bản vẽ đầu cống D800 và D1000. Chỉ TRON-D800, TRON-D1000, TRON-D1250 và HOP-TC-2000x2400 khớp bản vẽ gốc, loại khác là nội suy. Thép là quy tắc riêng của Steve (đường kính theo bề dày thành, bước 200 hoặc 150, lớp bảo vệ 50); đổi trong bảng bằng cột hoop_d, hoop_s, long_d, long_s, cover.",
+ "types": [
+  {
+   "id": "TRON-D750",
+   "name": "Cống tròn D0,75 m",
+   "kind": "round",
+   "cells": 1,
+   "clear_w": 750.0,
+   "clear_h": 750.0,
+   "wall_t": 100.0,
+   "cell_gap": 0.0,
+   "roof_t": 0.0,
+   "floor_t": 0.0,
+   "haunch": 0.0,
+   "unit_len": 1000.0,
+   "joint_gap": 10.0,
+   "base_t": 0.0,
+   "base_ext": 0.0,
+   "sand_t": 0.0,
+   "lean_t": 0.0,
+   "layer_ext": 0.0,
+   "up": {
+    "style": "wing",
+    "head_t": 200.0,
+    "head_half": 675.0,
+    "head_top": 1200.0,
+    "apron_t": 200.0,
+    "slab_top_z": 0.0,
+    "wing_in": 475.0,
+    "wing_t": 200.0,
+    "wing_out_extra": 200.0,
+    "splay_deg": 45.0,
+    "splay_from": 200.0,
+    "wing_flat": 200.0,
+    "len": 1250.0,
+    "wing_near_z": 900.0,
+    "wing_far_z": 400.0,
+    "cutoff_len": 200.0,
+    "cutoff_depth": 550.0,
+    "lot_t": 120.0,
+    "lot_margin": 200.0
+   },
+   "down": {
+    "style": "wing",
+    "head_t": 200.0,
+    "head_half": 675.0,
+    "head_top": 1200.0,
+    "apron_t": 200.0,
+    "slab_top_z": 0.0,
+    "wing_in": 475.0,
+    "wing_t": 200.0,
+    "wing_out_extra": 200.0,
+    "splay_deg": 45.0,
+    "splay_from": 200.0,
+    "wing_flat": 200.0,
+    "len": 1250.0,
+    "wing_near_z": 900.0,
+    "wing_far_z": 400.0,
+    "cutoff_len": 200.0,
+    "cutoff_depth": 550.0,
+    "lot_t": 120.0,
+    "lot_margin": 200.0
+   },
+   "cradle": {
+    "first": 1000.0,
+    "profile": [
+     [
+      -435.5,
+      -370
+     ],
+     [
+      -435.5,
+      -28
+     ],
+     [
+      -349.4,
+      107
+     ],
+     [
+      349.4,
+      107
+     ],
+     [
+      435.5,
+      -28
+     ],
+     [
+      435.5,
+      -370
+     ]
+    ],
+    "bulges": [
+     0,
+     0,
+     0.41421,
+     0,
+     0,
+     0
+    ],
+    "half": 435.5,
+    "lot_z": [
+     -470,
+     -370
+    ],
+    "cat_z": [
+     -620,
+     -470
+    ]
+   }
+  },
+  {
+   "id": "TRON-D800",
+   "name": "Cống tròn D0,8 m (thành 80, đầu cống theo bản vẽ D800)",
+   "kind": "round",
+   "cells": 1,
+   "clear_w": 800.0,
+   "clear_h": 750.0,
+   "wall_t": 80.0,
+   "cell_gap": 0.0,
+   "roof_t": 0.0,
+   "floor_t": 0.0,
+   "haunch": 0.0,
+   "unit_len": 1000.0,
+   "joint_gap": 10.0,
+   "base_t": 0.0,
+   "base_ext": 0.0,
+   "sand_t": 0.0,
+   "lean_t": 0.0,
+   "layer_ext": 0.0,
+   "up": {
+    "style": "wing",
+    "head_t": 200.0,
+    "head_half": 680.0,
+    "head_top": 1200.0,
+    "apron_t": 200.0,
+    "slab_top_z": 0.0,
+    "wing_in": 480.0,
+    "wing_t": 200.0,
+    "wing_out_extra": 200.0,
+    "splay_deg": 45.0,
+    "splay_from": 200.0,
+    "wing_flat": 200.0,
+    "len": 1250.0,
+    "wing_near_z": 900.0,
+    "wing_far_z": 400.0,
+    "cutoff_len": 200.0,
+    "cutoff_depth": 550.0,
+    "lot_t": 120.0,
+    "lot_margin": 200.0
+   },
+   "down": {
+    "style": "wing",
+    "head_t": 200.0,
+    "head_half": 680.0,
+    "head_top": 1200.0,
+    "apron_t": 200.0,
+    "slab_top_z": 0.0,
+    "wing_in": 480.0,
+    "wing_t": 200.0,
+    "wing_out_extra": 200.0,
+    "splay_deg": 45.0,
+    "splay_from": 200.0,
+    "wing_flat": 200.0,
+    "len": 1250.0,
+    "wing_near_z": 900.0,
+    "wing_far_z": 400.0,
+    "cutoff_len": 200.0,
+    "cutoff_depth": 550.0,
+    "lot_t": 120.0,
+    "lot_margin": 200.0
+   },
+   "cradle": {
+    "first": 1000.0,
+    "profile": [
+     [
+      -440.1,
+      -370
+     ],
+     [
+      -440.1,
+      -28
+     ],
+     [
+      -353.1,
+      107
+     ],
+     [
+      353.1,
+      107
+     ],
+     [
+      440.1,
+      -28
+     ],
+     [
+      440.1,
+      -370
+     ]
+    ],
+    "bulges": [
+     0,
+     0,
+     0.41421,
+     0,
+     0,
+     0
+    ],
+    "half": 440.1,
+    "lot_z": [
+     -470,
+     -370
+    ],
+    "cat_z": [
+     -620,
+     -470
+    ]
+   }
+  },
+  {
+   "id": "TRON-D1000",
+   "name": "Cống tròn D1 m (thành 100, đầu cống theo bản vẽ D1000)",
+   "kind": "round",
+   "cells": 1,
+   "clear_w": 1000.0,
+   "clear_h": 1000.0,
+   "wall_t": 100.0,
+   "cell_gap": 0.0,
+   "roof_t": 0.0,
+   "floor_t": 0.0,
+   "haunch": 0.0,
+   "unit_len": 1000.0,
+   "joint_gap": 10.0,
+   "base_t": 0.0,
+   "base_ext": 0.0,
+   "sand_t": 0.0,
+   "lean_t": 0.0,
+   "layer_ext": 0.0,
+   "up": {
+    "style": "wing",
+    "head_t": 200.0,
+    "head_half": 850.0,
+    "head_top": 1550.0,
+    "apron_t": 200.0,
+    "slab_top_z": -150.0,
+    "wing_in": 600.0,
+    "wing_t": 200.0,
+    "wing_out_extra": 200.0,
+    "splay_deg": 30.0,
+    "splay_from": 253.6,
+    "wing_flat": 200.0,
+    "len": 1700.0,
+    "wing_near_z": 1250.0,
+    "wing_far_z": 550.0,
+    "cutoff_len": 200.0,
+    "cutoff_depth": 550.0,
+    "lot_t": 100.0,
+    "lot_margin": 100.0
+   },
+   "down": {
+    "style": "wing",
+    "head_t": 200.0,
+    "head_half": 850.0,
+    "head_top": 1550.0,
+    "apron_t": 200.0,
+    "slab_top_z": -150.0,
+    "wing_in": 600.0,
+    "wing_t": 200.0,
+    "wing_out_extra": 200.0,
+    "splay_deg": 30.0,
+    "splay_from": 253.6,
+    "wing_flat": 200.0,
+    "len": 1700.0,
+    "wing_near_z": 1250.0,
+    "wing_far_z": 550.0,
+    "cutoff_len": 200.0,
+    "cutoff_depth": 550.0,
+    "lot_t": 100.0,
+    "lot_margin": 100.0
+   },
+   "cradle": {
+    "first": 1000.0,
+    "profile": [
+     [
+      -550.1,
+      -370
+     ],
+     [
+      -550.1,
+      -28
+     ],
+     [
+      -441.3,
+      107
+     ],
+     [
+      441.3,
+      107
+     ],
+     [
+      550.1,
+      -28
+     ],
+     [
+      550.1,
+      -370
+     ]
+    ],
+    "bulges": [
+     0,
+     0,
+     0.41421,
+     0,
+     0,
+     0
+    ],
+    "half": 550.1,
+    "lot_z": [
+     -470,
+     -370
+    ],
+    "cat_z": [
+     -620,
+     -470
+    ]
+   }
+  },
+  {
+   "id": "TRON-2xD1000",
+   "name": "Cống tròn 2 x D1 m",
+   "kind": "round",
+   "cells": 2,
+   "clear_w": 1000.0,
+   "clear_h": 1000.0,
+   "wall_t": 120.0,
+   "cell_gap": 0.0,
+   "roof_t": 0.0,
+   "floor_t": 0.0,
+   "haunch": 0.0,
+   "unit_len": 1000.0,
+   "joint_gap": 10.0,
+   "base_t": 300.0,
+   "base_ext": 200.0,
+   "sand_t": 100.0,
+   "lean_t": 0.0,
+   "layer_ext": 100.0,
+   "up": {
+    "foot_s": [
+     -499.3,
+     943
+    ],
+    "foot_half": 2492.5,
+    "foot_z": -1144.5,
+    "foot_notch": 120,
+    "hw_half": 2326.0,
+    "hw_top_half": 1756.0,
+    "hw_h": 1120.0,
+    "hw_top_s": [
+     843,
+     500
+    ],
+    "cap": {
+     "s": [
+      0,
+      500
+     ],
+     "top_s": 400,
+     "z": [
+      1120.0,
+      1447.0
+     ],
+     "half": 1756.0
+    },
+    "hole_ext": [
+     -10,
+     1100
+    ],
+    "lot_t": 100,
+    "cat_t": 150,
+    "wing": {
+     "s_far": -3420.4,
+     "s_near": -499.3,
+     "in_far": 2103.8,
+     "in_near": 1040.3,
+     "out_near": 2326.9,
+     "out_far": 2902.8,
+     "h": 1144.5,
+     "top_far_z": 163.5,
+     "top_near_z": 1120.0,
+     "nx": 0.2,
+     "nz": 0.2,
+     "cut_y": 2326.0,
+     "neck_h": 1120.0,
+     "foot_in": 2491.7,
+     "foot_out": 3069.2,
+     "foot_z": -817.5,
+     "khay_s": [
+      -3420.4,
+      -2588.2
+     ],
+     "khay_y": [
+      2904.4,
+      6231.6
+     ]
+    },
+    "apron": {
+     "depth": 250,
+     "khay_s": -2588.2,
+     "khay_z": -817.5
+    },
+    "outer": {
+     "s": [
+      -8413.7,
+      -3420.4
+     ],
+     "half": 6231.6,
+     "t": 200,
+     "khay_w": 500,
+     "khay_z": -817.5
+    }
+   },
+   "down": {
+    "foot_s": [
+     -499.3,
+     943
+    ],
+    "foot_half": 2492.5,
+    "foot_z": -1144.5,
+    "foot_notch": 120,
+    "hw_half": 2326.0,
+    "hw_top_half": 1756.0,
+    "hw_h": 1120.0,
+    "hw_top_s": [
+     843,
+     500
+    ],
+    "cap": {
+     "s": [
+      0,
+      500
+     ],
+     "top_s": 400,
+     "z": [
+      1120.0,
+      1447.0
+     ],
+     "half": 1756.0
+    },
+    "hole_ext": [
+     -10,
+     1100
+    ],
+    "lot_t": 100,
+    "cat_t": 150,
+    "wing": {
+     "s_far": -3420.4,
+     "s_near": -499.3,
+     "in_far": 2103.8,
+     "in_near": 1040.3,
+     "out_near": 2326.9,
+     "out_far": 2902.8,
+     "h": 1144.5,
+     "top_far_z": 163.5,
+     "top_near_z": 1120.0,
+     "nx": 0.2,
+     "nz": 0.2,
+     "cut_y": 2326.0,
+     "neck_h": 1120.0,
+     "foot_in": 2491.7,
+     "foot_out": 3069.2,
+     "foot_z": -817.5,
+     "khay_s": [
+      -3420.4,
+      -2588.2
+     ],
+     "khay_y": [
+      2904.4,
+      6231.6
+     ]
+    },
+    "apron": {
+     "depth": 250,
+     "khay_s": -2588.2,
+     "khay_z": -817.5
+    },
+    "outer": {
+     "s": [
+      -8413.7,
+      -3420.4
+     ],
+     "half": 6231.6,
+     "t": 200,
+     "khay_w": 500,
+     "khay_z": -817.5
+    }
+   }
+  },
+  {
+   "id": "TRON-D1250",
+   "name": "Cống tròn D1,25 m",
+   "kind": "round",
+   "cells": 1,
+   "clear_w": 1250.0,
+   "clear_h": 1250.0,
+   "wall_t": 120.0,
+   "cell_gap": 0.0,
+   "roof_t": 0.0,
+   "floor_t": 0.0,
+   "haunch": 0.0,
+   "unit_len": 1000.0,
+   "joint_gap": 10.0,
+   "base_t": 0.0,
+   "base_ext": 0.0,
+   "sand_t": 0.0,
+   "lean_t": 0.0,
+   "layer_ext": 0.0,
+   "up": {
+    "foot_s": [
+     -300.0,
+     943
+    ],
+    "foot_half": 1497.5,
+    "foot_z": -1400.0,
+    "foot_notch": 120,
+    "hw_half": 1397.5,
+    "hw_top_half": 1055.0,
+    "hw_h": 1370.0,
+    "hw_top_s": [
+     843,
+     500
+    ],
+    "cap": {
+     "s": [
+      0,
+      500
+     ],
+     "top_s": 400,
+     "z": [
+      1370.0,
+      1770.0
+     ],
+     "half": 1055.0
+    },
+    "hole_ext": [
+     -10,
+     1100
+    ],
+    "lot_t": 100,
+    "cat_t": 150,
+    "wing": {
+     "s_far": -2055.0,
+     "s_near": -300.0,
+     "in_far": 1264.0,
+     "in_near": 625.0,
+     "out_near": 1398.0,
+     "out_far": 1744.0,
+     "h": 1400.0,
+     "top_far_z": 200.0,
+     "top_near_z": 1370.0,
+     "nx": 0.2,
+     "nz": 0.2,
+     "cut_y": 1397.5,
+     "neck_h": 1370.0,
+     "foot_in": 1497.0,
+     "foot_out": 1844.0,
+     "foot_z": -1000.0,
+     "khay_s": [
+      -2055.0,
+      -1555.0
+     ],
+     "khay_y": [
+      1745.0,
+      3744.0
+     ]
+    },
+    "apron": {
+     "depth": 250,
+     "khay_s": -1555.0,
+     "khay_z": -1000.0
+    },
+    "outer": {
+     "s": [
+      -5055.0,
+      -2055.0
+     ],
+     "half": 3744.0,
+     "t": 200,
+     "khay_w": 500,
+     "khay_z": -1000.0
+    }
+   },
+   "down": {
+    "foot_s": [
+     -300.0,
+     943
+    ],
+    "foot_half": 1497.5,
+    "foot_z": -1400.0,
+    "foot_notch": 120,
+    "hw_half": 1397.5,
+    "hw_top_half": 1055.0,
+    "hw_h": 1370.0,
+    "hw_top_s": [
+     843,
+     500
+    ],
+    "cap": {
+     "s": [
+      0,
+      500
+     ],
+     "top_s": 400,
+     "z": [
+      1370.0,
+      1770.0
+     ],
+     "half": 1055.0
+    },
+    "hole_ext": [
+     -10,
+     1100
+    ],
+    "lot_t": 100,
+    "cat_t": 150,
+    "wing": {
+     "s_far": -2055.0,
+     "s_near": -300.0,
+     "in_far": 1264.0,
+     "in_near": 625.0,
+     "out_near": 1398.0,
+     "out_far": 1744.0,
+     "h": 1400.0,
+     "top_far_z": 200.0,
+     "top_near_z": 1370.0,
+     "nx": 0.2,
+     "nz": 0.2,
+     "cut_y": 1397.5,
+     "neck_h": 1370.0,
+     "foot_in": 1497.0,
+     "foot_out": 1844.0,
+     "foot_z": -1000.0,
+     "khay_s": [
+      -2055.0,
+      -1555.0
+     ],
+     "khay_y": [
+      1745.0,
+      3744.0
+     ]
+    },
+    "apron": {
+     "depth": 250,
+     "khay_s": -1555.0,
+     "khay_z": -1000.0
+    },
+    "outer": {
+     "s": [
+      -5055.0,
+      -2055.0
+     ],
+     "half": 3744.0,
+     "t": 200,
+     "khay_w": 500,
+     "khay_z": -1000.0
+    }
+   },
+   "cradle": {
+    "first": 943,
+    "profile": [
+     [
+      -683.0,
+      -370
+     ],
+     [
+      -683.0,
+      -28
+     ],
+     [
+      -548.0,
+      107
+     ],
+     [
+      548.0,
+      107
+     ],
+     [
+      683.0,
+      -28
+     ],
+     [
+      683.0,
+      -370
+     ]
+    ],
+    "bulges": [
+     0,
+     0,
+     0.41421,
+     0,
+     0,
+     0
+    ],
+    "half": 683.0,
+    "lot_z": [
+     -470,
+     -370
+    ],
+    "cat_z": [
+     -620,
+     -470
+    ]
+   }
+  },
+  {
+   "id": "TRON-2xD1250",
+   "name": "Cống tròn 2 x D1,25 m",
+   "kind": "round",
+   "cells": 2,
+   "clear_w": 1250.0,
+   "clear_h": 1250.0,
+   "wall_t": 140.0,
+   "cell_gap": 0.0,
+   "roof_t": 0.0,
+   "floor_t": 0.0,
+   "haunch": 0.0,
+   "unit_len": 1000.0,
+   "joint_gap": 10.0,
+   "base_t": 300.0,
+   "base_ext": 200.0,
+   "sand_t": 100.0,
+   "lean_t": 0.0,
+   "layer_ext": 100.0,
+   "up": {
+    "foot_s": [
+     -616.1,
+     943
+    ],
+    "foot_half": 3075.4,
+    "foot_z": -1420.4,
+    "foot_notch": 120,
+    "hw_half": 2870.0,
+    "hw_top_half": 2166.6,
+    "hw_h": 1390.0,
+    "hw_top_s": [
+     843,
+     500
+    ],
+    "cap": {
+     "s": [
+      0,
+      500
+     ],
+     "top_s": 400,
+     "z": [
+      1390.0,
+      1795.8
+     ],
+     "half": 2166.6
+    },
+    "hole_ext": [
+     -10,
+     1100
+    ],
+    "lot_t": 100,
+    "cat_t": 150,
+    "wing": {
+     "s_far": -4220.3,
+     "s_near": -616.1,
+     "in_far": 2595.9,
+     "in_near": 1283.6,
+     "out_near": 2871.1,
+     "out_far": 3581.6,
+     "h": 1420.4,
+     "top_far_z": 202.9,
+     "top_near_z": 1390.0,
+     "nx": 0.2,
+     "nz": 0.2,
+     "cut_y": 2870.0,
+     "neck_h": 1390.0,
+     "foot_in": 3074.4,
+     "foot_out": 3787.0,
+     "foot_z": -1014.6,
+     "khay_s": [
+      -4220.3,
+      -3193.5
+     ],
+     "khay_y": [
+      3583.7,
+      7689.0
+     ]
+    },
+    "apron": {
+     "depth": 250,
+     "khay_s": -3193.5,
+     "khay_z": -1014.6
+    },
+    "outer": {
+     "s": [
+      -10381.4,
+      -4220.3
+     ],
+     "half": 7689.0,
+     "t": 200,
+     "khay_w": 500,
+     "khay_z": -1014.6
+    }
+   },
+   "down": {
+    "foot_s": [
+     -616.1,
+     943
+    ],
+    "foot_half": 3075.4,
+    "foot_z": -1420.4,
+    "foot_notch": 120,
+    "hw_half": 2870.0,
+    "hw_top_half": 2166.6,
+    "hw_h": 1390.0,
+    "hw_top_s": [
+     843,
+     500
+    ],
+    "cap": {
+     "s": [
+      0,
+      500
+     ],
+     "top_s": 400,
+     "z": [
+      1390.0,
+      1795.8
+     ],
+     "half": 2166.6
+    },
+    "hole_ext": [
+     -10,
+     1100
+    ],
+    "lot_t": 100,
+    "cat_t": 150,
+    "wing": {
+     "s_far": -4220.3,
+     "s_near": -616.1,
+     "in_far": 2595.9,
+     "in_near": 1283.6,
+     "out_near": 2871.1,
+     "out_far": 3581.6,
+     "h": 1420.4,
+     "top_far_z": 202.9,
+     "top_near_z": 1390.0,
+     "nx": 0.2,
+     "nz": 0.2,
+     "cut_y": 2870.0,
+     "neck_h": 1390.0,
+     "foot_in": 3074.4,
+     "foot_out": 3787.0,
+     "foot_z": -1014.6,
+     "khay_s": [
+      -4220.3,
+      -3193.5
+     ],
+     "khay_y": [
+      3583.7,
+      7689.0
+     ]
+    },
+    "apron": {
+     "depth": 250,
+     "khay_s": -3193.5,
+     "khay_z": -1014.6
+    },
+    "outer": {
+     "s": [
+      -10381.4,
+      -4220.3
+     ],
+     "half": 7689.0,
+     "t": 200,
+     "khay_w": 500,
+     "khay_z": -1014.6
+    }
+   }
+  },
+  {
+   "id": "TRON-D1500",
+   "name": "Cống tròn D1,5 m",
+   "kind": "round",
+   "cells": 1,
+   "clear_w": 1500.0,
+   "clear_h": 1500.0,
+   "wall_t": 150.0,
+   "cell_gap": 0.0,
+   "roof_t": 0.0,
+   "floor_t": 0.0,
+   "haunch": 0.0,
+   "unit_len": 1000.0,
+   "joint_gap": 10.0,
+   "base_t": 0.0,
+   "base_ext": 0.0,
+   "sand_t": 0.0,
+   "lean_t": 0.0,
+   "layer_ext": 0.0,
+   "up": {
+    "foot_s": [
+     -362.4,
+     943
+    ],
+    "foot_half": 1809.1,
+    "foot_z": -1686.1,
+    "foot_notch": 120,
+    "hw_half": 1688.3,
+    "hw_top_half": 1274.5,
+    "hw_h": 1650.0,
+    "hw_top_s": [
+     843,
+     500
+    ],
+    "cap": {
+     "s": [
+      0,
+      500
+     ],
+     "top_s": 400,
+     "z": [
+      1650.0,
+      2131.8
+     ],
+     "half": 1274.5
+    },
+    "hole_ext": [
+     -10,
+     1100
+    ],
+    "lot_t": 100,
+    "cat_t": 150,
+    "wing": {
+     "s_far": -2482.6,
+     "s_near": -362.4,
+     "in_far": 1527.0,
+     "in_near": 755.0,
+     "out_near": 1688.9,
+     "out_far": 2106.8,
+     "h": 1686.1,
+     "top_far_z": 240.9,
+     "top_near_z": 1650.0,
+     "nx": 0.2,
+     "nz": 0.2,
+     "cut_y": 1688.3,
+     "neck_h": 1650.0,
+     "foot_in": 1808.5,
+     "foot_out": 2227.7,
+     "foot_z": -1204.4,
+     "khay_s": [
+      -2482.6,
+      -1878.5
+     ],
+     "khay_y": [
+      2108.1,
+      4523.0
+     ]
+    },
+    "apron": {
+     "depth": 250,
+     "khay_s": -1878.5,
+     "khay_z": -1204.4
+    },
+    "outer": {
+     "s": [
+      -6106.7,
+      -2482.6
+     ],
+     "half": 4523.0,
+     "t": 200,
+     "khay_w": 500,
+     "khay_z": -1204.4
+    }
+   },
+   "down": {
+    "foot_s": [
+     -362.4,
+     943
+    ],
+    "foot_half": 1809.1,
+    "foot_z": -1686.1,
+    "foot_notch": 120,
+    "hw_half": 1688.3,
+    "hw_top_half": 1274.5,
+    "hw_h": 1650.0,
+    "hw_top_s": [
+     843,
+     500
+    ],
+    "cap": {
+     "s": [
+      0,
+      500
+     ],
+     "top_s": 400,
+     "z": [
+      1650.0,
+      2131.8
+     ],
+     "half": 1274.5
+    },
+    "hole_ext": [
+     -10,
+     1100
+    ],
+    "lot_t": 100,
+    "cat_t": 150,
+    "wing": {
+     "s_far": -2482.6,
+     "s_near": -362.4,
+     "in_far": 1527.0,
+     "in_near": 755.0,
+     "out_near": 1688.9,
+     "out_far": 2106.8,
+     "h": 1686.1,
+     "top_far_z": 240.9,
+     "top_near_z": 1650.0,
+     "nx": 0.2,
+     "nz": 0.2,
+     "cut_y": 1688.3,
+     "neck_h": 1650.0,
+     "foot_in": 1808.5,
+     "foot_out": 2227.7,
+     "foot_z": -1204.4,
+     "khay_s": [
+      -2482.6,
+      -1878.5
+     ],
+     "khay_y": [
+      2108.1,
+      4523.0
+     ]
+    },
+    "apron": {
+     "depth": 250,
+     "khay_s": -1878.5,
+     "khay_z": -1204.4
+    },
+    "outer": {
+     "s": [
+      -6106.7,
+      -2482.6
+     ],
+     "half": 4523.0,
+     "t": 200,
+     "khay_w": 500,
+     "khay_z": -1204.4
+    }
+   },
+   "cradle": {
+    "first": 943,
+    "profile": [
+     [
+      -825.1,
+      -370
+     ],
+     [
+      -825.1,
+      -28
+     ],
+     [
+      -662.0,
+      107
+     ],
+     [
+      662.0,
+      107
+     ],
+     [
+      825.1,
+      -28
+     ],
+     [
+      825.1,
+      -370
+     ]
+    ],
+    "bulges": [
+     0,
+     0,
+     0.41421,
+     0,
+     0,
+     0
+    ],
+    "half": 825.1,
+    "lot_z": [
+     -470,
+     -370
+    ],
+    "cat_z": [
+     -620,
+     -470
+    ]
+   }
+  },
+  {
+   "id": "TRON-2xD1500",
+   "name": "Cống tròn 2 x D1,5 m",
+   "kind": "round",
+   "cells": 2,
+   "clear_w": 1500.0,
+   "clear_h": 1500.0,
+   "wall_t": 150.0,
+   "cell_gap": 0.0,
+   "roof_t": 0.0,
+   "floor_t": 0.0,
+   "haunch": 0.0,
+   "unit_len": 1000.0,
+   "joint_gap": 10.0,
+   "base_t": 300.0,
+   "base_ext": 200.0,
+   "sand_t": 100.0,
+   "lean_t": 0.0,
+   "layer_ext": 100.0,
+   "up": {
+    "foot_s": [
+     -724.8,
+     943
+    ],
+    "foot_half": 3618.1,
+    "foot_z": -1686.1,
+    "foot_notch": 120,
+    "hw_half": 3376.5,
+    "hw_top_half": 2549.0,
+    "hw_h": 1650.0,
+    "hw_top_s": [
+     843,
+     500
+    ],
+    "cap": {
+     "s": [
+      0,
+      500
+     ],
+     "top_s": 400,
+     "z": [
+      1650.0,
+      2131.8
+     ],
+     "half": 2549.0
+    },
+    "hole_ext": [
+     -10,
+     1100
+    ],
+    "lot_t": 100,
+    "cat_t": 150,
+    "wing": {
+     "s_far": -4965.1,
+     "s_near": -724.8,
+     "in_far": 3054.0,
+     "in_near": 1510.1,
+     "out_near": 3377.7,
+     "out_far": 4213.7,
+     "h": 1686.1,
+     "top_far_z": 240.9,
+     "top_near_z": 1650.0,
+     "nx": 0.2,
+     "nz": 0.2,
+     "cut_y": 3376.5,
+     "neck_h": 1650.0,
+     "foot_in": 3616.9,
+     "foot_out": 4455.3,
+     "foot_z": -1204.4,
+     "khay_s": [
+      -4965.1,
+      -3757.0
+     ],
+     "khay_y": [
+      4216.1,
+      9045.9
+     ]
+    },
+    "apron": {
+     "depth": 250,
+     "khay_s": -3757.0,
+     "khay_z": -1204.4
+    },
+    "outer": {
+     "s": [
+      -12213.4,
+      -4965.1
+     ],
+     "half": 9045.9,
+     "t": 200,
+     "khay_w": 500,
+     "khay_z": -1204.4
+    }
+   },
+   "down": {
+    "foot_s": [
+     -724.8,
+     943
+    ],
+    "foot_half": 3618.1,
+    "foot_z": -1686.1,
+    "foot_notch": 120,
+    "hw_half": 3376.5,
+    "hw_top_half": 2549.0,
+    "hw_h": 1650.0,
+    "hw_top_s": [
+     843,
+     500
+    ],
+    "cap": {
+     "s": [
+      0,
+      500
+     ],
+     "top_s": 400,
+     "z": [
+      1650.0,
+      2131.8
+     ],
+     "half": 2549.0
+    },
+    "hole_ext": [
+     -10,
+     1100
+    ],
+    "lot_t": 100,
+    "cat_t": 150,
+    "wing": {
+     "s_far": -4965.1,
+     "s_near": -724.8,
+     "in_far": 3054.0,
+     "in_near": 1510.1,
+     "out_near": 3377.7,
+     "out_far": 4213.7,
+     "h": 1686.1,
+     "top_far_z": 240.9,
+     "top_near_z": 1650.0,
+     "nx": 0.2,
+     "nz": 0.2,
+     "cut_y": 3376.5,
+     "neck_h": 1650.0,
+     "foot_in": 3616.9,
+     "foot_out": 4455.3,
+     "foot_z": -1204.4,
+     "khay_s": [
+      -4965.1,
+      -3757.0
+     ],
+     "khay_y": [
+      4216.1,
+      9045.9
+     ]
+    },
+    "apron": {
+     "depth": 250,
+     "khay_s": -3757.0,
+     "khay_z": -1204.4
+    },
+    "outer": {
+     "s": [
+      -12213.4,
+      -4965.1
+     ],
+     "half": 9045.9,
+     "t": 200,
+     "khay_w": 500,
+     "khay_z": -1204.4
+    }
+   }
+  },
+  {
+   "id": "TRON-3xD1500",
+   "name": "Cống tròn 3 x D1,5 m",
+   "kind": "round",
+   "cells": 3,
+   "clear_w": 1500.0,
+   "clear_h": 1500.0,
+   "wall_t": 150.0,
+   "cell_gap": 0.0,
+   "roof_t": 0.0,
+   "floor_t": 0.0,
+   "haunch": 0.0,
+   "unit_len": 1000.0,
+   "joint_gap": 10.0,
+   "base_t": 300.0,
+   "base_ext": 200.0,
+   "sand_t": 100.0,
+   "lean_t": 0.0,
+   "layer_ext": 100.0,
+   "up": {
+    "foot_s": [
+     -1087.2,
+     943
+    ],
+    "foot_half": 5427.2,
+    "foot_z": -1686.1,
+    "foot_notch": 120,
+    "hw_half": 5064.8,
+    "hw_top_half": 3823.5,
+    "hw_h": 1650.0,
+    "hw_top_s": [
+     843,
+     500
+    ],
+    "cap": {
+     "s": [
+      0,
+      500
+     ],
+     "top_s": 400,
+     "z": [
+      1650.0,
+      2131.8
+     ],
+     "half": 3823.5
+    },
+    "hole_ext": [
+     -10,
+     1100
+    ],
+    "lot_t": 100,
+    "cat_t": 150,
+    "wing": {
+     "s_far": -7447.7,
+     "s_near": -1087.2,
+     "in_far": 4580.9,
+     "in_near": 2265.1,
+     "out_near": 5066.6,
+     "out_far": 6320.5,
+     "h": 1686.1,
+     "top_far_z": 240.9,
+     "top_near_z": 1650.0,
+     "nx": 0.2,
+     "nz": 0.2,
+     "cut_y": 5064.8,
+     "neck_h": 1650.0,
+     "foot_in": 5425.4,
+     "foot_out": 6683.0,
+     "foot_z": -1204.4,
+     "khay_s": [
+      -7447.7,
+      -5635.6
+     ],
+     "khay_y": [
+      6324.2,
+      13568.9
+     ]
+    },
+    "apron": {
+     "depth": 250,
+     "khay_s": -5635.6,
+     "khay_z": -1204.4
+    },
+    "outer": {
+     "s": [
+      -18320.1,
+      -7447.7
+     ],
+     "half": 13568.9,
+     "t": 200,
+     "khay_w": 500,
+     "khay_z": -1204.4
+    }
+   },
+   "down": {
+    "foot_s": [
+     -1087.2,
+     943
+    ],
+    "foot_half": 5427.2,
+    "foot_z": -1686.1,
+    "foot_notch": 120,
+    "hw_half": 5064.8,
+    "hw_top_half": 3823.5,
+    "hw_h": 1650.0,
+    "hw_top_s": [
+     843,
+     500
+    ],
+    "cap": {
+     "s": [
+      0,
+      500
+     ],
+     "top_s": 400,
+     "z": [
+      1650.0,
+      2131.8
+     ],
+     "half": 3823.5
+    },
+    "hole_ext": [
+     -10,
+     1100
+    ],
+    "lot_t": 100,
+    "cat_t": 150,
+    "wing": {
+     "s_far": -7447.7,
+     "s_near": -1087.2,
+     "in_far": 4580.9,
+     "in_near": 2265.1,
+     "out_near": 5066.6,
+     "out_far": 6320.5,
+     "h": 1686.1,
+     "top_far_z": 240.9,
+     "top_near_z": 1650.0,
+     "nx": 0.2,
+     "nz": 0.2,
+     "cut_y": 5064.8,
+     "neck_h": 1650.0,
+     "foot_in": 5425.4,
+     "foot_out": 6683.0,
+     "foot_z": -1204.4,
+     "khay_s": [
+      -7447.7,
+      -5635.6
+     ],
+     "khay_y": [
+      6324.2,
+      13568.9
+     ]
+    },
+    "apron": {
+     "depth": 250,
+     "khay_s": -5635.6,
+     "khay_z": -1204.4
+    },
+    "outer": {
+     "s": [
+      -18320.1,
+      -7447.7
+     ],
+     "half": 13568.9,
+     "t": 200,
+     "khay_w": 500,
+     "khay_z": -1204.4
+    }
+   }
+  },
+  {
+   "id": "TRON-D2000",
+   "name": "Cống tròn D2 m",
+   "kind": "round",
+   "cells": 1,
+   "clear_w": 2000.0,
+   "clear_h": 2000.0,
+   "wall_t": 200.0,
+   "cell_gap": 0.0,
+   "roof_t": 0.0,
+   "floor_t": 0.0,
+   "haunch": 0.0,
+   "unit_len": 1000.0,
+   "joint_gap": 10.0,
+   "base_t": 0.0,
+   "base_ext": 0.0,
+   "sand_t": 0.0,
+   "lean_t": 0.0,
+   "layer_ext": 0.0,
+   "up": {
+    "foot_s": [
+     -483.2,
+     943
+    ],
+    "foot_half": 2412.1,
+    "foot_z": -2248.2,
+    "foot_notch": 120,
+    "hw_half": 2251.0,
+    "hw_top_half": 1699.3,
+    "hw_h": 2200.0,
+    "hw_top_s": [
+     843,
+     500
+    ],
+    "cap": {
+     "s": [
+      0,
+      500
+     ],
+     "top_s": 400,
+     "z": [
+      2200.0,
+      2842.3
+     ],
+     "half": 1699.3
+    },
+    "hole_ext": [
+     -10,
+     1100
+    ],
+    "lot_t": 100,
+    "cat_t": 150,
+    "wing": {
+     "s_far": -3310.1,
+     "s_near": -483.2,
+     "in_far": 2036.0,
+     "in_near": 1006.7,
+     "out_near": 2251.8,
+     "out_far": 2809.1,
+     "h": 2248.2,
+     "top_far_z": 321.2,
+     "top_near_z": 2200.0,
+     "nx": 0.2,
+     "nz": 0.2,
+     "cut_y": 2251.0,
+     "neck_h": 2200.0,
+     "foot_in": 2411.3,
+     "foot_out": 2970.2,
+     "foot_z": -1605.8,
+     "khay_s": [
+      -3310.1,
+      -2504.7
+     ],
+     "khay_y": [
+      2810.7,
+      6030.6
+     ]
+    },
+    "apron": {
+     "depth": 250,
+     "khay_s": -2504.7,
+     "khay_z": -1605.8
+    },
+    "outer": {
+     "s": [
+      -8142.3,
+      -3310.1
+     ],
+     "half": 6030.6,
+     "t": 200,
+     "khay_w": 500,
+     "khay_z": -1605.8
+    }
+   },
+   "down": {
+    "foot_s": [
+     -483.2,
+     943
+    ],
+    "foot_half": 2412.1,
+    "foot_z": -2248.2,
+    "foot_notch": 120,
+    "hw_half": 2251.0,
+    "hw_top_half": 1699.3,
+    "hw_h": 2200.0,
+    "hw_top_s": [
+     843,
+     500
+    ],
+    "cap": {
+     "s": [
+      0,
+      500
+     ],
+     "top_s": 400,
+     "z": [
+      2200.0,
+      2842.3
+     ],
+     "half": 1699.3
+    },
+    "hole_ext": [
+     -10,
+     1100
+    ],
+    "lot_t": 100,
+    "cat_t": 150,
+    "wing": {
+     "s_far": -3310.1,
+     "s_near": -483.2,
+     "in_far": 2036.0,
+     "in_near": 1006.7,
+     "out_near": 2251.8,
+     "out_far": 2809.1,
+     "h": 2248.2,
+     "top_far_z": 321.2,
+     "top_near_z": 2200.0,
+     "nx": 0.2,
+     "nz": 0.2,
+     "cut_y": 2251.0,
+     "neck_h": 2200.0,
+     "foot_in": 2411.3,
+     "foot_out": 2970.2,
+     "foot_z": -1605.8,
+     "khay_s": [
+      -3310.1,
+      -2504.7
+     ],
+     "khay_y": [
+      2810.7,
+      6030.6
+     ]
+    },
+    "apron": {
+     "depth": 250,
+     "khay_s": -2504.7,
+     "khay_z": -1605.8
+    },
+    "outer": {
+     "s": [
+      -8142.3,
+      -3310.1
+     ],
+     "half": 6030.6,
+     "t": 200,
+     "khay_w": 500,
+     "khay_z": -1605.8
+    }
+   },
+   "cradle": {
+    "first": 943,
+    "profile": [
+     [
+      -1100.1,
+      -370
+     ],
+     [
+      -1100.1,
+      -28
+     ],
+     [
+      -882.7,
+      107
+     ],
+     [
+      882.7,
+      107
+     ],
+     [
+      1100.1,
+      -28
+     ],
+     [
+      1100.1,
+      -370
+     ]
+    ],
+    "bulges": [
+     0,
+     0,
+     0.41421,
+     0,
+     0,
+     0
+    ],
+    "half": 1100.1,
+    "lot_z": [
+     -470,
+     -370
+    ],
+    "cat_z": [
+     -620,
+     -470
+    ]
+   }
+  },
+  {
+   "id": "TRON-2xD2000",
+   "name": "Cống tròn 2 x D2 m",
+   "kind": "round",
+   "cells": 2,
+   "clear_w": 2000.0,
+   "clear_h": 2000.0,
+   "wall_t": 200.0,
+   "cell_gap": 0.0,
+   "roof_t": 0.0,
+   "floor_t": 0.0,
+   "haunch": 0.0,
+   "unit_len": 1000.0,
+   "joint_gap": 10.0,
+   "base_t": 300.0,
+   "base_ext": 200.0,
+   "sand_t": 100.0,
+   "lean_t": 0.0,
+   "layer_ext": 100.0,
+   "up": {
+    "foot_s": [
+     -966.4,
+     943
+    ],
+    "foot_half": 4824.2,
+    "foot_z": -2248.2,
+    "foot_notch": 120,
+    "hw_half": 4502.0,
+    "hw_top_half": 3398.7,
+    "hw_h": 2200.0,
+    "hw_top_s": [
+     843,
+     500
+    ],
+    "cap": {
+     "s": [
+      0,
+      500
+     ],
+     "top_s": 400,
+     "z": [
+      2200.0,
+      2842.3
+     ],
+     "half": 3398.7
+    },
+    "hole_ext": [
+     -10,
+     1100
+    ],
+    "lot_t": 100,
+    "cat_t": 150,
+    "wing": {
+     "s_far": -6620.1,
+     "s_near": -966.4,
+     "in_far": 4071.9,
+     "in_near": 2013.4,
+     "out_near": 4503.6,
+     "out_far": 5618.3,
+     "h": 2248.2,
+     "top_far_z": 321.2,
+     "top_near_z": 2200.0,
+     "nx": 0.2,
+     "nz": 0.2,
+     "cut_y": 4502.0,
+     "neck_h": 2200.0,
+     "foot_in": 4822.6,
+     "foot_out": 5940.4,
+     "foot_z": -1605.8,
+     "khay_s": [
+      -6620.1,
+      -5009.4
+     ],
+     "khay_y": [
+      5621.5,
+      12061.2
+     ]
+    },
+    "apron": {
+     "depth": 250,
+     "khay_s": -5009.4,
+     "khay_z": -1605.8
+    },
+    "outer": {
+     "s": [
+      -16284.6,
+      -6620.1
+     ],
+     "half": 12061.2,
+     "t": 200,
+     "khay_w": 500,
+     "khay_z": -1605.8
+    }
+   },
+   "down": {
+    "foot_s": [
+     -966.4,
+     943
+    ],
+    "foot_half": 4824.2,
+    "foot_z": -2248.2,
+    "foot_notch": 120,
+    "hw_half": 4502.0,
+    "hw_top_half": 3398.7,
+    "hw_h": 2200.0,
+    "hw_top_s": [
+     843,
+     500
+    ],
+    "cap": {
+     "s": [
+      0,
+      500
+     ],
+     "top_s": 400,
+     "z": [
+      2200.0,
+      2842.3
+     ],
+     "half": 3398.7
+    },
+    "hole_ext": [
+     -10,
+     1100
+    ],
+    "lot_t": 100,
+    "cat_t": 150,
+    "wing": {
+     "s_far": -6620.1,
+     "s_near": -966.4,
+     "in_far": 4071.9,
+     "in_near": 2013.4,
+     "out_near": 4503.6,
+     "out_far": 5618.3,
+     "h": 2248.2,
+     "top_far_z": 321.2,
+     "top_near_z": 2200.0,
+     "nx": 0.2,
+     "nz": 0.2,
+     "cut_y": 4502.0,
+     "neck_h": 2200.0,
+     "foot_in": 4822.6,
+     "foot_out": 5940.4,
+     "foot_z": -1605.8,
+     "khay_s": [
+      -6620.1,
+      -5009.4
+     ],
+     "khay_y": [
+      5621.5,
+      12061.2
+     ]
+    },
+    "apron": {
+     "depth": 250,
+     "khay_s": -5009.4,
+     "khay_z": -1605.8
+    },
+    "outer": {
+     "s": [
+      -16284.6,
+      -6620.1
+     ],
+     "half": 12061.2,
+     "t": 200,
+     "khay_w": 500,
+     "khay_z": -1605.8
+    }
+   }
+  },
+  {
+   "id": "HOP-DS-1000x1000",
+   "name": "Cống hộp đúc sẵn 1 x 1 m",
+   "kind": "box_precast",
+   "cells": 1,
+   "clear_w": 1000.0,
+   "clear_h": 1000.0,
+   "wall_t": 120.0,
+   "cell_gap": 0.0,
+   "roof_t": 0.0,
+   "floor_t": 0.0,
+   "haunch": 100.0,
+   "unit_len": 1200.0,
+   "joint_gap": 10.0,
+   "base_t": 300.0,
+   "base_ext": 200.0,
+   "sand_t": 100.0,
+   "lean_t": 0.0,
+   "layer_ext": 100.0,
+   "up": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 1100.0,
+    "straight_len": 300.0,
+    "wing_t": 120.0,
+    "slab_t": 120.0,
+    "wing_far": 350.0,
+    "lot_t": 100.0
+   },
+   "down": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 1100.0,
+    "straight_len": 300.0,
+    "wing_t": 120.0,
+    "slab_t": 120.0,
+    "wing_far": 350.0,
+    "lot_t": 100.0
+   }
+  },
+  {
+   "id": "HOP-DS-1200x1200",
+   "name": "Cống hộp đúc sẵn 1,2 x 1,2 m",
+   "kind": "box_precast",
+   "cells": 1,
+   "clear_w": 1200.0,
+   "clear_h": 1200.0,
+   "wall_t": 120.0,
+   "cell_gap": 0.0,
+   "roof_t": 0.0,
+   "floor_t": 0.0,
+   "haunch": 100.0,
+   "unit_len": 1200.0,
+   "joint_gap": 10.0,
+   "base_t": 300.0,
+   "base_ext": 200.0,
+   "sand_t": 100.0,
+   "lean_t": 0.0,
+   "layer_ext": 100.0,
+   "up": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 1300.0,
+    "straight_len": 300.0,
+    "wing_t": 120.0,
+    "slab_t": 120.0,
+    "wing_far": 400.0,
+    "lot_t": 100.0
+   },
+   "down": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 1300.0,
+    "straight_len": 300.0,
+    "wing_t": 120.0,
+    "slab_t": 120.0,
+    "wing_far": 400.0,
+    "lot_t": 100.0
+   }
+  },
+  {
+   "id": "HOP-DS-1600x1600",
+   "name": "Cống hộp đúc sẵn 1,6 x 1,6 m",
+   "kind": "box_precast",
+   "cells": 1,
+   "clear_w": 1600.0,
+   "clear_h": 1600.0,
+   "wall_t": 160.0,
+   "cell_gap": 0.0,
+   "roof_t": 0.0,
+   "floor_t": 0.0,
+   "haunch": 150.0,
+   "unit_len": 1200.0,
+   "joint_gap": 10.0,
+   "base_t": 300.0,
+   "base_ext": 200.0,
+   "sand_t": 100.0,
+   "lean_t": 0.0,
+   "layer_ext": 100.0,
+   "up": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 1750.0,
+    "straight_len": 300.0,
+    "wing_t": 160.0,
+    "slab_t": 160.0,
+    "wing_far": 550.0,
+    "lot_t": 100.0
+   },
+   "down": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 1750.0,
+    "straight_len": 300.0,
+    "wing_t": 160.0,
+    "slab_t": 160.0,
+    "wing_far": 550.0,
+    "lot_t": 100.0
+   }
+  },
+  {
+   "id": "HOP-DS-1600x2000",
+   "name": "Cống hộp đúc sẵn 1,6 x 2 m",
+   "kind": "box_precast",
+   "cells": 1,
+   "clear_w": 1600.0,
+   "clear_h": 2000.0,
+   "wall_t": 200.0,
+   "cell_gap": 0.0,
+   "roof_t": 0.0,
+   "floor_t": 0.0,
+   "haunch": 150.0,
+   "unit_len": 1200.0,
+   "joint_gap": 10.0,
+   "base_t": 300.0,
+   "base_ext": 200.0,
+   "sand_t": 100.0,
+   "lean_t": 0.0,
+   "layer_ext": 100.0,
+   "up": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 2150.0,
+    "straight_len": 300.0,
+    "wing_t": 200.0,
+    "slab_t": 200.0,
+    "wing_far": 650.0,
+    "lot_t": 100.0
+   },
+   "down": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 2150.0,
+    "straight_len": 300.0,
+    "wing_t": 200.0,
+    "slab_t": 200.0,
+    "wing_far": 650.0,
+    "lot_t": 100.0
+   }
+  },
+  {
+   "id": "HOP-DS-2000x2000",
+   "name": "Cống hộp đúc sẵn 2 x 2 m",
+   "kind": "box_precast",
+   "cells": 1,
+   "clear_w": 2000.0,
+   "clear_h": 2000.0,
+   "wall_t": 200.0,
+   "cell_gap": 0.0,
+   "roof_t": 0.0,
+   "floor_t": 0.0,
+   "haunch": 150.0,
+   "unit_len": 1200.0,
+   "joint_gap": 10.0,
+   "base_t": 300.0,
+   "base_ext": 200.0,
+   "sand_t": 100.0,
+   "lean_t": 0.0,
+   "layer_ext": 100.0,
+   "up": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 2150.0,
+    "straight_len": 300.0,
+    "wing_t": 200.0,
+    "slab_t": 200.0,
+    "wing_far": 650.0,
+    "lot_t": 100.0
+   },
+   "down": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 2150.0,
+    "straight_len": 300.0,
+    "wing_t": 200.0,
+    "slab_t": 200.0,
+    "wing_far": 650.0,
+    "lot_t": 100.0
+   }
+  },
+  {
+   "id": "HOP-DS-2500x2500",
+   "name": "Cống hộp đúc sẵn 2,5 x 2,5 m",
+   "kind": "box_precast",
+   "cells": 1,
+   "clear_w": 2500.0,
+   "clear_h": 2500.0,
+   "wall_t": 250.0,
+   "cell_gap": 0.0,
+   "roof_t": 0.0,
+   "floor_t": 0.0,
+   "haunch": 150.0,
+   "unit_len": 1200.0,
+   "joint_gap": 10.0,
+   "base_t": 300.0,
+   "base_ext": 200.0,
+   "sand_t": 100.0,
+   "lean_t": 0.0,
+   "layer_ext": 100.0,
+   "up": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 2700.0,
+    "straight_len": 300.0,
+    "wing_t": 250.0,
+    "slab_t": 250.0,
+    "wing_far": 800.0,
+    "lot_t": 100.0
+   },
+   "down": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 2700.0,
+    "straight_len": 300.0,
+    "wing_t": 250.0,
+    "slab_t": 250.0,
+    "wing_far": 800.0,
+    "lot_t": 100.0
+   }
+  },
+  {
+   "id": "HOP-DS-3000x3000",
+   "name": "Cống hộp đúc sẵn 3 x 3 m",
+   "kind": "box_precast",
+   "cells": 1,
+   "clear_w": 3000.0,
+   "clear_h": 3000.0,
+   "wall_t": 300.0,
+   "cell_gap": 0.0,
+   "roof_t": 0.0,
+   "floor_t": 0.0,
+   "haunch": 200.0,
+   "unit_len": 1200.0,
+   "joint_gap": 10.0,
+   "base_t": 300.0,
+   "base_ext": 200.0,
+   "sand_t": 100.0,
+   "lean_t": 0.0,
+   "layer_ext": 100.0,
+   "up": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 3250.0,
+    "straight_len": 300.0,
+    "wing_t": 300.0,
+    "slab_t": 300.0,
+    "wing_far": 1000.0,
+    "lot_t": 100.0
+   },
+   "down": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 3250.0,
+    "straight_len": 300.0,
+    "wing_t": 300.0,
+    "slab_t": 300.0,
+    "wing_far": 1000.0,
+    "lot_t": 100.0
+   }
+  },
+  {
+   "id": "HOP-DS-2x1600x1600",
+   "name": "Cống hộp đúc sẵn 2 x (1,6 x 1,6) m",
+   "kind": "box_precast",
+   "cells": 2,
+   "clear_w": 1600.0,
+   "clear_h": 1600.0,
+   "wall_t": 160.0,
+   "cell_gap": 0.0,
+   "roof_t": 0.0,
+   "floor_t": 0.0,
+   "haunch": 150.0,
+   "unit_len": 1200.0,
+   "joint_gap": 10.0,
+   "base_t": 300.0,
+   "base_ext": 200.0,
+   "sand_t": 100.0,
+   "lean_t": 0.0,
+   "layer_ext": 100.0,
+   "up": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 1750.0,
+    "straight_len": 300.0,
+    "wing_t": 160.0,
+    "slab_t": 160.0,
+    "wing_far": 550.0,
+    "lot_t": 100.0
+   },
+   "down": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 1750.0,
+    "straight_len": 300.0,
+    "wing_t": 160.0,
+    "slab_t": 160.0,
+    "wing_far": 550.0,
+    "lot_t": 100.0
+   }
+  },
+  {
+   "id": "HOP-DS-2x2000x2000",
+   "name": "Cống hộp đúc sẵn 2 x (2 x 2) m",
+   "kind": "box_precast",
+   "cells": 2,
+   "clear_w": 2000.0,
+   "clear_h": 2000.0,
+   "wall_t": 200.0,
+   "cell_gap": 0.0,
+   "roof_t": 0.0,
+   "floor_t": 0.0,
+   "haunch": 150.0,
+   "unit_len": 1200.0,
+   "joint_gap": 10.0,
+   "base_t": 300.0,
+   "base_ext": 200.0,
+   "sand_t": 100.0,
+   "lean_t": 0.0,
+   "layer_ext": 100.0,
+   "up": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 2150.0,
+    "straight_len": 300.0,
+    "wing_t": 200.0,
+    "slab_t": 200.0,
+    "wing_far": 650.0,
+    "lot_t": 100.0
+   },
+   "down": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 2150.0,
+    "straight_len": 300.0,
+    "wing_t": 200.0,
+    "slab_t": 200.0,
+    "wing_far": 650.0,
+    "lot_t": 100.0
+   }
+  },
+  {
+   "id": "HOP-DS-2x3000x3000",
+   "name": "Cống hộp đúc sẵn 2 x (3 x 3) m",
+   "kind": "box_precast",
+   "cells": 2,
+   "clear_w": 3000.0,
+   "clear_h": 3000.0,
+   "wall_t": 300.0,
+   "cell_gap": 0.0,
+   "roof_t": 0.0,
+   "floor_t": 0.0,
+   "haunch": 200.0,
+   "unit_len": 1200.0,
+   "joint_gap": 10.0,
+   "base_t": 300.0,
+   "base_ext": 200.0,
+   "sand_t": 100.0,
+   "lean_t": 0.0,
+   "layer_ext": 100.0,
+   "up": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 3250.0,
+    "straight_len": 300.0,
+    "wing_t": 300.0,
+    "slab_t": 300.0,
+    "wing_far": 1000.0,
+    "lot_t": 100.0
+   },
+   "down": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 3250.0,
+    "straight_len": 300.0,
+    "wing_t": 300.0,
+    "slab_t": 300.0,
+    "wing_far": 1000.0,
+    "lot_t": 100.0
+   }
+  },
+  {
+   "id": "HOP-TC-2000x2000",
+   "name": "Cống hộp đổ tại chỗ 2 x 2 m",
+   "kind": "box_cast",
+   "cells": 1,
+   "clear_w": 2000.0,
+   "clear_h": 2000.0,
+   "wall_t": 250.0,
+   "cell_gap": 0.0,
+   "roof_t": 0.0,
+   "floor_t": 0.0,
+   "haunch": 150.0,
+   "unit_len": 4000.0,
+   "joint_gap": 20.0,
+   "base_t": 300.0,
+   "base_ext": 200.0,
+   "sand_t": 100.0,
+   "lean_t": 0.0,
+   "layer_ext": 100.0,
+   "up": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 2250.0,
+    "straight_len": 300.0,
+    "wing_t": 250.0,
+    "slab_t": 250.0,
+    "wing_far": 700.0,
+    "lot_t": 100.0
+   },
+   "down": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 2250.0,
+    "straight_len": 300.0,
+    "wing_t": 250.0,
+    "slab_t": 250.0,
+    "wing_far": 700.0,
+    "lot_t": 100.0
+   },
+   "rebar": {
+    "hoop": [
+     12,
+     200
+    ],
+    "long": [
+     10,
+     200
+    ],
+    "cover": 50
+   }
+  },
+  {
+   "id": "HOP-TC-2000x2400",
+   "name": "Cống hộp đổ tại chỗ 2 x 2,4 m (thành 350, vát 200)",
+   "kind": "box_cast",
+   "cells": 1,
+   "clear_w": 2000.0,
+   "clear_h": 2400.0,
+   "wall_t": 350.0,
+   "cell_gap": 0.0,
+   "roof_t": 350.0,
+   "floor_t": 350.0,
+   "haunch": 200.0,
+   "unit_len": 4000.0,
+   "joint_gap": 20.0,
+   "base_t": 0.0,
+   "base_ext": 0.0,
+   "sand_t": 0.0,
+   "lean_t": 100.0,
+   "layer_ext": 100.0,
+   "up": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 2800.0,
+    "straight_len": 300.0,
+    "wing_t": 350.0,
+    "slab_t": 350.0,
+    "wing_far": 850.0,
+    "lot_t": 100.0
+   },
+   "down": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 2800.0,
+    "straight_len": 300.0,
+    "wing_t": 350.0,
+    "slab_t": 350.0,
+    "wing_far": 850.0,
+    "lot_t": 100.0
+   },
+   "rebar": {
+    "hoop": [
+     12,
+     200
+    ],
+    "long": [
+     10,
+     200
+    ],
+    "cover": 50
+   }
+  },
+  {
+   "id": "HOP-TC-3000x3000",
+   "name": "Cống hộp đổ tại chỗ 3 x 3 m",
+   "kind": "box_cast",
+   "cells": 1,
+   "clear_w": 3000.0,
+   "clear_h": 3000.0,
+   "wall_t": 300.0,
+   "cell_gap": 0.0,
+   "roof_t": 0.0,
+   "floor_t": 0.0,
+   "haunch": 200.0,
+   "unit_len": 4000.0,
+   "joint_gap": 20.0,
+   "base_t": 300.0,
+   "base_ext": 200.0,
+   "sand_t": 100.0,
+   "lean_t": 0.0,
+   "layer_ext": 100.0,
+   "up": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 3250.0,
+    "straight_len": 300.0,
+    "wing_t": 300.0,
+    "slab_t": 300.0,
+    "wing_far": 1000.0,
+    "lot_t": 100.0
+   },
+   "down": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 3250.0,
+    "straight_len": 300.0,
+    "wing_t": 300.0,
+    "slab_t": 300.0,
+    "wing_far": 1000.0,
+    "lot_t": 100.0
+   },
+   "rebar": {
+    "hoop": [
+     12,
+     200
+    ],
+    "long": [
+     10,
+     200
+    ],
+    "cover": 50
+   }
+  },
+  {
+   "id": "HOP-TC-4000x3000",
+   "name": "Cống hộp đổ tại chỗ 4 x 3 m",
+   "kind": "box_cast",
+   "cells": 1,
+   "clear_w": 4000.0,
+   "clear_h": 3000.0,
+   "wall_t": 350.0,
+   "cell_gap": 0.0,
+   "roof_t": 400.0,
+   "floor_t": 400.0,
+   "haunch": 200.0,
+   "unit_len": 4000.0,
+   "joint_gap": 20.0,
+   "base_t": 300.0,
+   "base_ext": 200.0,
+   "sand_t": 100.0,
+   "lean_t": 0.0,
+   "layer_ext": 100.0,
+   "up": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 3450.0,
+    "straight_len": 300.0,
+    "wing_t": 350.0,
+    "slab_t": 400.0,
+    "wing_far": 1050.0,
+    "lot_t": 100.0
+   },
+   "down": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 3450.0,
+    "straight_len": 300.0,
+    "wing_t": 350.0,
+    "slab_t": 400.0,
+    "wing_far": 1050.0,
+    "lot_t": 100.0
+   },
+   "rebar": {
+    "hoop": [
+     14,
+     150
+    ],
+    "long": [
+     12,
+     150
+    ],
+    "cover": 50
+   }
+  },
+  {
+   "id": "HOP-TC-2x3000x3000",
+   "name": "Cống hộp đổ tại chỗ 2 x (3 x 3) m",
+   "kind": "box_cast",
+   "cells": 2,
+   "clear_w": 3000.0,
+   "clear_h": 3000.0,
+   "wall_t": 300.0,
+   "cell_gap": 250.0,
+   "roof_t": 0.0,
+   "floor_t": 0.0,
+   "haunch": 200.0,
+   "unit_len": 4000.0,
+   "joint_gap": 20.0,
+   "base_t": 300.0,
+   "base_ext": 200.0,
+   "sand_t": 100.0,
+   "lean_t": 0.0,
+   "layer_ext": 100.0,
+   "up": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 3250.0,
+    "straight_len": 300.0,
+    "wing_t": 300.0,
+    "slab_t": 300.0,
+    "wing_far": 1000.0,
+    "lot_t": 100.0
+   },
+   "down": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 3250.0,
+    "straight_len": 300.0,
+    "wing_t": 300.0,
+    "slab_t": 300.0,
+    "wing_far": 1000.0,
+    "lot_t": 100.0
+   },
+   "rebar": {
+    "hoop": [
+     12,
+     200
+    ],
+    "long": [
+     10,
+     200
+    ],
+    "cover": 50
+   }
+  },
+  {
+   "id": "HOP-TC-3x3000x3000",
+   "name": "Cống hộp đổ tại chỗ 3 x (3 x 3) m",
+   "kind": "box_cast",
+   "cells": 3,
+   "clear_w": 3000.0,
+   "clear_h": 3000.0,
+   "wall_t": 300.0,
+   "cell_gap": 250.0,
+   "roof_t": 0.0,
+   "floor_t": 0.0,
+   "haunch": 200.0,
+   "unit_len": 4000.0,
+   "joint_gap": 20.0,
+   "base_t": 300.0,
+   "base_ext": 200.0,
+   "sand_t": 100.0,
+   "lean_t": 0.0,
+   "layer_ext": 100.0,
+   "up": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 3250.0,
+    "straight_len": 300.0,
+    "wing_t": 300.0,
+    "slab_t": 300.0,
+    "wing_far": 1000.0,
+    "lot_t": 100.0
+   },
+   "down": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 3250.0,
+    "straight_len": 300.0,
+    "wing_t": 300.0,
+    "slab_t": 300.0,
+    "wing_far": 1000.0,
+    "lot_t": 100.0
+   },
+   "rebar": {
+    "hoop": [
+     12,
+     200
+    ],
+    "long": [
+     10,
+     200
+    ],
+    "cover": 50
+   }
+  },
+  {
+   "id": "BAN-1000x1000",
+   "name": "Cống bản 1 x 1 m",
+   "kind": "slab",
+   "cells": 1,
+   "clear_w": 1000.0,
+   "clear_h": 1000.0,
+   "wall_t": 500.0,
+   "cell_gap": 0.0,
+   "roof_t": 200.0,
+   "floor_t": 200.0,
+   "haunch": 0.0,
+   "unit_len": 4000.0,
+   "joint_gap": 20.0,
+   "base_t": 500.0,
+   "base_ext": 200.0,
+   "sand_t": 100.0,
+   "lean_t": 0.0,
+   "layer_ext": 100.0,
+   "up": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 1250.0,
+    "straight_len": 300.0,
+    "wing_t": 500.0,
+    "slab_t": 200.0,
+    "wing_far": 400.0,
+    "lot_t": 100.0
+   },
+   "down": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 1250.0,
+    "straight_len": 300.0,
+    "wing_t": 500.0,
+    "slab_t": 200.0,
+    "wing_far": 400.0,
+    "lot_t": 100.0
+   },
+   "rebar": {
+    "hoop": [
+     14,
+     150
+    ],
+    "long": [
+     12,
+     150
+    ],
+    "cover": 50
+   }
+  },
+  {
+   "id": "BAN-1500x1200",
+   "name": "Cống bản 1,5 x 1,2 m",
+   "kind": "slab",
+   "cells": 1,
+   "clear_w": 1500.0,
+   "clear_h": 1200.0,
+   "wall_t": 500.0,
+   "cell_gap": 0.0,
+   "roof_t": 250.0,
+   "floor_t": 200.0,
+   "haunch": 0.0,
+   "unit_len": 4000.0,
+   "joint_gap": 20.0,
+   "base_t": 500.0,
+   "base_ext": 200.0,
+   "sand_t": 100.0,
+   "lean_t": 0.0,
+   "layer_ext": 100.0,
+   "up": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 1500.0,
+    "straight_len": 300.0,
+    "wing_t": 500.0,
+    "slab_t": 200.0,
+    "wing_far": 450.0,
+    "lot_t": 100.0
+   },
+   "down": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 1500.0,
+    "straight_len": 300.0,
+    "wing_t": 500.0,
+    "slab_t": 200.0,
+    "wing_far": 450.0,
+    "lot_t": 100.0
+   },
+   "rebar": {
+    "hoop": [
+     14,
+     150
+    ],
+    "long": [
+     12,
+     150
+    ],
+    "cover": 50
+   }
+  },
+  {
+   "id": "BAN-2000x1500",
+   "name": "Cống bản 2 x 1,5 m",
+   "kind": "slab",
+   "cells": 1,
+   "clear_w": 2000.0,
+   "clear_h": 1500.0,
+   "wall_t": 500.0,
+   "cell_gap": 0.0,
+   "roof_t": 300.0,
+   "floor_t": 250.0,
+   "haunch": 0.0,
+   "unit_len": 4000.0,
+   "joint_gap": 20.0,
+   "base_t": 500.0,
+   "base_ext": 200.0,
+   "sand_t": 100.0,
+   "lean_t": 0.0,
+   "layer_ext": 100.0,
+   "up": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 1850.0,
+    "straight_len": 300.0,
+    "wing_t": 500.0,
+    "slab_t": 250.0,
+    "wing_far": 550.0,
+    "lot_t": 100.0
+   },
+   "down": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 1850.0,
+    "straight_len": 300.0,
+    "wing_t": 500.0,
+    "slab_t": 250.0,
+    "wing_far": 550.0,
+    "lot_t": 100.0
+   },
+   "rebar": {
+    "hoop": [
+     14,
+     150
+    ],
+    "long": [
+     12,
+     150
+    ],
+    "cover": 50
+   }
+  },
+  {
+   "id": "BAN-3000x2000",
+   "name": "Cống bản 3 x 2 m",
+   "kind": "slab",
+   "cells": 1,
+   "clear_w": 3000.0,
+   "clear_h": 2000.0,
+   "wall_t": 600.0,
+   "cell_gap": 0.0,
+   "roof_t": 350.0,
+   "floor_t": 250.0,
+   "haunch": 0.0,
+   "unit_len": 4000.0,
+   "joint_gap": 20.0,
+   "base_t": 500.0,
+   "base_ext": 200.0,
+   "sand_t": 100.0,
+   "lean_t": 0.0,
+   "layer_ext": 100.0,
+   "up": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 2350.0,
+    "straight_len": 300.0,
+    "wing_t": 600.0,
+    "slab_t": 250.0,
+    "wing_far": 700.0,
+    "lot_t": 100.0
+   },
+   "down": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 2350.0,
+    "straight_len": 300.0,
+    "wing_t": 600.0,
+    "slab_t": 250.0,
+    "wing_far": 700.0,
+    "lot_t": 100.0
+   },
+   "rebar": {
+    "hoop": [
+     14,
+     150
+    ],
+    "long": [
+     12,
+     150
+    ],
+    "cover": 50
+   }
+  },
+  {
+   "id": "BAN-2x2000x1500",
+   "name": "Cống bản 2 x (2 x 1,5) m",
+   "kind": "slab",
+   "cells": 2,
+   "clear_w": 2000.0,
+   "clear_h": 1500.0,
+   "wall_t": 500.0,
+   "cell_gap": 600.0,
+   "roof_t": 300.0,
+   "floor_t": 250.0,
+   "haunch": 0.0,
+   "unit_len": 4000.0,
+   "joint_gap": 20.0,
+   "base_t": 500.0,
+   "base_ext": 200.0,
+   "sand_t": 100.0,
+   "lean_t": 0.0,
+   "layer_ext": 100.0,
+   "up": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 1850.0,
+    "straight_len": 300.0,
+    "wing_t": 500.0,
+    "slab_t": 250.0,
+    "wing_far": 550.0,
+    "lot_t": 100.0
+   },
+   "down": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 1850.0,
+    "straight_len": 300.0,
+    "wing_t": 500.0,
+    "slab_t": 250.0,
+    "wing_far": 550.0,
+    "lot_t": 100.0
+   },
+   "rebar": {
+    "hoop": [
+     14,
+     150
+    ],
+    "long": [
+     12,
+     150
+    ],
+    "cover": 50
+   }
+  },
+  {
+   "id": "BAN-3x2000x1500",
+   "name": "Cống bản 3 x (2 x 1,5) m",
+   "kind": "slab",
+   "cells": 3,
+   "clear_w": 2000.0,
+   "clear_h": 1500.0,
+   "wall_t": 500.0,
+   "cell_gap": 600.0,
+   "roof_t": 300.0,
+   "floor_t": 250.0,
+   "haunch": 0.0,
+   "unit_len": 4000.0,
+   "joint_gap": 20.0,
+   "base_t": 500.0,
+   "base_ext": 200.0,
+   "sand_t": 100.0,
+   "lean_t": 0.0,
+   "layer_ext": 100.0,
+   "up": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 1850.0,
+    "straight_len": 300.0,
+    "wing_t": 500.0,
+    "slab_t": 250.0,
+    "wing_far": 550.0,
+    "lot_t": 100.0
+   },
+   "down": {
+    "style": "flare",
+    "flare_k": 0.5,
+    "flare_len": 1850.0,
+    "straight_len": 300.0,
+    "wing_t": 500.0,
+    "slab_t": 250.0,
+    "wing_far": 550.0,
+    "lot_t": 100.0
+   },
+   "rebar": {
+    "hoop": [
+     14,
+     150
+    ],
+    "long": [
+     12,
+     150
+    ],
+    "cover": 50
+   }
+  }
+ ]
+}

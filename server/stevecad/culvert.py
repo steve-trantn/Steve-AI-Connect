@@ -41,6 +41,8 @@ def group_of(s: dict) -> str:
 def ifc_class(s: dict) -> tuple[str, str]:
     """(IFC entity, predefined type): all of them exist in IFC4 and IFC4X3 with the same nine attributes."""
     p = (s.get("part") or "").lower()
+    if re.search(r"cốt đai|thép dọc|cốt thép", p):
+        return "IFCREINFORCINGBAR", ("RING" if "đai" in p else "MAIN")
     if re.search(r"lót|móng|chân khay|gối cống", p):
         return "IFCFOOTING", "USERDEFINED"
     if group_of(s) == BARREL:
