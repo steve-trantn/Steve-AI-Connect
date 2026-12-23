@@ -34,4 +34,17 @@ ek = cp.end_keys(cp.find_type('TRON-D1250')['up'])
 check('tên cột ghi đè đầu cống có hw_h, wing_s_far', 'hw_h' in ek and 'wing_s_far' in ek)
 r3 = cp.plan(cp.find_type('TRON-D1250'), {'name': 'G', 'x': '0', 'y': '0', 'l': '9000', 'up_hw_h': '1500'})
 check('up_hw_h chỉ đổi đầu thượng lưu', r3['steps'] != cp.plan(cp.find_type('TRON-D1250'), {'name': 'G', 'x': '0', 'y': '0', 'l': '9000'})['steps'])
+m = cp.plan(cp.find_type('TRON-D1250'), {'name': 'M', 'x': '0', 'y': '0', 'l': '46450', 'manholes': '6571|39879'})
+bar = [s for s in m['steps'] if s['op'] == 'extrude' and s['number']][0]['pieces']
+check('hố thu: bỏ đốt tại tâm hố (đốt 7 và 40), còn 44 đốt', len(bar) == 44 and [6060, 7060] not in bar and [39390, 40390] not in bar, len(bar))
+crd = [s for s in m['steps'] if s['op'] == 'extrude' and s['part'] == 'Móng cống lắp ghép'][0]['pieces']
+check('hố thu: gối cống ngắt ở hai hố', crd == [[943, 5671.0], [7471.0, 38979.0], [40779.0, 45507.0]], crd)
+check('hố thu: đủ 7 bộ phận mỗi hố', sum(1 for s in m['steps'] if s['op'] == 'extrude' and 'hố thu' in s['part']) == 14)
+m2 = cp.plan(cp.find_type('TRON-D1250'), {'name': 'M', 'x': '0', 'y': '0', 'l': '46450', 'manholes': '6571', 'mh_neck_z_top': '2500', 'cradle_first': '950'})
+check('mục used trả số đã dùng, kể cả cột ghi đè mh_/cradle_', m2['used']['mh_neck_z_top'] == 2500 and m2['used']['cradle_first'] == 950 and 'up_hw_h' in m2['used'])
+for row, msg in (({'manholes': '100'}, 'ngoài thân cống'), ({'type': 'TRON-D1000', 'manholes': '5000'}, 'chưa có kích thước hố thu')):
+    try:
+        cp.plan(cp.find_type(row.pop('type', 'TRON-D1250')), dict(row, name='E', x='0', y='0', l='12000')); check('báo lỗi: ' + msg, False)
+    except cp.PlanError as e:
+        check('báo lỗi: ' + msg, msg in str(e), e)
 sys.exit(1 if bad else 0)

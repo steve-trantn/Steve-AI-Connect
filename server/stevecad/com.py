@@ -127,6 +127,114 @@ class Com:
         return f"<Com {object.__getattribute__(self, '_o')!r}>"
 
 
+# ---------- fast reading of drawing objects ----------
+# Every question to the CAD crosses a process boundary (~0.7 ms). pywin32's late binding asks several per property (type
+# info, name lookup, value): ~60 per object. Objects of one class number their members alike, so the numbers are looked up
+# once per class and each property then costs one question.
+_IDS: dict = {}             # (ObjectName, property) -> DISPID, or None: read it the ordinary way
+_KIND_IDS: list = []        # DISPIDs under which ObjectName was seen (one in practice)
+
+
+def forget_ids():
+    """The numbers belong to one CAD version: called whenever the connection changes."""
+    _IDS.clear()
+    _KIND_IDS.clear()
+
+
+_PLAIN = frozenset("""Handle Layer Color StartPoint EndPoint Length Center Radius StartAngle EndAngle Closed Coordinates Area
+ArcLength Circumference InsertionPoint Height TextString StyleName EffectiveName Name Rotation XScaleFactor HasAttributes
+MajorRadius MinorRadius PatternName Measurement TextOverride TextPosition Volume Centroid Linetype Lineweight""".split())
+
+
+def _get(ole, dispid):
+    return busy_retry(ole.Invoke, dispid, 0, pythoncom.DISPATCH_PROPERTYGET, True)
+
+
+class Ent(Com):
+    """A drawing object. Plain properties are read directly; everything else (methods, writes) works like Com."""
+    __slots__ = ("_raw", "_late", "_kind")
+
+    def __init__(self, raw):
+        object.__setattr__(self, "_raw", raw)
+        object.__setattr__(self, "_late", None)
+        object.__setattr__(self, "_kind", None)
+
+    @property
+    def _o(self):
+        o = object.__getattribute__(self, "_late")
+        if o is None:
+            o = busy_retry(late, object.__getattribute__(self, "_raw"))
+            object.__setattr__(self, "_late", o)
+        return o
+
+    @property
+    def _oleobj_(self):
+        return object.__getattribute__(self, "_raw")
+
+    @property
+    def ObjectName(self):
+        kind = object.__getattribute__(self, "_kind")
+        if kind is not None:
+            return kind
+        raw = object.__getattribute__(self, "_raw")
+        for i in _KIND_IDS:
+            try:
+                v = _get(raw, i)
+            except pywintypes.com_error as e:
+                if e.hresult in BUSY_CODES:
+                    raise
+                continue
+            if isinstance(v, str) and _IDS.get((v, "ObjectName")) == i:   # a class already known to use this number
+                kind = v
+                break
+        if kind is None:   # first object of its class: ask by name
+            i = busy_retry(raw.GetIDsOfNames, "ObjectName")
+            kind = _get(raw, i)
+            _IDS[(kind, "ObjectName")] = i
+            if i not in _KIND_IDS:
+                _KIND_IDS.append(i)
+        object.__setattr__(self, "_kind", kind)
+        return kind
+
+    def __getattr__(self, name):
+        if name in _PLAIN:
+            raw = object.__getattribute__(self, "_raw")
+            key = (self.ObjectName, name)
+            if key not in _IDS:
+                try:
+                    _IDS[key] = busy_retry(raw.GetIDsOfNames, name)
+                except pywintypes.com_error as e:
+                    if e.hresult not in (DISP_E_UNKNOWNNAME, DISP_E_MEMBERNOTFOUND):
+                        raise
+                    _IDS[key] = None
+            i = _IDS[key]
+            if i is None:
+                raise AttributeError(name)
+            return _get(raw, i)
+        return Com.__getattr__(self, name)
+
+
+class EntSet:
+    """Selection set whose objects come back as Ent."""
+
+    def __init__(self, ss):
+        self._ss = ss
+        self._ole = ss._oleobj_
+        self._item = None
+
+    @property
+    def Count(self):
+        return self._ss.Count
+
+    def Item(self, i):
+        if self._item is None:
+            self._item = busy_retry(self._ole.GetIDsOfNames, "Item")
+        return Ent(busy_retry(self._ole.Invoke, self._item, 0, pythoncom.DISPATCH_METHOD | pythoncom.DISPATCH_PROPERTYGET, True, i))
+
+    def __getattr__(self, name):
+        return getattr(self._ss, name)
+
+
 class CadNotRunning(Exception):
     pass
 
@@ -141,6 +249,15 @@ class Connection:
         self.label = CADS[cad]["label"]
         self.progids = [p for p in (progid, CADS[cad]["progid"]) if p]
         self._app = None
+
+    @property
+    def _app(self):
+        return self.__dict__.get("_app_obj")
+
+    @_app.setter
+    def _app(self, a):
+        self.__dict__["_app_obj"] = a
+        forget_ids()
 
     def running(self) -> list[dict]:
         """Every running CAD of this kind that can be reached, newest first (several AutoCAD / Civil 3D versions can be open)."""

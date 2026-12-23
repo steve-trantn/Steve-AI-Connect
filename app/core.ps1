@@ -16,7 +16,7 @@ $script:Author    = 'Steve Tran'
 $script:Phone     = '0987 779 228'
 $script:Contact   = "$($script:Author) | $($script:Phone)"
 $script:RepoUrl   = 'https://github.com/steve-trantn/Steve-AI-Connect'
-# registration server (register\Code.gs deployed as a web app, the .../exec address). Empty = no registration.
+# server for feedback, shared skills and opt-in error reports (register\Code.gs deployed as a web app, the .../exec address)
 $script:RegisterUrl = 'https://script.google.com/macros/s/AKfycbxxGPIt7HH86zXb0LUuc4nDyPKUPjdZn0vUT8df73YQha0gQfTZahNctXeyKDUraFXh3Q/exec'
 if ($env:STEVECAD_REGURL) { $script:RegisterUrl = $env:STEVECAD_REGURL }   # tests
 # products and services shown in the "buy me a coffee" dialog
@@ -27,12 +27,10 @@ $script:ServerDir = Join-Path $script:AppHome 'server'
 $script:Settings  = Join-Path $script:AppHome 'settings.json'
 
 $script:CadList    = @('zwcad', 'autocad', 'adscivil')
-$script:CadLabel   = @{ zwcad = 'ZWCAD'; autocad = 'AutoCAD'; adscivil = 'ADSCivil'; revit = 'Revit'; office = 'Office' }
+$script:CadLabel   = @{ zwcad = 'ZWCAD'; autocad = 'AutoCAD'; adscivil = 'ADSCivil'; revit = 'Revit' }
 # Revit has no panel or ribbon of ours inside it (only the MCP server + an add-in), so the window (gui.ps1) keeps CadList;
 # everything else (Setup, command line, workspace, uninstall) uses CadListAll.
-# office: Word / Excel / PowerPoint FILES (server\stevecad\office.py); needs no program, so it is always available,
-# but it is connected only when the person ticks it.
-$script:CadListAll = @($script:CadList + 'revit' + 'office')
+$script:CadListAll = @($script:CadList + 'revit')
 . (Join-Path $PSScriptRoot 'revit-lib.ps1')
 $script:ClientList = @('claude', 'claudecode', 'codex', 'antigravity')   # Gemini CLI dropped in v1.13: Google serves personal accounts through Antigravity
 $script:ClientLabel = @{ claude = 'Claude Desktop'; claudecode = 'Claude Code'; codex = 'ChatGPT (Codex)'; antigravity = 'Antigravity (Gemini)'; gemini = 'Gemini CLI' }
@@ -91,6 +89,66 @@ function Set-Prop($obj, [string]$name, $value) {
   if ($obj.PSObject.Properties[$name]) { $obj.$name = $value } else { $obj | Add-Member -NotePropertyName $name -NotePropertyValue $value }
 }
 
+# ---------- terms of use (app\dieu-khoan.txt): read and accepted once per version ----------
+function Get-EulaText { return [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'dieu-khoan.txt')) }
+function Get-EulaVersion { try { if ((@([IO.File]::ReadAllLines((Join-Path $PSScriptRoot 'dieu-khoan.txt')))[1]) -match ':\s*(\S+)') { return $Matches[1] } } catch {}; return '' }
+function Test-Eula { $v = Get-EulaVersion; return [bool]($v -and [string](Get-Setting 'EulaVersion' '') -eq $v) }
+function Set-Eula { Set-Setting 'EulaVersion' (Get-EulaVersion); Set-Setting 'EulaAt' ([DateTimeOffset]::Now.ToString('yyyy-MM-ddTHH:mm:sszzz')) }
+# Installing something section 3 of the terms names (Python, an assistant's own command line tool) needs no second question
+function Confirm-Install([string]$q) { if ($script:NoAsk -or (Test-Eula)) { return $true }; return (Confirm-User $q) }
+
+# ---------- Claude Code: tools it may use without asking (server\safe-tools.json: reading, and drawing that UNDO reverts) ----------
+# Written to permissions.allow of the workspace only (Steve-CAD-AI\.claude\settings.json), one exact rule per tool, only after the
+# terms were accepted. Setting ToolRules = exactly the rules we added, so only those are ever removed.
+function Get-SafeToolRules([string[]]$Servers) {
+  $j = Read-Json (Join-Path $script:Root 'server\safe-tools.json')
+  return @(foreach ($c in $Servers) {
+    if (-not $j.PSObject.Properties[$c]) { continue }
+    foreach ($t in @($j.$c)) {
+      # second lock: whatever the list says, nothing that deletes, writes files or runs commands / code, and no wildcard
+      if ($t -cmatch '^[a-z0-9_]+$' -and $t -notmatch '(^|_)(delete|remove|erase|purge|save|export|write|command|run|script|exec|batch|test)(_|$)') { "mcp__$($c)__$t" }
+    }
+  })
+}
+# $rule is already covered by one of $list (exact, whole server, wildcard, or with a parameter)
+function Test-RuleListed([string]$rule, $list) {
+  foreach ($x in @($list)) { $n = ([string]$x) -replace '\(.*$', ''; if ($n -and ($rule -eq $n -or $rule.StartsWith("$($n)__") -or $rule -like $n)) { return $true } }
+  return $false
+}
+# Makes the file match: accepted + switched on + servers Claude Code is connected to. -Off: take ours out. Returns the number of our rules.
+function Sync-ToolRules([switch]$Off, [string[]]$Servers = $null) {
+  if ($env:STEVECAD_DRYRUN -and -not $script:TestRules) { return 0 }   # tests: never the real workspace
+  $f = Join-Path $script:Workspace '.claude\settings.json'
+  $mine = @(Get-Setting 'ToolRules' @() | Where-Object { $_ })
+  $want = @()
+  if (-not $Off -and (Test-Eula) -and (Get-Setting 'AllowTools' $true)) {
+    if ($null -eq $Servers) { $Servers = @((Get-Connections).claudecode) }
+    $want = @(Get-SafeToolRules $Servers)
+  }
+  if (-not $want -and -not $mine) { return 0 }
+  try { $j = Read-Json $f } catch { Write-Log "  Không đọc được $f nên giữ nguyên file này; trợ lý sẽ hỏi từng lần." 'warn'; return 0 }
+  if (-not $j) { $j = New-Object PSObject }
+  if (-not $j.PSObject.Properties['permissions'] -or $null -eq $j.permissions) { Set-Prop $j 'permissions' (New-Object PSObject) }
+  $pm = $j.permissions; $get = { param($n) if ($pm.PSObject.Properties[$n]) { @($pm.$n | Where-Object { $null -ne $_ }) } else { @() } }
+  $allow = @(& $get 'allow'); $stop = @(& $get 'deny') + @(& $get 'ask')
+  $keep = @($allow | Where-Object { -not ($_ -is [string] -and $mine -ccontains $_ -and $want -cnotcontains $_) })
+  $record = @(); $add = @()
+  foreach ($t in $want) {
+    if ($mine -ccontains $t) { $record += $t; continue }   # added before; when the person took it out by hand it stays out
+    if ((Test-RuleListed $t $stop) -or (Test-RuleListed $t $allow)) { continue }
+    $add += $t; $record += $t
+  }
+  # a tool the person listed under deny / ask later: our rule goes
+  $gone = @($record | Where-Object { Test-RuleListed $_ $stop }); $keep = @($keep | Where-Object { $gone -cnotcontains $_ }); $record = @($record | Where-Object { $gone -cnotcontains $_ })
+  $new = @($keep + $add)
+  if (($new -join "`n") -cne ($allow -join "`n")) {
+    New-Item -ItemType Directory -Force (Split-Path $f) | Out-Null; Backup-File $f
+    Set-Prop $pm 'allow' ([object[]]$new); Write-Json $f $j
+  }
+  Set-Setting 'ToolRules' ([object[]]$record)
+  return $record.Count
+}
+
 # Runs an executable, streams its output to the log, keeps the GUI responsive. Returns the exit code.
 function Invoke-Exe([string]$File, [string[]]$ArgList = @(), [switch]$Quiet) {
   $psi = New-Object Diagnostics.ProcessStartInfo
@@ -125,13 +183,19 @@ function Find-Exe([string]$name) {
 
 # ======================= detection =======================
 function Get-ZwcadProgId {
-  $ids = Get-ChildItem Registry::HKEY_CLASSES_ROOT -ErrorAction SilentlyContinue |
-    Where-Object { $_.PSChildName -match '^ZWCAD\.Application\.\d+$' } | ForEach-Object { $_.PSChildName }
+  # the names only (30 ms): Get-ChildItem opens every one of the ~7000 keys of HKEY_CLASSES_ROOT (1.4 s, several times per start)
+  $ids = @([Microsoft.Win32.Registry]::ClassesRoot.GetSubKeyNames() | Where-Object { $_.StartsWith('ZWCAD.Application.') } | Where-Object { $_ -match '^ZWCAD\.Application\.\d+$' })
   if ($ids) { return ($ids | Sort-Object { [int]($_ -replace '^ZWCAD\.Application\.', '') } -Descending | Select-Object -First 1) }
   if (Test-Path 'Registry::HKEY_CLASSES_ROOT\ZWCAD.Application') { return 'ZWCAD.Application' }
   return $null
 }
-function Get-UninstallEntries {
+$script:UninstallCache = $null
+function Get-UninstallEntries {   # asked several times in a row by the detection: kept for 5 seconds
+  if ($script:UninstallCache -and ((Get-Date) - $script:UninstallCache.t).TotalSeconds -lt 5) { return $script:UninstallCache.list }
+  $script:UninstallCache = @{ t = Get-Date; list = @(Read-UninstallEntries) }
+  return $script:UninstallCache.list
+}
+function Read-UninstallEntries {
   Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
                    'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*',
                    'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue
@@ -170,22 +234,13 @@ function Get-CadStatus {
                    info = $(if ($d27) { 'ADSCivil NW 2027' + $(if ($d26) { ' + 2026' } else { '' }) } elseif ($d26) { 'chỉ có 2026 - cần bản 2027' } else { 'chưa cài ADSCivil' }) }
   $rv = @(Get-RevitInstalls)
   $s.revit = @{ ok = [bool]$rv.Count; info = $(if ($rv.Count) { 'Revit ' + (($rv | ForEach-Object { $_.Year }) -join ', ') } else { 'chưa cài Revit' }) }
-  $s.office = @{ ok = $true; info = $(if (Get-OfficeExe 'WINWORD.EXE') { 'Word, Excel, PowerPoint' } else { 'file Word, Excel, PowerPoint' }) }
   return $s
 }
 
-# path of an Office program (App Paths), '' when Office is not installed
-function Get-OfficeExe([string]$exe) {
-  foreach ($h in 'HKLM', 'HKCU') {
-    $v = (Get-ItemProperty "$($h):\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\$exe" -ErrorAction SilentlyContinue).'(default)'
-    if ($v -and (Test-Path $v.Trim('"'))) { return $v.Trim('"') }
-  }
-  return ''
-}
 # ---------- start the CAD programs ----------
 function Get-CadProcess([string]$cad) {
   $n = @{ zwcad = 'ZWCAD'; adscivil = 'ZWCAD'; autocad = 'acad'; revit = 'Revit' }[$cad]
-  if (-not $n) { return @() }   # office: files, no program to watch
+  if (-not $n) { return @() }
   return @(Get-Process $n -ErrorAction SilentlyContinue)
 }
 # ADSCivil runs inside ZWCAD.exe / acad.exe: a CAD process is ADSCivil when it has loaded ADSCivil modules (Ads.*).
@@ -253,8 +308,6 @@ function Get-CadLaunchers([string]$cad, [switch]$Refresh) {
     }
   } elseif ($cad -eq 'revit') {
     foreach ($i in Get-RevitInstalls) { & $add (Join-Path $i.Dir 'Revit.exe') '' "Revit $($i.Year)" $i.Year }
-  } elseif ($cad -eq 'office') {
-    # nothing to start: the assistant works on the files
   } else {
     $rx = @{ zwcad = '^ZWCAD (20\d\d)( .*)?$'; autocad = '^(AutoCAD|Civil 3D) (20\d\d)( .+)?$' }[$cad]
     $exeName = @{ zwcad = 'ZWCAD.exe'; autocad = 'acad.exe' }[$cad]
@@ -370,12 +423,14 @@ function Get-AiIconSource([string]$client) {
   return $f
 }
 # A square bitmap of $px pixels from an exe's icon or a png, or $null.
-Add-Type -Namespace SteveCad -Name Icon -MemberDefinition @'
-[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern uint PrivateExtractIcons(string f, int i, int cx, int cy, IntPtr[] h, int[] id, uint n, uint flags);
-[DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr h);
-'@ -ErrorAction SilentlyContinue
 function Get-IconBitmap([string]$file, [int]$px) {
   if (-not $file -or -not (Test-Path $file)) { return $null }
+  # compiled on first use (about 0.1 s), so a start that needs no icon does not wait for it
+  if (-not ('SteveCad.Icon' -as [type])) { Add-Type -Namespace SteveCad -Name Icon -ErrorAction SilentlyContinue -MemberDefinition @'
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern uint PrivateExtractIcons(string f, int i, int cx, int cy, IntPtr[] h, int[] id, uint n, uint flags);
+[DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr h);
+'@
+  }
   Add-Type -AssemblyName System.Drawing
   try {
     if ($file -match '\.png$') {
@@ -488,7 +543,7 @@ function Install-PythonEnv {
     if (-not $py) { $py = Find-Python }
     if (-not $py) {
       Write-Log "  Máy chưa có Python 3.10+ (cần cho ZWCAD/AutoCAD)." 'warn'
-      if (-not (Confirm-User "Cài Python 3.12 (miễn phí) ngay bây giờ?")) { throw "Cần Python để chạy MCP cho ZWCAD/AutoCAD." }
+      if (-not (Confirm-Install "Cài Python 3.12 (miễn phí) ngay bây giờ?")) { throw "Cần Python để chạy MCP cho ZWCAD/AutoCAD." }
       Write-Log "  Đang cài Python 3.12..."
       if (Find-Exe 'winget') {
         Invoke-Exe (Find-Exe 'winget') @('install', '--id', 'Python.Python.3.12', '-e', '--scope', 'user', '--accept-source-agreements', '--accept-package-agreements') | Out-Null
@@ -590,6 +645,8 @@ function Install-Server {
   Write-Log "  Steve CAD MCP server sẵn sàng."
 }
 
+function Test-ServerInstalled { return (Test-Path $script:VenvPy) -and (Test-Path (Join-Path $script:ServerDir 'run.py')) }
+
 # @{ command; args; cwd } for one of our MCP servers
 function Get-ServerSpec([string]$cad) {
   if ($cad -eq 'adscivil') {
@@ -686,8 +743,9 @@ function Add-ToClaudeDesktop([string]$name, $spec) {
     Write-Json $cf $s
   }
 }
-function Remove-FromClaudeDesktop([string]$name) {
-  foreach ($cf in Get-ClaudeDesktopConfigs) {
+function Remove-FromClaudeDesktop([string]$name, [string[]]$files = @(Get-ClaudeDesktopConfigs)) {
+  foreach ($cf in $files) {
+    if (-not (Test-Path $cf)) { continue }
     $s = Read-Json $cf
     if ($s.PSObject.Properties['mcpServers'] -and $s.mcpServers.PSObject.Properties[$name]) {
       Backup-File $cf; $s.mcpServers.PSObject.Properties.Remove($name); Write-Json $cf $s
@@ -739,7 +797,7 @@ function Install-CodexCli {
   # SHA-256 of what it downloads, needs no winget or Node.js), else npm.
   $store = Find-Codex
   try {
-    if (-not $script:NoAsk -and -not (Confirm-User "Máy chưa có Codex CLI (bản trong app Codex không chạy được từ cửa sổ lệnh). Cài Codex CLI ngay bây giờ?")) { throw "Bỏ qua Codex CLI." }
+    if (-not (Confirm-Install "Máy chưa có Codex CLI (bản trong app Codex không chạy được từ cửa sổ lệnh). Cài Codex CLI ngay bây giờ?")) { throw "Bỏ qua Codex CLI." }
     Write-Log '  Đang cài ChatGPT Codex CLI (bộ cài chính thức của OpenAI, khoảng 1-3 phút)...'
     Invoke-Exe (Join-Path $PSHOME 'powershell.exe') @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', "`$env:CODEX_NON_INTERACTIVE = '1'; [Net.ServicePointManager]::SecurityProtocol = 3072; Invoke-RestMethod https://chatgpt.com/codex/install.ps1 | Invoke-Expression") | Out-Null
     $script:CodexRuns = $null   # re-test the freshly installed one
@@ -760,7 +818,7 @@ function Install-CodexCli {
 # Google's own installer: downloads agy.exe, checks its SHA-512, puts it in %LOCALAPPDATA%\agy\bin. No admin, no Node.js.
 function Install-Antigravity {
   if (Find-Exe 'agy') { return }
-  if (-not $script:NoAsk -and -not (Confirm-User "Máy chưa có Antigravity CLI. Cài ngay bây giờ (bộ cài chính thức của Google)?")) { throw "Bỏ qua Antigravity." }
+  if (-not (Confirm-Install "Máy chưa có Antigravity CLI. Cài ngay bây giờ (bộ cài chính thức của Google)?")) { throw "Bỏ qua Antigravity." }
   Write-Log '  Đang cài Antigravity CLI (bộ cài chính thức của Google, khoảng 1 phút)...'
   Invoke-Exe (Join-Path $PSHOME 'powershell.exe') @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', '[Net.ServicePointManager]::SecurityProtocol = 3072; Invoke-RestMethod https://antigravity.google/cli/install.ps1 | Invoke-Expression') | Out-Null
   if (-not (Find-Exe 'agy')) { throw 'Chưa cài được Antigravity CLI (kiểm tra Internet, phần mềm diệt virus). Mở PowerShell gõ: irm https://antigravity.google/cli/install.ps1 | iex' }
@@ -768,7 +826,7 @@ function Install-Antigravity {
 }
 function Install-GeminiCli {
   if (Find-Exe 'gemini') { return }
-  if (-not $script:NoAsk -and -not (Confirm-User "Máy chưa có Gemini CLI. Cài Gemini CLI (và Node.js nếu thiếu) ngay bây giờ?")) { throw "Bỏ qua Gemini." }
+  if (-not (Confirm-Install "Máy chưa có Gemini CLI. Cài Gemini CLI (và Node.js nếu thiếu) ngay bây giờ?")) { throw "Bỏ qua Gemini." }
   $npm = Get-NpmCmd
   Write-Log "  Đang cài Gemini CLI..."
   Invoke-Exe $npm @('install', '-g', '@google/gemini-cli') | Out-Null
@@ -858,6 +916,22 @@ function Set-StartupList([string]$key, [string[]]$items) {
   Set-ItemProperty $key 'NumStartup' "$($items.Count)"
 }
 
+# AutoLISP files are written without accents, but the Windows account can have them (C:\Users\Nguyễn Văn An): such a folder goes in
+# by its short name (NGUYNV~1), which every CAD opens. Without a short name: the path as it is, in the code page of this PC.
+function Get-LispPath([string]$p) {
+  if ($p -notmatch '[^\x00-\x7F]') { return $p }
+  $q = $p; $rest = ''
+  while ($q -and -not (Test-Path -LiteralPath $q)) { $rest = '\' + (Split-Path $q -Leaf) + $rest; $q = Split-Path $q }
+  if (-not $q) { return $p }
+  try { $fso = New-Object -ComObject Scripting.FileSystemObject; $i = $(if (Test-Path -LiteralPath $q -PathType Container) { $fso.GetFolder($q) } else { $fso.GetFile($q) }); return $i.ShortPath + $rest } catch { return $p }
+}
+function Write-LispFile([string]$file, [string]$text) {
+  foreach ($d in $script:AppHome, $env:APPDATA) {
+    $a = Get-LispPath $d; if ($a -eq $d) { continue }
+    $text = $text.Replace(($d -replace '\\', '/'), ($a -replace '\\', '/')).Replace($d.Replace('\', '\\'), $a.Replace('\', '\\'))
+  }
+  [IO.File]::WriteAllText($file, $text, $(if ($text -match '[^\x00-\x7F]') { [Text.Encoding]::Default } else { [Text.Encoding]::ASCII }))
+}
 # Writes SteveAI.lsp (STEVEAI, STEVEAI-SKILL, AI, AI-<SKILL> commands).
 function Write-CadLisp {
   $skills = @(Get-SkillList)
@@ -878,14 +952,15 @@ function Write-CadLisp {
   # TKBLOCK: the Excel file is written by the app's own Python (openpyxl)
   $t = $t.Replace('@PYW@', ((Join-Path $script:AppHome 'venv\Scripts\pythonw.exe') -replace '\\', '/'))
   $t = $t.Replace('@TKXLSX@', ((Join-Path $script:ServerDir 'tk_xlsx.py') -replace '\\', '/'))
+  $t = $t.Replace('@NTDCONV@', ((Join-Path $script:ServerDir 'ntd_convert.py') -replace '\\', '/'))
   # AutoCAD Trusted Locations, kept by the LISP itself (see steveai-trust); backslashes doubled inside a LISP string
   $t = $t.Replace('@TRUST@', $(if (Get-Setting 'TrustAcad' $true) { ((@(Get-AcadTrustDirs) -join ';') -replace '\\', '\\' -replace '"', '') } else { '' }))
   New-Item -ItemType Directory -Force $script:AppHome | Out-Null
-  [IO.File]::WriteAllText($script:CadLisp, $t, [Text.Encoding]::ASCII)
+  Write-LispFile $script:CadLisp $t
   # SteveAI.mnl next to SteveAI.cuix: ZWCAD / AutoCAD load a menu's .mnl into every drawing together with the
   # menu, which the CAD remembers across restarts. Unlike the Startup Suite, the CAD never rewrites it on exit.
   $l = $script:CadLisp -replace '\\', '/'
-  [IO.File]::WriteAllText(($script:CadMenu -replace '\.cuix$', '.mnl'), ";; Steve AI Connect: lenh AI / STEVEAI, nap cung menu Steve AI`r`n;; *steveai-from-menu*: SteveAI.lsp must not load the menu again (it is loading now)`r`n(if (findfile `"$l`") (progn (setq *steveai-from-menu* T) (load `"$l`")))`r`n(princ)`r`n", [Text.Encoding]::ASCII)
+  Write-LispFile ($script:CadMenu -replace '\.cuix$', '.mnl') (";; Steve AI Connect: lenh AI / STEVEAI, nap cung menu Steve AI`r`n;; *steveai-from-menu*: SteveAI.lsp must not load the menu again (it is loading now)`r`n(if (findfile `"$l`") (progn (setq *steveai-from-menu* T) (load `"$l`")))`r`n(princ)`r`n", [Text.Encoding]::ASCII)
 }
 
 # AutoCAD / Civil 3D: Autodesk's own plug-in folder. It loads in every version and profile, also ones installed later,
@@ -908,7 +983,7 @@ function Write-AcadBundle {
     }
     $comp += "  <Components>`r`n    <RuntimeRequirements OS=`"Win64`" Platform=`"AutoCAD*`" SeriesMin=`"$($d[1])`" SeriesMax=`"$($d[2])`" />`r`n    <ComponentEntry AppName=`"SteveAIPanel`" ModuleName=`"./Contents/$($d[0])`" AppType=`".Net`" LoadOnAutoCADStartup=`"True`" />`r`n  </Components>`r`n"
   }
-  [IO.File]::WriteAllText((Join-Path $con 'SteveAI.lsp'), (";; Steve AI Connect: lenh AI / STEVEAI`r`n(if (findfile `"" + ($script:CadLisp -replace '\\', '/') + "`") (load `"" + ($script:CadLisp -replace '\\', '/') + "`"))`r`n(princ)`r`n"), [Text.Encoding]::ASCII)
+  Write-LispFile (Join-Path $con 'SteveAI.lsp') (";; Steve AI Connect: lenh AI / STEVEAI`r`n(if (findfile `"" + ($script:CadLisp -replace '\\', '/') + "`") (load `"" + ($script:CadLisp -replace '\\', '/') + "`"))`r`n(princ)`r`n")
   $comp += "  <Components>`r`n    <RuntimeRequirements OS=`"Win64`" Platform=`"AutoCAD*`" SeriesMin=`"R22.0`" SeriesMax=`"R26.9`" />`r`n    <ComponentEntry AppName=`"SteveAILisp`" ModuleName=`"./Contents/SteveAI.lsp`" AppType=`"Lisp`" LoadOnAutoCADStartup=`"True`" />`r`n  </Components>`r`n"
   $xml = "<?xml version=`"1.0`" encoding=`"utf-8`"?>`r`n<ApplicationPackage SchemaVersion=`"1.0`" AutodeskProduct=`"AutoCAD`" ProductType=`"Application`" Name=`"Steve AI`" Description=`"Steve AI Connect`" AppVersion=`"$($script:Version -replace '^v', '')`" Author=`"$($script:Author)`" ProductCode=`"{5B0D7D63-2C1E-4B4E-9F0B-6F3B1A7C9E21}`" UpgradeCode=`"{B7C2A1E4-88D3-4E7A-A6F5-0D1C2E3F4A55}`">`r`n  <CompanyDetails Name=`"$($script:Author)`" Url=`"$($script:RepoUrl)`" />`r`n$comp</ApplicationPackage>`r`n"
   [IO.File]::WriteAllText((Join-Path $script:AcadBundle 'PackageContents.xml'), $xml, $script:Utf8)
@@ -925,7 +1000,10 @@ function Remove-AcadStartup {
 
 # Options > Files > Trusted Locations (variable TRUSTEDPATHS): added by default (the owner's decision, said in the README and the log;
 # setting TrustAcad = $false, the tick in the gear menu, keeps it off), only Steve AI's own three folders, never their subfolders; other entries stay as they are. AutoCAD must be closed: it writes the list on exit.
-function Get-AcadTrustDirs { return @($script:AppHome, (Join-Path $script:ToolDir 'chat\bin'), (Join-Path $script:AcadBundle 'Contents')) }
+function Get-AcadTrustDirs {   # with the short names of Get-LispPath when the account has accents: AutoCAD compares the path as it is written
+  $d = @($script:AppHome, (Join-Path $script:ToolDir 'chat\bin'), (Join-Path $script:AcadBundle 'Contents'))
+  return @(@($d) + @($d | ForEach-Object { Get-LispPath $_ }) | Select-Object -Unique)
+}
 function Set-AcadTrust([bool]$On) {
   if ($env:STEVECAD_DRYRUN) { return $true }   # tests
   $mine = @(Get-AcadTrustDirs)
@@ -1072,7 +1150,7 @@ function Get-Diagnostics {
   $st = Get-CadStatus; foreach ($c in $script:CadListAll) { $o += "CAD $c`: $($st[$c].info)" }
   $con = Get-Connections; foreach ($c in $script:ClientList) { $o += "AI $c`: $(@($con[$c]) -join ',')" }
   $o += "lisp=$(Test-Path $script:CadLisp) cuix=$(Test-Path $script:CadMenu) mnl=$(Test-Path ($script:CadMenu -replace '\.cuix$', '.mnl')) venv=$(Test-Path $script:VenvPy) server=$(Test-Path (Join-Path $script:ServerDir 'panel.py')) bundle=$(Test-Path $script:AcadBundle)"
-  $o += "chat=$(Test-ChatWindow) terminal=$(Get-Setting 'UseTerminal' $false) trust=$(Get-Setting 'TrustAcad' $null) registered=$([bool](Get-Setting 'Account'))"
+  $o += "chat=$(Test-ChatWindow) terminal=$(Get-Setting 'UseTerminal' $false) trust=$(Get-Setting 'TrustAcad' $null)"
   foreach ($k in Get-StartupKeys 'zwcad') { $o += "ZW startup $(($k -replace '.*\\ZWSOFT\\', '') -replace '\\Dialogs.*', ''): $(@(Get-StartupList $k).Count) muc, SteveAI=$([bool](@(Get-StartupList $k) -match 'SteveAI\.lsp$'))" }
   foreach ($p in @(Get-Process ZWCAD, acad -ErrorAction SilentlyContinue)) {
     $dll = ''; try { $dll = @($p.Modules | Where-Object { $_.ModuleName -like 'SteveAI*' } | ForEach-Object { $_.ModuleName }) -join ',' } catch { $dll = 'khong doc duoc' }
@@ -1122,6 +1200,7 @@ function Start-SteveAI([string]$Client = '', [string]$Skill = '') {
 
 # ======================= ADSCivil 2026 auto-load =======================
 function Set-Ads2026Autoload([switch]$Remove) {
+  if ($env:STEVECAD_DRYRUN) { Write-Log 'DRYRUN ADSCivil 2026 autoload' 'ok'; return }   # writes in the real ADSCivil folder: no sandbox folder redirects it, so never in a test, also not with STEVECAD_TESTMOCK
   $st = (Get-CadStatus).adscivil
   if (-not $st.dir2026) { Write-Log "  Không có ADSCivil 2026, bỏ qua." ; return }
   if (-not $Remove -and -not $st.dir2027) { throw "Cần ADSCivil 2027 để chép trợ lý AI sang 2026." }
@@ -1141,32 +1220,16 @@ function Set-Ads2026Autoload([switch]$Remove) {
   }
   if ($code -ne 0) { throw "Cài/gỡ tự nạp ADSCivil 2026 báo lỗi (mã $code)." }
 }
-function Test-Ads2026Autoload {
-  $d = (Get-CadStatus).adscivil.dir2026
+function Test-Ads2026Autoload([string]$Dir = '-') {   # $Dir: the 2026 folder when the caller has it already ('' = none)
+  $d = $(if ($Dir -eq '-') { (Get-CadStatus).adscivil.dir2026 } else { $Dir })
   if (-not $d) { return $false }
   $lsp = Join-Path $d 'ZWCAD.lsp'
   return ((Test-Path $lsp) -and ([IO.File]::ReadAllText($lsp).Contains('(defun ads-ai-autoload')))
 }
 
 # ======================= the tool itself =======================
-function New-AppIcon {
-  Add-Type -AssemblyName System.Drawing
-  $bmp = New-Object Drawing.Bitmap 64, 64
-  $g = [Drawing.Graphics]::FromImage($bmp)
-  $g.SmoothingMode = 'AntiAlias'; $g.TextRenderingHint = 'AntiAliasGridFit'
-  $g.Clear([Drawing.Color]::Transparent)
-  $path = New-Object Drawing.Drawing2D.GraphicsPath
-  $r = 14; $path.AddArc(0, 0, $r, $r, 180, 90); $path.AddArc(63 - $r, 0, $r, $r, 270, 90); $path.AddArc(63 - $r, 63 - $r, $r, $r, 0, 90); $path.AddArc(0, 63 - $r, $r, $r, 90, 90); $path.CloseFigure()
-  # ZWCAD-style blue gradient (sampled from the ZWCAD icon): white S and gold AI stand out on it
-  $g.FillPath((New-Object Drawing.Drawing2D.LinearGradientBrush (New-Object Drawing.Point 0, 0), (New-Object Drawing.Point 64, 64), ([Drawing.Color]::FromArgb(24, 150, 250)), ([Drawing.Color]::FromArgb(0, 88, 228))), $path)
-  $f = New-Object Drawing.Font 'Segoe UI', 25, ([Drawing.FontStyle]::Bold), ([Drawing.GraphicsUnit]::Pixel)
-  $sf = New-Object Drawing.StringFormat; $sf.Alignment = 'Center'; $sf.LineAlignment = 'Center'
-  $g.DrawString('S', $f, [Drawing.Brushes]::White, (New-Object Drawing.RectangleF 0, 2, 40, 40), $sf)
-  $f2 = New-Object Drawing.Font 'Segoe UI', 17, ([Drawing.FontStyle]::Bold), ([Drawing.GraphicsUnit]::Pixel)
-  $g.DrawString('AI', $f2, (New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb(255, 255, 196, 0))), (New-Object Drawing.RectangleF 22, 26, 42, 36), $sf)
-  $g.Dispose()
-  return [Drawing.Icon]::FromHandle($bmp.GetHicon())
-}
+# the program's mark: app\logos\steve.ico (16-256 px; steve.png is the same picture)
+function New-AppIcon { Add-Type -AssemblyName System.Drawing; return (New-Object Drawing.Icon (Join-Path $PSScriptRoot 'logos\steve.ico'), 64, 64) }
 
 function Install-Self {
   New-Item -ItemType Directory -Force $script:AppHome | Out-Null
@@ -1281,6 +1344,34 @@ function Update-OldServerRefs {
   }
 }
 
+# v1.15 dropped our Office server (Claude and ChatGPT have their own add-ins in Office): takes out the 'office' entry an older
+# version wrote. Only ours (it runs SteveCADConnect\server\run.py); an 'office' server the person added stays.
+function Test-OurOffice([string]$client, [string]$file = '') {   # $file: only this one of the assistant's files
+  $ours = { param($t) $t -match 'SteveCADConnect' -and $t -match 'run\.py' }
+  if ($client -eq 'codex') {
+    $f = Join-Path $env:USERPROFILE '.codex\config.toml'; if (-not (Test-Path $f)) { return $false }
+    $m = [regex]::Match([IO.File]::ReadAllText($f), '(?m)^\[mcp_servers\.office\][^\r\n]*\r?\n(?:(?!\[)[^\r\n]*(?:\r?\n|$))*'); return ($m.Success -and (& $ours $m.Value))
+  }
+  $files = switch ($client) { 'antigravity' { Join-Path $env:USERPROFILE '.gemini\config\mcp_config.json' } 'claude' { Get-ClaudeDesktopConfigs } 'claudecode' { Join-Path $env:USERPROFILE '.claude.json' } }
+  foreach ($f in $(if ($file) { $file } else { @($files) })) {
+    if (-not $f -or -not (Test-Path $f)) { continue }
+    try { $j = Read-Json $f } catch { continue }
+    if ($j.PSObject.Properties['mcpServers'] -and $j.mcpServers.PSObject.Properties['office'] -and (& $ours (ConvertTo-Json $j.mcpServers.office -Compress -Depth 5))) { return $true }
+  }
+  return $false
+}
+function Remove-OfficeLink {
+  if ($env:STEVECAD_DRYRUN -and -not $env:STEVECAD_TESTMOCK) { return }   # tests never touch the real settings of this PC
+  foreach ($cl in $script:ClientList) {
+    try {
+      if (-not (Test-OurOffice $cl)) { continue }
+      switch ($cl) { 'codex' { Remove-FromCodex 'office' } 'antigravity' { Remove-FromAntigravity 'office' } 'claude' { Remove-FromClaudeDesktop 'office' @(Get-ClaudeDesktopConfigs | Where-Object { Test-OurOffice 'claude' $_ }) } 'claudecode' { Remove-FromClaudeCode 'office' } }
+      if (Test-OurOffice $cl) { throw 'gỡ tay mục office trong cài đặt MCP của trợ lý' }   # e.g. its program was not found
+      Write-Log "  Đã gỡ kết nối Office cũ khỏi $($script:ClientLabel[$cl])." 'ok'
+    } catch { Write-Log "  Chưa gỡ được kết nối Office cũ ($($script:ClientLabel[$cl])): $($_.Exception.Message)" 'warn' }
+  }
+}
+
 # ======================= main actions =======================
 # Revit: copy the add-in DLL and write the .addin for every Revit found (the copy fails while that Revit is open)
 function Install-RevitAddinStep {
@@ -1291,9 +1382,21 @@ function Install-RevitAddinStep {
   else { Write-Log '  Lần đầu mở Revit sẽ hỏi tin cậy add-in: chọn "Always Load".' }
 }
 
+# STEVECAD_DRYRUN: the same log lines, nothing is installed or written. STEVECAD_DRYSTEP = ms per step; STEVECAD_DRYFAIL = 'connect' | 'test'
+function Invoke-DryConnect([string[]]$Cads, [string[]]$Clients) {
+  $nap = { if ($env:STEVECAD_DRYSTEP) { Start-Sleep -Milliseconds ([int]$env:STEVECAD_DRYSTEP) } }
+  Write-Log "== CONNECT (DRYRUN): $($Cads -join ',') -> $($Clients -join ',')" 'title'
+  foreach ($c in $Cads) { Write-Log "[$($script:CadLabel[$c])] chuẩn bị MCP server..."; & $nap }
+  foreach ($cl in $Clients) { Write-Log "[$($script:ClientLabel[$cl])]"; & $nap; foreach ($c in $Cads) { Write-Log "  + $c" 'ok' } }
+  if ($env:STEVECAD_DRYFAIL -eq 'connect') { Write-Log '  Lỗi: Cài thư viện Python thất bại: máy cần Internet.' 'error'; return $false }
+  Write-Log 'XONG (DRYRUN)' 'ok'
+  return $true
+}
+
 function Invoke-Connect([string[]]$Cads, [string[]]$Clients, [bool]$Ads2026 = $false, [string]$GeminiKey = '') {
   if (-not $Cads) { throw "Chưa chọn phần mềm CAD nào." }
   if (-not $Clients) { throw "Chưa chọn trợ lý AI nào." }
+  if ($env:STEVECAD_DRYRUN -and -not $env:STEVECAD_TESTMOCK) { return (Invoke-DryConnect $Cads $Clients) }   # tests never write the assistants' real settings
   Write-Log "== CONNECT: $(($Cads | ForEach-Object { $script:CadLabel[$_] }) -join ', ')  ->  $(($Clients | ForEach-Object { $script:ClientLabel[$_] }) -join ', ')" 'title'
   if (-not $script:InSetup) { $script:ServerError = $null }   # a new click of Kết nối tries Python again
   $specs = @{}; $ok = 0; $fail = 0
@@ -1333,7 +1436,9 @@ function Invoke-Connect([string[]]$Cads, [string[]]$Clients, [bool]$Ads2026 = $f
     try { Set-Ads2026Autoload; Write-Log "  Đã bật tự nạp." 'ok' } catch { Write-Log "  Lỗi: $($_.Exception.Message)" 'error'; $fail++ }
   }
   Update-OldServerRefs
+  Remove-OfficeLink
   Update-Workspace
+  if ($Clients -contains 'claudecode') { try { $n = Sync-ToolRules; if ($n) { Write-Log "  Claude Code: $n công cụ đọc và vẽ (hoàn tác được) không hỏi lại; xoá, lưu, chạy lệnh vẫn hỏi." 'ok' } } catch { Write-Log "  Không ghi được quyền công cụ: $($_.Exception.Message)" 'warn' } }
   Install-Self
   Remove-OldInstalls
   Write-Log "[Steve AI] lệnh AI và tab Steve AI trong CAD..."
@@ -1348,13 +1453,36 @@ function Invoke-Connect([string[]]$Cads, [string[]]$Clients, [bool]$Ads2026 = $f
 # Setup.exe without arguments (v1.10): installs everything without a window. Registration and the choice of assistant
 # happen later inside the CAD panel (view "Thiết lập"), so the person never has to use this tool's own window.
 # Returns @{ cads = @(@{ cad; label; id }); clients; errors }
+# the CADs with a chat panel that are on this PC and were chosen at install time; nothing chosen (or none of them left): every one found
+function Get-UsedCads($st) {
+  $ok = @($script:CadList | Where-Object { $st[$_].ok }); $ch = @(Get-Setting 'CadChosen' @()); $u = @($ok | Where-Object { $_ -in $ch })
+  return $(if ($u) { $u } else { $ok })
+}
 # What the picker in Setup.exe shows: every program found on this PC (also Revit), without installing anything.
 # Returns @(@{ cad; label; info; running })
 function Get-DetectedSoftware {
   $st = Get-CadStatus
   return @(foreach ($c in $script:CadListAll) {
-    if ($st[$c].ok) { @{ cad = $c; label = [string]$script:CadLabel[$c]; info = [string]$st[$c].info; running = [bool]@(Get-CadProcess $c).Count } }
+    if ($st[$c].ok) { @{ cad = $c; label = [string]$script:CadLabel[$c]; info = [string]$st[$c].info; running = [bool]@(Get-CadProcess $c).Count; icon = [string](Export-LogoPng "cad-$c" (Get-CadIconSource $c)) } }
   })
+}
+# The program's own icon as a png the picker (C#) can load. $key names the file; returns the path or '' (picker then draws a letter badge)
+function Export-LogoPng([string]$key, [string]$source) {
+  try {
+    if (-not $source) { return '' }
+    $dir = Join-Path $env:TEMP 'SteveAI-logos'; New-Item -ItemType Directory -Force $dir | Out-Null
+    $bmp = Get-IconBitmap $source 96; if (-not $bmp) { return '' }
+    $out = Join-Path $dir "$key.png"; $bmp.Save($out, [Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
+    return $out
+  } catch { return '' }
+}
+# The exe whose icon stands for a program: the first launcher found (ADSCivil <year>.exe, ZWCAD.exe, acad.exe, Revit.exe)
+function Get-CadIconSource([string]$cad) {
+  try {
+    $l = @(Get-CadLaunchers $cad) | Where-Object { $_ } | Sort-Object { [int]$_.year } -Descending | Select-Object -First 1
+    if ($l) { return [string]$l.file }
+  } catch { }
+  return $null
 }
 # Vietnamese steps for the first start of an assistant: its own screens are in English
 function Get-LoginGuide([string]$client) {
@@ -1373,7 +1501,7 @@ function Get-LoginGuide([string]$client) {
 # The assistants the Setup picker offers (the ones that work inside the CAD), in the order shown. Returns @(@{ id; label; installed })
 function Get-DetectedAi {
   $ks = Get-ClientStatus
-  return @(foreach ($c in 'codex', 'antigravity', 'claudecode') { @{ id = $c; label = [string]$script:ClientLabel[$c]; installed = [bool]$ks[$c].ok } })
+  return @(foreach ($c in 'codex', 'antigravity', 'claudecode') { @{ id = $c; label = [string]$script:ClientLabel[$c]; installed = [bool]$ks[$c].ok; icon = [string](Export-LogoPng "ai-$c" (Get-AiIconSource $c)) } })
 }
 # $Install: assistants the customer picked in Setup.exe; they are installed (official installers) and connected
 function Invoke-Setup([string[]]$Only = @(), [string[]]$Install = @()) {
@@ -1385,10 +1513,9 @@ function Invoke-Setup([string[]]$Only = @(), [string[]]$Install = @()) {
   $cads = @($script:CadListAll | Where-Object { $st[$_].ok })
   # the customer ticked what to connect (Setup.exe); without a list (old command lines) it is every program found
   if ($Only.Count) { $cads = @($cads | Where-Object { $_ -in $Only }); if (-not $env:STEVECAD_DRYRUN) { Set-Setting 'CadChosen' $cads } }
-  else { $cads = @($cads | Where-Object { $_ -ne 'office' -or 'office' -in @(Get-Setting 'CadChosen' @()) }) }   # old command lines: Office only when chosen before
   $res = @{ cads = @(); clients = @(); errors = 0 }
   # found CADs are listed first: a later failure in the steps below must not make the window say there is no CAD
-  $res.cads = @(foreach ($c in $cads) { if ($c -eq 'office') { @{ cad = 'office'; label = 'Office'; id = '' }; continue }; try { $l = Get-CadLauncher $c; if ($l) { @{ cad = $c; label = [string]$l.label; id = [string]$l.id } } } catch {} })
+  $res.cads = @(foreach ($c in $cads) { try { $l = Get-CadLauncher $c; if ($l) { @{ cad = $c; label = [string]$l.label; id = [string]$l.id } } } catch {} })
   $script:SetupRes = $res   # SteveCADConnect.ps1 -Setup reports these programs even if a later step throws
   if (-not $cads) { Write-Log 'Chưa chọn phần mềm nào (hoặc máy chưa có ZWCAD, AutoCAD, ADSCivil, Revit).' 'warn'; return $res }
   $ks = Get-ClientStatus
@@ -1414,12 +1541,13 @@ function Invoke-Setup([string[]]$Only = @(), [string[]]$Install = @()) {
   try { Repair-CadAddon } catch {}
   if (-not $env:STEVECAD_DRYRUN -and $null -eq (Get-Setting 'TrustAcad' $null) -and (Test-CadAddon 'autocad')) { Set-Setting 'TrustAcad' $true }
   if (-not $env:STEVECAD_DRYRUN) { try { [void](Update-RunningZwcad) } catch {} }
-  # each CAD with the version picked last time (else the first one found); Office has nothing to open
-  $res.cads = @(foreach ($c in $cads) { if ($c -eq 'office') { @{ cad = 'office'; label = 'Office'; id = '' }; continue }; try { $l = Get-CadLauncher $c; if ($l) { @{ cad = $c; label = [string]$l.label; id = [string]$l.id } } } catch {} })
+  # each CAD with the version picked last time (else the first one found)
+  $res.cads = @(foreach ($c in $cads) { try { $l = Get-CadLauncher $c; if ($l) { @{ cad = $c; label = [string]$l.label; id = [string]$l.id } } } catch {} })
   return $res
 }
 
 function Invoke-Disconnect([string[]]$Cads, [string[]]$Clients, [bool]$Ads2026 = $false) {
+  if ($env:STEVECAD_DRYRUN -and -not $env:STEVECAD_TESTMOCK) { Write-Log 'DRYRUN disconnect' 'ok'; return }   # tests never touch the real settings of this PC
   Write-Log "== DISCONNECT: $(($Cads | ForEach-Object { $script:CadLabel[$_] }) -join ', ')  khỏi  $(($Clients | ForEach-Object { $script:ClientLabel[$_] }) -join ', ')" 'title'
   foreach ($cl in $Clients) {
     foreach ($c in $Cads) {
@@ -1439,12 +1567,18 @@ function Invoke-Disconnect([string[]]$Cads, [string[]]$Clients, [bool]$Ads2026 =
     try { Set-Ads2026Autoload -Remove; Write-Log "  Đã tắt tự nạp ADSCivil 2026." 'ok' } catch { Write-Log "  Lỗi: $($_.Exception.Message)" 'error' }
   }
   if (Test-Path $script:Workspace) { Update-Workspace }
+  if ($Clients -contains 'claudecode') { try { [void](Sync-ToolRules) } catch { Write-Log "  Không gỡ được quyền công cụ: $($_.Exception.Message)" 'warn' } }
   Write-Log "XONG. Khởi động lại trợ lý AI để áp dụng." 'ok'
 }
 
 function Invoke-Uninstall {
+  if ($env:STEVECAD_DRYRUN -and -not $env:STEVECAD_TESTMOCK) { Write-Log 'DRYRUN uninstall' 'ok'; return }   # tests never touch the real settings of this PC
   Write-Log "== UNINSTALL: gỡ toàn bộ $($script:AppName)" 'title'
+  Remove-OfficeLink
   Invoke-Disconnect $script:CadListAll $script:ClientList $true
+  try { [void](Sync-ToolRules -Off) } catch { Write-Log "  Không gỡ được quyền công cụ: $($_.Exception.Message)" 'warn' }
+  # the list of our rules goes with the settings below: say what is left while it is still known
+  if (@(Get-Setting 'ToolRules' @() | Where-Object { $_ }).Count) { Write-Log "  Chưa gỡ được quyền đã cấp cho Claude Code. Mở $(Join-Path $script:Workspace '.claude\settings.json'), xoá các dòng bắt đầu bằng mcp__zwcad, mcp__autocad, mcp__revit trong mục allow." 'error' }
   try { Remove-RevitAddinAll; Write-Log '  Đã gỡ add-in Revit.' } catch {}
   $desk = [Environment]::GetFolderPath('Desktop'); $progs = [Environment]::GetFolderPath('Programs')
   foreach ($l in "$desk\$($script:AppName).lnk", "$progs\$($script:AppName).lnk", "$desk\Gemini CAD AI.lnk", "$desk\Steve AI.lnk", "$progs\Steve AI.lnk", "$desk\Steve CAD-AI Connect.lnk", "$progs\Steve CAD-AI Connect.lnk") { Remove-Item $l -Force -ErrorAction SilentlyContinue }
@@ -1506,6 +1640,22 @@ function Test-McpServer($spec, [string]$call = '', [int]$timeoutSec = 60) {
   }
 }
 
+# After connecting: does every server start and answer? (handshake only, the CAD need not be open). Returns @(@{ cad; ok; tools; error })
+function Test-Servers([string[]]$Cads) {
+  return @(foreach ($c in $Cads) {
+    Write-Log "[$($script:CadLabel[$c])] kiểm tra kết nối..."
+    if ($env:STEVECAD_DRYRUN) {
+      if ($env:STEVECAD_DRYSTEP) { Start-Sleep -Milliseconds ([int]$env:STEVECAD_DRYSTEP) }
+      @{ cad = $c; ok = ($env:STEVECAD_DRYFAIL -ne 'test'); tools = 1; error = 'server không trả lời' }; continue
+    }
+    try {
+      $n = (Test-McpServer (Get-ServerSpec $c) '' 60).tools
+      Write-Log "  Máy chủ $($script:CadLabel[$c]) chạy tốt, $n công cụ." 'ok'
+      @{ cad = $c; ok = ($n -gt 0); tools = $n; error = 'server không có công cụ nào' }
+    } catch { Write-Log "  Lỗi: $($script:CadLabel[$c]): $($_.Exception.Message)" 'error'; @{ cad = $c; ok = $false; tools = 0; error = $_.Exception.Message } }
+  })
+}
+
 function Invoke-Test([string[]]$Cads) {
   Write-Log "== KIỂM TRA" 'title'
   foreach ($c in $Cads) {
@@ -1513,18 +1663,15 @@ function Invoke-Test([string[]]$Cads) {
       $spec = Get-ServerSpec $c
       if (-not (Test-Path $spec.command) -or ($spec.args -and -not (Test-Path $spec.args[0]))) { Write-Log "[$($script:CadLabel[$c])] chưa cài - bấm Connect trước." 'warn'; continue }
       $proc = @{ zwcad = 'ZWCAD'; adscivil = 'ZWCAD'; autocad = 'acad'; revit = 'Revit' }[$c]
-      $running = ($c -eq 'office') -or [bool]$(if ($proc) { Get-Process $proc -ErrorAction SilentlyContinue })   # office: files, nothing to be running
-      $call = if (-not $running) { '' } elseif ($c -eq 'adscivil') { 'get_drawing_info' } elseif ($c -eq 'office') { 'office_info' } else { 'info' }
+      $running = [bool]$(if ($proc) { Get-Process $proc -ErrorAction SilentlyContinue })
+      $call = if (-not $running) { '' } elseif ($c -eq 'adscivil') { 'get_drawing_info' } else { 'info' }
       $r = Test-McpServer $spec $call
       Write-Log "[$($script:CadLabel[$c])] server chạy, $($r.tools) tool." 'ok'
       if (-not $running) { Write-Log "  $($script:CadLabel[$c]) chưa mở - mở phần mềm và một bản vẽ để thử đọc bản vẽ." 'warn' }
       elseif ($c -eq 'adscivil') { Write-Log ("  " + ($r.text -replace '\s+', ' ').Substring(0, [Math]::Min(220, ($r.text -replace '\s+', ' ').Length))) }
       else {
         try { $j = $r.text | ConvertFrom-Json } catch { $j = $null }
-        if ($c -eq 'office') {
-          if ($j -and $j.allowed_folders) { Write-Log "  Thư mục được phép: $(@($j.allowed_folders) -join '; ')" 'ok' } else { Write-Log "  $($r.text)" 'warn' }
-        }
-        elseif ($c -eq 'revit') {
+        if ($c -eq 'revit') {
           if ($j -and $j.document) { Write-Log "  Đọc được dự án $($j.document) (Revit $($j.revit))." 'ok' }
           else { Write-Log "  Chưa đọc được dự án: $($r.text)" 'warn' }
         }

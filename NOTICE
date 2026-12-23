@@ -17,13 +17,12 @@ credit: "Based on Steve AI Connect by Steve Tran
 ZWCAD, AutoCAD, ADSCivil, Revit, Microsoft Office (Word, Excel, PowerPoint), Claude, ChatGPT/Codex and Gemini are trademarks of
 their respective owners. This repository contains no program files of those products;
 the tool uses the copies installed on the user's computer. The product logos
-shown in the tool are read from those installed programs, except the Gemini
-logo (app/logos/gemini.png), which belongs to Google and is included only to
-show that the tool works with Gemini.
+shown in the tool are read from those installed programs. The logos of Gemini,
+Antigravity, ChatGPT and Claude Code (app/logos) belong to Google, OpenAI and Anthropic
+and are included only to show which assistant the tool works with.
 
 The chat window includes xterm.js (MIT, chat/web/vendor) and the Microsoft Edge WebView2 SDK
 (license: LICENSE-WebView2.txt, next to the program).
 
-The Office server (server/stevecad/office.py) is our own code. It uses python-docx and python-pptx (MIT),
-openpyxl (MIT), lxml (BSD) and XlsxWriter (BSD), installed from PyPI; the Setup for new customers carries their
-unchanged wheels and the official Python installer (PSF License) in offline\.
+The Python packages the server uses are installed from PyPI under their own licenses; the Setup for
+new customers carries their unchanged wheels and the official Python installer (PSF License) in offline\.

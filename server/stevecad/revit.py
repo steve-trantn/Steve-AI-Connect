@@ -397,7 +397,8 @@ def build_revit() -> FastMCP:
             raise ToolError("Không có skill '" + name + "'. Xem list_skills.")
         return sk["body"]
 
-    return mcp
+    from .slim import slim
+    return slim(mcp)
 
 
 def _skills() -> dict[str, dict]:

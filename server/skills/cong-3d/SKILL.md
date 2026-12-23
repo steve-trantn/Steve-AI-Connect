@@ -5,12 +5,33 @@ group: Mô hình 3D / BIM
 description: Dựng mô hình cống 3D (khối solid) từ bản vẽ cống DWG hoặc PDF (mặt bằng, cắt dọc, cắt ngang, chính diện), đúng hướng tuyến, góc chéo, cao độ, độ dốc; mỗi bộ phận một màu.
 ---
 
-## Đường nhanh: cống tiêu chuẩn từ thư viện (ưu tiên khi cống thuộc loại định hình)
+## Đường nhanh: dựng bằng `culvert_batch` (thư viện cống)
 
-1. `culvert_types` (lọc được, ví dụ "tròn", "HOP-TC") để chọn loại gần nhất với bản vẽ, rồi `culvert_types(detail=<id>)` để xem mọi số của loại đó kèm tên cột ghi đè. Số thư viện là giá trị mẫu: đối chiếu bản vẽ, số nào khác thì thêm cột cùng tên (ví dụ `wall_t`, `hw_h`, `wing_len`; `up_<tên>` / `down_<tên>` cho một đầu).
-2. Đọc từ bản vẽ: X, Y, Z (đáy trong tại mặt ngoài tường đầu thượng lưu), hướng `az`, chiều dài `L` giữa hai mặt ngoài tường đầu, độ dốc %. Không đoán số liệu thiếu: hỏi người dùng.
-3. Gọi `culvert_batch` với bảng CSV (`name;type;X;Y;Z;az;L;slope`) và `export_ifc_path`. Mỗi cống mất 15–100 giây: gửi 1–2 cống mỗi lần gọi. Cống hộp đổ tại chỗ và cống bản tự có thép; `rebar=0` để tắt, `hoop_d`, `hoop_s`, `long_d`, `long_s`, `cover` để đổi cỡ thép.
-4. Báo kết quả theo tóm tắt công cụ trả về (số khối, thể tích, kg thép). Nói rõ: thép là quy tắc minh hoạ, không phải bảng thép của dự án; loại cống chưa đối chiếu bản vẽ là nội suy. Cống không có trong thư viện, có hố thu, hoặc đầu cống đặc biệt: dùng quy trình dựng thủ công bên dưới.
+**Nguyên tắc: có bản vẽ thì dựng đúng kích thước bản vẽ.** Số trong thư viện chỉ là khung (danh sách các kích thước cần có) và là số mẫu khi người dùng không có bản vẽ. Dựng từ bản vẽ thì **mọi** kích thước phải đọc từ bản vẽ và truyền vào thành cột. Không để lại số mẫu, không báo "lấy theo thư viện" hay "giả định". Số bản vẽ không ghi thì hỏi người dùng trước khi dựng.
+
+### A. Dựng từ bản vẽ (DWG/PDF đang mở)
+
+1. **Tỉ lệ và đơn vị trước tiên.** Với mỗi hình chiếu (cắt dọc, mặt bằng, chính diện, cắt ngang, chi tiết hố thu), so `measurement` của vài Dimension với khoảng cách hình học giữa hai điểm đo. Dimension có thể có hệ số tỉ lệ (DIMLFAC), và số ghi có thể là cm. Đổi tất cả ra **mm thật**, rồi kiểm lại bằng một kích thước biết chắc (ví dụ đường kính trong D).
+2. **Danh mục bộ phận** (xem mục "Lập danh mục bộ phận" bên dưới): thân cống (số đốt, dài đốt, khe nối), móng hoặc gối cống, lớp lót và cát, hai đầu cống (móng tường đầu, tường đầu, mũ tường, tường cánh, sân cống, chân khay, sân gia cố), **hố thu hoặc hố ga giữa cống**, tấm đan.
+3. `culvert_types` để chọn loại cùng dạng, rồi `culvert_types(detail=<id>)` để lấy **danh sách đủ các cột**: `body`, `end` (`up_`/`down_` cho từng đầu), `cradle` (`cradle_<tên>`), `manhole` (`mh_<tên>`).
+4. **Đọc từng cột trong danh sách đó trên bản vẽ.** Lập bảng `cột | giá trị bản vẽ (mm) | đọc ở đâu (dim nào, hình chiếu nào)`. Không bỏ dòng nào.
+   - `L` = khoảng cách giữa hai mặt ngoài tường đầu, kiểm bằng tổng các đốt và khe.
+   - `manholes` = tâm từng hố thu dọc trục, tính từ mặt ngoài tường đầu thượng lưu.
+   - Hai đầu khác nhau thì dùng `up_<tên>` và `down_<tên>`.
+5. **Hình dạng thư viện không biểu diễn được** chi tiết của bản vẽ (tường cánh khác dạng, cống chéo, đầu cống đặc biệt, nhiều hố ga khác nhau): dựng phần đó theo quy trình thủ công bên dưới, phần còn lại vẫn dùng `culvert_batch`.
+6. Gọi `culvert_batch` với **tất cả các cột** đã đọc. Mỗi cống 15–100 giây, gửi 1–2 cống mỗi lần gọi.
+7. **Đối chiếu sau khi dựng:** kết quả có mục `used` liệt kê mọi số đã dùng. So từng số với bảng ở bước 4. Số nào khác bản vẽ (sót cột, sai đơn vị) thì `undo`, sửa cột rồi dựng lại. Cuối cùng `view_3d` + `screenshot`, so hình với bản vẽ.
+8. Báo người dùng: bảng `bộ phận | kích thước bản vẽ | đã dựng`, số khối, thể tích từng nhóm. Có bảng khối lượng trên bản vẽ thì so và báo % chênh. Chỉ báo "giả định" cho số người dùng đã đồng ý giả định.
+
+### B. Không có bản vẽ (người dùng chỉ gọi tên loại cống)
+
+Dùng số thư viện, chỉ cần `name;type;X;Y;Z;az;L;slope`. Nói rõ đó là số mẫu, phải đối chiếu hồ sơ dự án.
+
+### Ghi chú chung
+
+- Cột: `name;type;X;Y;Z;az;L;slope[;manholes][;rebar][;<cột ghi đè>...]`. X, Y, Z = đáy trong tại mặt ngoài tường đầu thượng lưu; `az` = hướng trục (độ, ngược chiều kim đồng hồ từ +X).
+- Cống hộp đổ tại chỗ và cống bản tự có thép (`rebar=0` để tắt; `hoop_d`, `hoop_s`, `long_d`, `long_s`, `cover`). Thép là quy tắc minh hoạ, không phải bảng thép của dự án; có bảng thép thì nói rõ chưa dựng theo bảng.
+- Loại cống không có trong thư viện: dùng quy trình thủ công bên dưới.
 
 ---
 
@@ -102,7 +123,7 @@ Trước khi dựng, trình bày một bảng ngắn:
 - **Cao độ:** đáy trong đầu vào và đầu ra. Từ đó suy ra `slope_pct = (z_ra - z_vào) / L × 100`.
 - **Danh sách bộ phận và màu:** thân cống, tường đầu, tường cánh, sân cống, chân khay, móng hoặc đệm, gia cố.
 
-Thiếu số liệu nào thì **hỏi**, không tự bịa. Số nào lấy từ giá trị điển hình thì ghi rõ "giả định".
+Thiếu số liệu nào thì **hỏi**, không tự bịa, không lấy giá trị điển hình thay. Chỉ dùng số giả định khi người dùng đã đồng ý, và ghi rõ "giả định" trong báo cáo.
 
 ## Bước 4. Lấy mặt cắt (profile)
 

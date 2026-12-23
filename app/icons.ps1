@@ -106,11 +106,9 @@ function New-DrawnIcon([string]$name, [int]$size) {
       & $edge '#4C6075' 1.4 '2,4 30,4 30,28 2,28'; & $edge '#4C6075' 1 '5,7 27,7 27,17 5,17'
       & $line '#4C6075' 1 '17,28 17,20 30,20'; & $line '#4C6075' 1 '17,24 30,24'; & $line '#4C6075' 1 '23,20 23,28'
     }
-    'open' {   # chat bubble with a spark
-      & $poly '#0068EC' '8,27 8,20 15,23'
-      $q = New-Object Drawing.Drawing2D.GraphicsPath; $q.AddArc(1, 2, 10, 10, 180, 90); $q.AddArc(21, 2, 10, 10, 270, 90); $q.AddArc(21, 14, 10, 10, 0, 90); $q.AddArc(1, 14, 10, 10, 90, 90); $q.CloseFigure()
-      $g.FillPath((& $br '#0068EC'), $q)
-      & $poly '#FFC400' '16,4.5 18,11 24.5,13 18,15 16,21.5 14,15 7.5,13 14,11'
+    'open' {   # the main button: the program's own mark
+      $mk = [Drawing.Image]::FromStream((New-Object IO.MemoryStream (, [IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'logos\steve.png')))))
+      $g.InterpolationMode = 'HighQualityBicubic'; $g.DrawImage($mk, 0, 0, 32, 32); $mk.Dispose()
     }
     'skill' {   # a skill the user made: cog wheel of steps
       foreach ($y0 in 5, 14, 23) { $g.FillEllipse((& $br '#F5B301'), 2, $y0, 6, 6); & $line '#8FA3B8' 3 "13,$($y0 + 3) 29,$($y0 + 3)" }
@@ -143,6 +141,11 @@ function New-DrawnIcon([string]$name, [int]$size) {
     'diag' {   # clipboard with a pulse
       & $poly '#F4F7FA' '4,4 28,4 28,30 4,30'; & $edge '#4C6075' 1.4 '4,4 28,4 28,30 4,30'; & $poly '#5F748A' '11,1 21,1 21,7 11,7'
       & $line '#DC3B3B' 2.2 '7,19 12,19 15,12 18,25 21,19 25,19'
+    }
+    'adscivil' {   # road running to the horizon between green slopes
+      & $poly '#16A34A' '1,30 1,17 13,8 13,30'; & $poly '#22C55E' '31,30 31,17 19,8 19,30'
+      & $poly '#4B5F74' '5,30 14,6 18,6 27,30'
+      & $line '#FFFFFF' 2.2 '16,27 16,22'; & $line '#FFFFFF' 1.7 '16,18.5 16,15'; & $line '#FFFFFF' 1.2 '16,12.5 16,10'
     }
     'help' {
       $g.FillEllipse((& $br '#5F748A'), 2, 2, 28, 28)

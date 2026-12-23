@@ -1,7 +1,7 @@
 'use strict';
 const host = window.chrome.webview, $ = id => document.getElementById(id);
 const post = m => host.postMessage(m);
-let size = +(localStorage.font || 13), running = false, client = '', skills = [], inPanel = false, tables = false, started = false, docName = '';
+let size = +(localStorage.font || 13), running = false, client = '', skills = [], inPanel = false, tables = false, started = false, docName = '', loading = false, held = '';
 const term = new Terminal({ fontFamily: 'Cascadia Mono, Consolas, monospace', fontSize: size, cursorBlink: true, scrollback: 8000,
   // the assistants print hints in dim grey (Antigravity: "? for shortcuts", account line): lighter grey and a minimum
   // contrast so faint text stays readable on the dark panel
@@ -24,7 +24,7 @@ term.attachCustomKeyEventHandler(e => {
 function state(text, cls) { $('state').textContent = text; $('state').title = text; $('dot').className = cls || ''; }
 function setRun(on) { running = on; $('send').disabled = !on; }
 function start(skill, resume) {
-  started = true; term.reset(); setRun(false); state('Đang mở…');
+  started = true; loading = false; term.reset(); setRun(false); state('Đang mở…');
   post({ t: 'start', client, skill: skill || '', resume: !!resume });
   box.focus();
 }
@@ -46,13 +46,38 @@ function runSkill(name) {
   if (!running) { start(name); return; }
   send(client === 'claudecode' ? '/' + name : 'Dùng skill ' + name + ': gọi tool get_skill với name=' + name + ' của server CAD đang nối, đọc hướng dẫn rồi làm theo từng bước. Hỏi tôi thông tin còn thiếu trước khi vẽ.');
 }
+// green light only when the assistant has put something on the screen: some need 10-20 s
+function shown() {
+  if (!loading) return;
+  const b = term.buffer.active;
+  for (let i = 0; i < b.length; i++) if (b.getLine(i).translateToString(true).trim()) { loading = false; state(docName, 'on'); return; }
+}
+// a command in the CAD asked for an assistant and / or a skill while the panel is open
+function ask(m) {
+  if (Ui.open(m.skill)) return;
+  Ui.hide();
+  if (tables && Panels.open(m.skill)) return;
+  Panels.hide();
+  if (m.client && m.client !== client) { client = m.client; $('client').value = client; start(m.skill); }
+  else if (m.skill) runSkill(m.skill);
+  else if (client && !running && !started) start();   // a view (help, ADSCivil BIM) was opened first: no assistant yet
+  box.focus();
+}
 const box = $('box');
 function grow() { box.style.height = '30px'; if (box.scrollHeight > 32) box.style.height = Math.min(box.scrollHeight + 2, 120) + 'px'; }
 function sendBox() { if (send(box.value)) { box.value = ''; grow(); } box.focus(); }
 box.addEventListener('input', grow);
 const keys = { ArrowUp: '\x1b[A', ArrowDown: '\x1b[B', ArrowLeft: '\x1b[D', ArrowRight: '\x1b[C', Escape: '\x1b', Enter: '\r', Tab: '\t' };
+// the numbered question an assistant shows (sign-in, permission)
+function menuShown() {
+  const b = term.buffer.active;
+  for (let i = 0; i < term.rows; i++) { const l = b.getLine(b.viewportY + i); if (l && /^\s*[❯›>]\s*\d\.\s/.test(l.translateToString(true))) return true; }
+  return false;
+}
 box.addEventListener('keydown', e => {
   if (e.isComposing) return;
+  // a sample waits in the box while the assistant asks to sign in: the keys answer the question, the sample stays
+  if (held && box.value === held && running && !e.ctrlKey && !e.altKey && !e.shiftKey && (/^(Arrow(Up|Down)|Enter)$/.test(e.key) || /^[1-9]$/.test(e.key)) && menuShown()) { e.preventDefault(); post({ t: 'in', d: keys[e.key] || e.key }); return; }
   if (e.key === 'Enter' && !e.shiftKey && box.value.trim()) { e.preventDefault(); sendBox(); return; }
   if (e.key === 'Escape' && running) { e.preventDefault(); post({ t: 'in', d: '\x1b' }); return; }
   if (box.value || !running || e.ctrlKey || e.altKey) return;
@@ -62,9 +87,7 @@ box.addEventListener('keydown', e => {
 // digits 1-9 answer a question of the assistant when the box is empty and the terminal shows a numbered menu
 box.addEventListener('beforeinput', e => {
   if (!running || box.value || !/^[1-9]$/.test(e.data || '')) return;
-  const b = term.buffer.active, lines = [];
-  for (let i = 0; i < term.rows; i++) { const l = b.getLine(b.viewportY + i); if (l) lines.push(l.translateToString(true)); }
-  if (lines.some(l => /^\s*[❯›>]\s*\d\.\s/.test(l))) { e.preventDefault(); post({ t: 'in', d: e.data }); }
+  if (menuShown()) { e.preventDefault(); post({ t: 'in', d: e.data }); }
 });
 $('send').onclick = sendBox;
 $('new').onclick = () => start();
@@ -93,7 +116,7 @@ addEventListener('pointerdown', e => { if (!pop.hidden && !pop.contains(e.target
 addEventListener('keydown', e => { if (e.key === 'Escape' && !pop.hidden) { pop.hidden = true; e.stopPropagation(); } }, true);
 addEventListener('blur', () => { pop.hidden = true; });
 // prompts are put in the box so the person can finish the sentence before sending
-const fill = p => { box.value = p; grow(); box.focus(); box.setSelectionRange(p.length, p.length); };
+const fill = p => { held = box.value = p; grow(); box.focus(); box.setSelectionRange(p.length, p.length); };
 $('add').onclick = () => popup($('add'), [
   ...(tables ? [{ head: 'Bảng (không tốn lượt AI)' }, ...skills.filter(s => Panels.has(s.name)).map(s => ({ text: s.title, act: () => Panels.open(s.name) }))] : []),
   { head: 'Skill (nhờ AI)' }, ...skills.filter(s => !tables || !Panels.has(s.name)).map(s => ({ text: s.title || s.name, sub: s.description, act: () => runSkill(s.name) })),
@@ -108,8 +131,9 @@ $('more').onclick = () => popup($('more'), [
   ...(inPanel ? [{ text: 'Hoàn tác bước cuối trong CAD (U)', sub: 'Kể cả thao tác bạn vừa làm tay', act: () => post({ t: 'undo' }) }] : []),
   { text: 'Dừng trợ lý', off: !running, act: () => { post({ t: 'stop' }); setRun(false); state('Đã dừng. Bấm ✚ để mở lại.'); } },
   { text: 'Chữ lớn hơn', keep: true, act: () => zoom(1) }, { text: 'Chữ nhỏ hơn', keep: true, act: () => zoom(-1) },
-  { text: 'Thiết lập', sub: 'Đăng ký, chọn hoặc cài trợ lý AI', act: () => Ui.open('ui-setup') },
-  { text: 'Hướng dẫn & hỗ trợ', act: () => Ui.open('ui-help') }, { text: 'Báo lỗi cho Steve', act: () => Ui.open('ui-diag') },
+  { text: 'Thiết lập', sub: 'Chọn hoặc cài trợ lý AI', act: () => Ui.open('ui-setup') },
+  { text: 'ADSCivil BIM', sub: 'Giới thiệu, dùng thử miễn phí', act: () => Ui.open('ui-adscivil') },
+  { text: 'Hướng dẫn, câu lệnh mẫu', sub: 'Bấm ví dụ là dùng được ngay', act: () => Ui.open('ui-help') }, { text: 'Báo lỗi cho Steve', act: () => Ui.open('ui-diag') },
   { head: 'AI có thể nhầm. Sai thì gõ UNDO trong CAD.' },
 ]);
 
@@ -145,7 +169,7 @@ const viLater = () => { clearTimeout(viT); viT = setTimeout(viScan, 250); };
 
 host.addEventListener('message', ev => {
   const m = ev.data;
-  if (m.t === 'out') { term.write(Uint8Array.from(atob(m.d), c => c.charCodeAt(0))); viLater(); }
+  if (m.t === 'out') { term.write(Uint8Array.from(atob(m.d), c => c.charCodeAt(0)), loading ? shown : undefined); viLater(); }
   else if (m.t === 'info') {
     const ok = m.clients.filter(c => c.ok);
     $('client').replaceChildren(...m.clients.map(c => { const o = document.createElement('option'); o.value = c.id; o.textContent = c.label; o.disabled = !c.ok; return o; }));
@@ -153,37 +177,34 @@ host.addEventListener('message', ev => {
     client = [m.client, m.default].find(x => ok.some(c => c.id === x)) || (ok[0] && ok[0].id) || '';
     $('client').value = client;
     post({ t: 'snap' });
-    // not registered, or no assistant yet: set it up right here (v1.10, nothing outside the CAD). The tables need neither.
-    if (m.access === false || !client) {
+    // no assistant yet: set it up right here (v1.10, nothing outside the CAD). The tables need neither.
+    if (!client) {
       if (tables && Panels.open(m.skill)) { state('Trợ lý AI chưa sẵn sàng (bảng này không cần AI)'); return; }
-      state(m.access === false ? 'Cần đăng ký (miễn phí) một lần' : 'Chưa có trợ lý AI: chọn hoặc cài ở Thiết lập', 'err');
+      state('Chưa có trợ lý AI: chọn hoặc cài ở Thiết lập', 'err');
       if (!Ui.isOpen()) Ui.open('ui-setup');
       return;
+    }
+    // first time in the CAD: how to use it, with samples to click; closing it starts the assistant. The window Setup opens goes straight to the assistant.
+    if (inPanel) {
+      if (!m.skill && !localStorage.guideSeen && !Ui.isOpen()) Ui.open('ui-help');
+      localStorage.guideSeen = '1';
     }
     // a skill that has a table opens the table: instant, and no AI is used
     if (Ui.isOpen()) state('Trợ lý AI chưa mở');
     else if (tables && Panels.open(m.skill)) state('Trợ lý AI chưa mở (không cần cho bảng này)'); else start(m.skill);
   }
-  else if (m.t === 'started') { setRun(true); client = m.client; $('client').value = client; state(docName, 'on'); }
+  else if (m.t === 'started') { setRun(true); client = m.client; $('client').value = client; loading = true; state('Đang khởi động trợ lý, có thể mất 10-20 giây…'); }
   else if (m.t === 'uiopen') Ui.open(m.name);
   else if (m.t === 'uires') Ui.reply(m);
   else if (m.t === 'savedpath') Panels.reply({ id: m.id, ok: true, r: m });
   else if (m.t === 'toolres') Panels.reply(m);
   else if (m.t === 'toolfail') Panels.fail(m.text);
-  else if (m.t === 'doc') { docName = m.name; if (running) state(docName, 'on'); }
+  else if (m.t === 'doc') { docName = m.name; if (running && !loading) state(docName, 'on'); }
   else if (m.t === 'files') {   // dropped files: their paths go into the box
     const p = m.paths.map(x => '"' + x + '"').join(' ');
     if (p) { box.value = (box.value ? box.value.trimEnd() + ' ' : '') + p + ' '; grow(); box.focus(); }
   }
-  else if (m.t === 'ask') {   // a command in the CAD asked for an assistant and / or a skill while the panel is open
-    if (Ui.open(m.skill)) return;
-    Ui.hide();
-    if (tables && Panels.open(m.skill)) return;
-    Panels.hide();
-    if (m.client && m.client !== client) { client = m.client; $('client').value = client; start(m.skill); }
-    else if (m.skill) runSkill(m.skill);
-    box.focus();
-  }
+  else if (m.t === 'ask') ask(m);
   else if (m.t === 'exit') { setRun(false); state('Phiên đã kết thúc. Bấm ✚ để mở lại.'); }
   else if (m.t === 'error') { setRun(false); state(m.text, 'err'); term.write('\r\n' + m.text.replace(/\n/g, '\r\n')); }
 });

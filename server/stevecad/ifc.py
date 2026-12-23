@@ -379,11 +379,11 @@ def _geo(st: Step, node, k) -> tuple[str, str]:
     raise ValueError("unknown node")
 
 
-@tool()
+@tool("destructive")
 def export_ifc(path: str, schema: str = "IFC4", handles: list[str] | None = None, from_layer: str = "",
                units: str = "m", project: str = "", site: str = "", road: str = "", author: str = "",
                selection_only: bool = False, preview: bool = False, detail: str = "part",
-               groups: list[list[str]] | None = None, split: bool = False) -> dict:
+               groups: list[list[str]] | None = None, split: bool = False, overwrite: bool = False) -> dict:
     """Export 3D solids to an IFC file with basic non-graphic data.
     schema: IFC4 or IFC4X3 (IFC 4.3: elements placed in an IfcRoad under the site).
     Geometry is exact (extrusions, booleans, clipping) for solids built with the Steve CAD tools; solids edited
@@ -397,8 +397,9 @@ def export_ifc(path: str, schema: str = "IFC4", handles: list[str] | None = None
     Levels, slope, azimuth and skew of each culvert are computed from its solids (left out when they cannot be).
     groups: export only these structures, each given by the handles of its solids (solid_info(...).structures[].handles).
     split=True: one file per structure, named <path>_<structure>_<station>.ifc; existing files are never replaced.
+    overwrite=True replaces an existing file (ask the user first); not with split.
     units = drawing units: m | mm | cm | ft | us-ft | inch."""
-    a = dict(schema=schema, units=units, project=project, site=site, road=road, author=author, detail=detail)
+    a = dict(schema=schema, units=units, project=project, site=site, road=road, author=author, detail=detail, overwrite=overwrite)
     if preview or (not groups and not split):
         return _export(path, handles=handles, from_layer=from_layer, selection_only=selection_only, preview=preview, **a)
     if not split:
@@ -429,8 +430,20 @@ def export_ifc(path: str, schema: str = "IFC4", handles: list[str] | None = None
             "structures": {t: n for r in rs for t, n in r["structures"].items()}, "size_kb": round(sum(r["size_kb"] for r in rs), 1)}
 
 
+def full_path(path):
+    path = os.path.abspath(path if os.path.isabs(path) else os.path.join(WORKSPACE, path))
+    return path if path.lower().endswith(".ifc") else path + ".ifc"
+
+
+def check_new(path, overwrite=False):
+    path = full_path(path)
+    if os.path.exists(path) and not overwrite:
+        raise UserError(f"Đã có file {path}. Hỏi người dùng rồi dùng overwrite=True, hoặc đổi tên.")
+    return path
+
+
 def _export(path, schema="IFC4", handles=None, from_layer="", units="m", project="", site="", road="", author="",
-            selection_only=False, preview=False, detail="part") -> dict:
+            selection_only=False, preview=False, detail="part", overwrite=False) -> dict:
     schema = schema.upper().replace(".", "").replace("_", "")
     sch = {"IFC4": "IFC4", "IFC43": "IFC4X3_ADD2", "IFC4X3": "IFC4X3_ADD2", "IFC4X3ADD2": "IFC4X3_ADD2"}.get(schema)
     if not sch:
@@ -438,9 +451,7 @@ def _export(path, schema="IFC4", handles=None, from_layer="", units="m", project
     k = UNITS.get(units.lower())
     if k is None:
         raise UserError("units phải là m, mm, cm, ft, us-ft hoặc inch.")
-    path = os.path.abspath(path if os.path.isabs(path) else os.path.join(WORKSPACE, path))
-    if not path.lower().endswith(".ifc"):
-        path += ".ifc"
+    path = full_path(path) if preview else check_new(path, overwrite)
     d = C.drawings.target()
     ents = _scope(d, handles, from_layer, selection_only)
     if not ents:

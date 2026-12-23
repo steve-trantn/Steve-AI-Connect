@@ -30,7 +30,7 @@ $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $src = Join-Path $env:TEMP "SteveAIChat-$PID.cs"
 [IO.File]::WriteAllText($src, [IO.File]::ReadAllText((Join-Path $chat 'SteveAIChat.cs')).Replace('@VERSION@', $num), (New-Object Text.UTF8Encoding $true))
 $fw = Split-Path $csc
-& $csc /nologo /target:winexe /optimize+ /platform:x64 "/out:$bin\SteveAIChat.exe" "/reference:$bin\Microsoft.Web.WebView2.Core.dll" "/reference:$bin\Microsoft.Web.WebView2.WinForms.dll" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll "/reference:$fw\System.Runtime.dll" "/reference:$fw\System.Threading.Tasks.dll" $src
+& $csc /nologo /target:winexe /optimize+ /platform:x64 "/win32icon:$root\app\logos\steve.ico" "/out:$bin\SteveAIChat.exe" "/reference:$bin\Microsoft.Web.WebView2.Core.dll" "/reference:$bin\Microsoft.Web.WebView2.WinForms.dll" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll "/reference:$fw\System.Runtime.dll" "/reference:$fw\System.Threading.Tasks.dll" $src
 $rc = $LASTEXITCODE; Remove-Item $src; if ($rc) { throw 'csc: SteveAIChat' }
 # CAD palette plugins, one per .NET generation:
 #   ZWCAD (.NET Framework) | AutoCAD 2021-2024, Civil 3D (.NET Framework 4.8) | AutoCAD / Civil 3D 2026-2027 (.NET 10)

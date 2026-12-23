@@ -11,6 +11,7 @@ function reportText(say, errs, diag) {
 }
 if (typeof module !== 'undefined') module.exports = { reportText };
 
+/* global ADSCIVIL, GUIDE, fill */
 const Ui = typeof document === 'undefined' ? null : (() => {
   const calls = new Map(); let seq = 0, cur = '', ctx = null, gen = 0;
   const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props || {}); e.append(...kids.filter(k => k != null)); return e; };
@@ -35,14 +36,14 @@ const Ui = typeof document === 'undefined' ? null : (() => {
   async function busy(buttons, text, fn) {
     for (const b of buttons) b.disabled = true;
     say(text, 'run');
-    try { await fn(); } catch (e) { say(e.message, 'err'); if (/đăng ký/.test(e.message) && cur !== 'ui-setup') note.append(' ', btn('Thiết lập', () => open('ui-setup'), 'pri')); } finally { for (const b of buttons) if (b.isConnected) b.disabled = false; }
+    try { await fn(); } catch (e) { say(e.message, 'err'); } finally { for (const b of buttons) if (b.isConnected) b.disabled = false; }
   }
   // the account's email etc.; asked once, then known
   async function withCtx(then) { const g = gen; try { ctx = await call('ctx'); } catch (e) { if (g === gen) say(e.message, 'err'); return; } if (g === gen && then) then(ctx); }
 
   // ---------------------------------------------------------------- help
   function help() {
-    const rows = [['AI', 'Mở khung chat với trợ lý AI'], ['STEVEAI', 'Chọn trợ lý rồi mở'], ['STEVEAI-SKILL', 'Chạy một skill, ví dụ dựng cống 3D'], ['STEVECAD', 'Thiết lập: đăng ký, chọn hoặc cài trợ lý AI, kết nối lại'], ['STEVEAI-UPDATE', 'Kiểm tra bản mới']];
+    const rows = [['AI', 'Mở khung chat với trợ lý AI'], ['STEVEAI', 'Chọn trợ lý rồi mở'], ['STEVEAI-SKILL', 'Chạy một skill, ví dụ dựng cống 3D'], ['STEVECAD', 'Thiết lập: chọn hoặc cài trợ lý AI, kết nối lại'], ['STEVEAI-UPDATE', 'Kiểm tra bản mới']];
     const who = el('p', { textContent: 'Steve Tran  ·  0987 779 228' });
     const qr = el('div', { className: 'uqr' });
     const cf = el('button', { className: 'ulink', textContent: '☕ Mời Steve ly cà phê' });
@@ -51,8 +52,20 @@ const Ui = typeof document === 'undefined' ? null : (() => {
       cf.disabled = true;
       try { const r = await call('qr'); qr.replaceChildren(el('img', { src: 'data:image/png;base64,' + r.png, alt: 'QR MoMo' }), el('small', { textContent: 'Quét bằng MoMo hoặc app ngân hàng bất kỳ' })); qr.scrollIntoView(); } catch (e) { say(e.message, 'err'); } finally { cf.disabled = false; }
     };
-    body.replaceChildren(el('dl', {}, ...rows.flatMap(([a, b]) => [el('dt', { textContent: a }), el('dd', { textContent: b })])),
-      el('p', { className: 'dim', textContent: 'Gõ yêu cầu bằng tiếng Việt trong khung chat, ví dụ: "đếm block theo layer". AI sửa bản vẽ thì gõ U hoặc UNDO để hoàn tác.' }),
+    const use = p => {   // the sample goes into the box, the person sends it
+      if (!client) { open('ui-setup'); say('Chọn trợ lý AI trước, rồi quay lại Hướng dẫn.', 'err'); return; }
+      close(); fill(p);
+    };
+    const pairs = list => el('dl', { className: 'gl' }, ...list.flatMap(([a, b]) => [el('dt', { textContent: a }), el('dd', { textContent: b })]));
+    const example = ([name, p, hint]) => {
+      const b = el('button', { className: 'gex' }, el('b', { textContent: name }), el('span', { textContent: p.trim() }), hint ? el('small', { textContent: hint }) : null);
+      b.onclick = () => use(p); return b;
+    };
+    body.replaceChildren(el('ol', { className: 'gst' }, ...GUIDE.steps.map(([a, b]) => el('li', {}, el('b', { textContent: a }), el('span', { textContent: b })))),
+      ...GUIDE.groups.flatMap(([h, ex]) => [el('h3', { textContent: h }), ...ex.map(example)]),
+      el('h3', { textContent: 'Mẹo để AI làm đúng ý' }), pairs(GUIDE.tips),
+      el('h3', { textContent: 'Khi gặp trục trặc' }), pairs(GUIDE.faq),
+      el('h3', { textContent: 'Lệnh gõ trong CAD' }), el('dl', {}, ...rows.flatMap(([a, b]) => [el('dt', { textContent: a }), el('dd', { textContent: b })])),
       el('h3', { textContent: 'Cần hỗ trợ?' }), who,
       el('div', { className: 'ubtn' }, btn('Báo lỗi', () => open('ui-diag'), 'pri'), btn('Đề xuất tính năng', () => open('ui-feature')), btn('Chép số ĐT', () => navigator.clipboard.writeText('0987779228').then(() => say('✓ Đã chép số điện thoại.', 'ok'), () => say('Chưa chép được.', 'err')))),
       el('div', { className: 'ubtn' }, outside('home')), cf, qr);
@@ -153,49 +166,21 @@ const Ui = typeof document === 'undefined' ? null : (() => {
         await call('upgrade');
         if (g === gen) say('✓ Đã tải. Cửa sổ cài đặt đang chạy; cài xong hãy lưu bản vẽ, đóng hẳn CAD rồi mở lại.', 'ok');
       }), 'pri');
-      body.replaceChildren(el('h3', { textContent: `Có bản mới ${r.tag}` }), el('p', { className: 'dim', textContent: `Bạn đang dùng ${r.current}. Cấu hình và đăng ký được giữ nguyên.` }),
+      body.replaceChildren(el('h3', { textContent: `Có bản mới ${r.tag}` }), el('p', { className: 'dim', textContent: `Bạn đang dùng ${r.current}. Cấu hình được giữ nguyên.` }),
         el('pre', { textContent: r.notes.replace(/[*`#>]/g, '').trim() }), el('div', { className: 'ubtn' }, go));
     }, e => { if (g === gen) say(e.message, 'err'); });
   }
 
-  // ---------------------------------------------------------------- set-up: registration, assistant, connection (v1.10: no outside window)
+  // ---------------------------------------------------------------- set-up: assistant, connection (v1.10: no outside window)
   function setup() {
-    const g = gen; let st = null, login = false, sentTo = '', trialOffer = false, acts = [];
+    const g = gen; let st = null, acts = [];
     body.replaceChildren(el('p', { className: 'dim', textContent: 'Đang đọc trạng thái…' }));
     const load = () => call('setup').then(r => { if (g !== gen) return; st = r; draw(); }, e => { if (g === gen) say(e.message, 'err'); });
-    // registration form, kept across redraws
-    const em = el('input', { type: 'email', maxLength: 120 }), nm = el('input', { type: 'text', maxLength: 80 }), ph = el('input', { type: 'tel', maxLength: 20 });
-    const c1 = el('input', { type: 'checkbox' }), c2 = el('input', { type: 'checkbox' }), cd = el('input', { type: 'text', maxLength: 6, inputMode: 'numeric', placeholder: '6 chữ số' });
     const key = el('input', { type: 'password', maxLength: 200, placeholder: 'Dán Gemini API key' });
-    const regArgs = () => ({ email: em.value, login, name: nm.value, phone: ph.value, consent: c1.checked, news: c2.checked });
     load();
     function draw() {
       const parts = [];
-      // ---- 1. registration
-      parts.push(el('h3', { textContent: '1. Đăng ký (miễn phí, một lần)' }));
-      if (st.registered) parts.push(el('p', { textContent: '✓ Đã đăng ký: ' + st.email }));
-      else {
-        if (st.access && st.trialLeft > 0) parts.push(el('p', { className: 'dim', textContent: `Đang dùng tạm, còn ${st.trialLeft} ngày. Đăng ký để dùng tiếp.` }));
-        parts.push(el('p', { className: 'dim', textContent: login ? 'Đã đăng ký trên máy khác: nhập email, nhận mã, xác nhận.' : 'Đăng ký xong, máy này dùng được cả khi không có mạng. Bản vẽ không bị gửi đi.' }));
-        parts.push(field('Email', em));
-        if (!login) parts.push(field('Họ và tên', nm), field('Số điện thoại', ph),
-          el('label', { className: 'uc' }, c1, ' Tôi đồng ý để Steve Tran lưu email, họ tên, SĐT để hỗ trợ và báo bản cập nhật (bắt buộc)'),
-          el('label', { className: 'uc' }, c2, ' Nhận giới thiệu sản phẩm, đào tạo BIM (không bắt buộc)'));
-        const send = btn(sentTo ? 'Gửi lại mã' : 'Gửi mã về email', () => reg('reg-send', [send, ok]), sentTo ? '' : 'pri');
-        const ok = btn('Xác nhận', () => reg('reg-verify', [send, ok]), sentTo ? 'pri' : '');
-        ok.disabled = !sentTo; cd.disabled = !sentTo;
-        parts.push(el('div', { className: 'ubtn' }, send), field('Mã trong email (xem cả mục Spam)', cd), el('div', { className: 'ubtn' }, ok));
-        const mode = el('button', { className: 'ulink', textContent: login ? 'Chưa có tài khoản? Đăng ký' : 'Đã đăng ký rồi? Đăng nhập' });
-        mode.onclick = () => { login = !login; say(''); draw(); };
-        parts.push(mode);
-        if (trialOffer) {
-          const t = el('button', { className: 'ulink', textContent: 'Không kết nối được máy chủ: dùng tạm 7 ngày' });
-          t.onclick = () => busy([t], 'Đang bật dùng tạm…', async () => { await call('trial'); trialOffer = false; await load(); say('✓ Đang dùng tạm. Nhớ đăng ký khi có mạng.', 'ok'); });
-          parts.push(t);
-        }
-      }
-      // ---- 2. assistant
-      parts.push(el('h3', { textContent: '2. Trợ lý AI' }));
+      parts.push(el('h3', { textContent: 'Trợ lý AI' }));
       const cads = st.cads.filter(c => c.ok).map(c => c.label);
       if (!cads.length) parts.push(el('p', { className: 'dim', textContent: '⚠ Máy chưa có ZWCAD, AutoCAD hoặc ADSCivil.' }));
       else parts.push(el('p', { className: 'dim', textContent: 'Nối với: ' + cads.join(', ') + '. Trợ lý nào cũng cần tài khoản trả phí (gói miễn phí không dùng được): ChatGPT Codex cần ChatGPT Plus/Pro, Antigravity (Gemini) cần Google AI Plus trở lên, Claude Code cần Claude Pro/Max. Lần mở đầu sẽ hỏi đăng nhập ngay trong khung chat.' }));
@@ -205,12 +190,11 @@ const Ui = typeof document === 'undefined' ? null : (() => {
         let s = done ? '✓ đã kết nối' : c.installed ? (c.key ? 'đã cài, chưa kết nối' : 'cần API key') : 'chưa cài';
         const b = btn(done ? 'Kết nối lại' : c.installed ? 'Kết nối' : 'Cài và kết nối', () => connect(c), done ? '' : 'pri');
         // without winget: Claude Code and Codex both have their maker's own installer
-        b.disabled = !st.access || !cads.length; acts.push(b);
+        b.disabled = !cads.length; acts.push(b);
         parts.push(el('div', { className: 'ubtn' }, el('span', { style: 'min-width:110px;align-self:center', textContent: c.label }), el('span', { className: 'dim', style: 'align-self:center;flex:1', textContent: s }), b));
         if (c.id === 'gemini' && !c.key) parts.push(field('Gemini API key (aistudio.google.com/apikey, dự án đã bật thanh toán)', key));
       }
-      if (!st.access) parts.push(el('p', { className: 'dim', textContent: 'Đăng ký ở bước 1 trước.' }));
-      const ready = st.access && st.clients.some(c => c.installed && c.key && c.connected);
+      const ready = st.clients.some(c => c.installed && c.key && c.connected);
       const go = btn('Bắt đầu chat', () => { hide(); post({ t: 'reinfo' }); }, ready ? 'pri' : '');
       go.disabled = !ready;
       parts.push(el('div', { className: 'ubtn' }, go));
@@ -219,25 +203,11 @@ const Ui = typeof document === 'undefined' ? null : (() => {
       parts.push(adv);
       body.replaceChildren(...parts);
     }
-    function reg(op, buttons) {
-      busy(buttons.concat([em, nm, ph, c1, c2, cd]), 'Đang kết nối…', async () => {
-        const r = await call(op, Object.assign(regArgs(), op === 'reg-verify' ? { code: cd.value } : {}));
-        if (g !== gen) return;
-        if (!r.ok) {
-          if (r.trial) trialOffer = true;
-          if (r.why === 'profile') login = false;
-          if (r.why === 'expired') { sentTo = ''; cd.value = ''; }
-          draw(); say(r.text, 'err'); return;
-        }
-        if (op === 'reg-send') { sentTo = em.value.trim().toLowerCase(); draw(); say(`✓ Đã gửi mã tới ${sentTo}. Mã có hiệu lực 10 phút.`, 'ok'); cd.focus(); return; }
-        await load(); say('✓ Đã đăng ký. Sang bước 2: chọn trợ lý AI.', 'ok');
-      });
-    }
     function connect(c) {
       if (c.id === 'gemini' && !c.key && !key.value.trim()) { say('Dán Gemini API key vào ô trước.', 'err'); key.focus(); return; }
       const what = c.installed ? 'Đang kết nối…' : `Đang tải và cài ${c.label} từ kho chính thức, khoảng 1-3 phút. Đừng đóng CAD…`;
       busy(acts, what, async () => {
-        const r = await call('connect', { install: c.installed ? '' : c.id, key: c.id === 'gemini' ? key.value : '' });
+        const r = await call('connect', { install: c.installed ? '' : c.id, client: c.id, key: c.id === 'gemini' ? key.value : '' });
         if (g !== gen) return;
         key.value = '';
         await load();
@@ -250,7 +220,19 @@ const Ui = typeof document === 'undefined' ? null : (() => {
     }
   }
 
-  const list = { 'ui-help': ['Hướng dẫn & hỗ trợ', help], 'ui-diag': ['Báo lỗi cho Steve', report], 'ui-feature': ['Đề xuất tính năng', feature], 'ui-share': ['Chia sẻ skill', share], 'ui-update': ['Cập nhật', update], 'ui-setup': ['Thiết lập Steve AI', setup] };
+  // ---------------------------------------------------------------- ADSCivil BIM: short introduction and the way to the free trial
+  function adscivil() {
+    const A = ADSCIVIL, url = /^https:\/\//.test(A.trialUrl) ? A.trialUrl : '';
+    const go = btn('Dùng thử miễn phí', () => {
+      if (url) { post({ t: 'link', u: url }); say('✓ Đã mở trang đăng ký trong trình duyệt.', 'ok'); }
+      else say('Để đăng ký dùng thử, liên hệ ' + A.contact + '.', 'ok');
+    }, 'pri');
+    body.replaceChildren(...(A.image ? [el('img', { src: A.image, alt: A.title, className: 'aimg' })] : []), el('p', { className: 'alead', textContent: A.lead }),
+      el('ul', { className: 'alist' }, ...A.points.map(([h, t]) => el('li', {}, el('b', { textContent: h }), el('span', { textContent: t })))),
+      el('div', { className: 'aask' }, el('p', { textContent: A.ask }), el('div', { className: 'ubtn' }, go, btn('Để sau', close))));
+  }
+
+  const list = { 'ui-adscivil': [ADSCIVIL.title, adscivil], 'ui-help': ['Hướng dẫn', help], 'ui-diag': ['Báo lỗi cho Steve', report], 'ui-feature': ['Đề xuất tính năng', feature], 'ui-share': ['Chia sẻ skill', share], 'ui-update': ['Cập nhật', update], 'ui-setup': ['Thiết lập Steve AI', setup] };
   function open(name) {
     if (!list[name]) return false;
     pop.hidden = true;

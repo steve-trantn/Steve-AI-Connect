@@ -25,13 +25,6 @@ function Show-Msg([string]$m) {
 }
 
 try {
-  # the chat window registers inside the CAD (view "Thiết lập"): it asks -Info first, and only -Prepare needs the account
-  if (-not (Test-AccessOk) -and -not $Info -and ($Prepare -or -not (Test-ChatWindow))) {
-    if ($Prepare) { Show-Msg 'Cần đăng ký một lần (miễn phí). Bấm ⚙ Thiết lập trong khung chat.'; exit 1 }
-    Show-Msg "Cần đăng ký một lần (miễn phí) để dùng Steve AI. Bấm OK để mở cửa sổ đăng ký."
-    if (-not $env:STEVECAD_DRYRUN) { Start-Process (Join-Path $PSHOME 'powershell.exe') -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File `"$(Join-Path $PSScriptRoot 'SteveCADConnect.ps1')`"" -WindowStyle Hidden }
-    exit 1
-  }
   # the chat window (it calls this script back with -Info / -Prepare). Terminal window when it cannot run, or when the user prefers it.
   if (-not ($Info -or $Prepare) -and (Test-ChatWindow)) {
     $chatExe = Get-ChatExe
@@ -47,7 +40,7 @@ try {
   }
   $exe = @{ claudecode = (Find-Exe 'claude'); codex = (Find-Codex); antigravity = (Find-Exe 'agy') }
   if ($Info) {
-    $o = @{ default = [string](Get-Setting 'DefaultAI' ''); access = [bool](Test-AccessOk); skills = @(Get-SkillList | ForEach-Object { @{ name = $_.name; title = $_.title; description = $_.description } })
+    $o = @{ default = [string](Get-Setting 'DefaultAI' ''); skills = @(Get-SkillList | ForEach-Object { @{ name = $_.name; title = $_.title; description = $_.description } })
       clients = @($script:LaunchClients | ForEach-Object { @{ id = $_; label = $script:ClientLabel[$_]; ok = [bool]$exe[$_] } }) }
     [Console]::Out.Write(($o | ConvertTo-Json -Depth 5 -Compress)); exit 0
   }

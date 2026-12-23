@@ -1,0 +1,57 @@
+﻿ĐIỀU KHOẢN SỬ DỤNG STEVE AI CONNECT
+Phiên bản điều khoản: 2026-12-23
+
+TÓM TẮT
+• Bạn đồng ý một lần. Sau đó phần mềm tự cài đặt và kết nối, không hỏi lại từng bước.
+• Trợ lý AI được đọc, vẽ và sửa trong bản vẽ hoặc mô hình đang mở mà không hỏi từng lần. Các việc này hoàn tác được bằng UNDO (Revit: Ctrl+Z).
+• Việc xoá, ghi đè, lưu file, chạy lệnh tự do hoặc chạy chương trình: trợ lý AI vẫn phải hỏi bạn.
+• Nội dung bản vẽ mà trợ lý AI đọc sẽ được gửi tới hãng AI bạn chọn. Steve Tran không nhận bản vẽ của bạn.
+• Bạn chịu trách nhiệm kiểm tra kết quả trước khi dùng cho hồ sơ hoặc thi công.
+
+1. CÁC BÊN VÀ PHẠM VI
+"Phần mềm" là Steve AI Connect, do Steve Tran phát triển (0987 779 228). "Bạn" là người cài đặt hoặc sử dụng Phần mềm. Nếu cài trên máy của công ty, bạn xác nhận mình được phép cài.
+Khi tích ô đồng ý và bấm cài đặt, bạn chấp nhận các điều khoản này. Không đồng ý thì bấm Thoát; máy của bạn chưa bị thay đổi gì.
+
+2. GIẤY PHÉP
+Mã nguồn Phần mềm phát hành theo Apache License 2.0 (file LICENSE và NOTICE đi kèm). Điều khoản này không làm giảm quyền mà giấy phép đó đã cho bạn. Các thành phần của bên thứ ba theo giấy phép riêng của họ.
+ZWCAD, AutoCAD, Civil 3D, ADSCivil, Revit, Microsoft Office, Claude, ChatGPT/Codex, Gemini và Antigravity thuộc các hãng tương ứng. Phần mềm không cấp bản quyền cho các sản phẩm đó và không phải sản phẩm chính thức của các hãng đó.
+
+3. NHỮNG VIỆC BẠN CHO PHÉP KHI CÀI ĐẶT
+Phần mềm chỉ làm cho tài khoản Windows của bạn và chỉ với những phần mềm, trợ lý bạn chọn (riêng mục tuỳ chọn ADSCivil 2026, nếu bạn tự bật, ghi vào thư mục cài ADSCivil và Windows sẽ hỏi quyền quản trị):
+a) Chép chương trình vào thư mục %LOCALAPPDATA%\SteveCADConnect, tạo thư mục làm việc Steve-CAD-AI trong thư mục người dùng, tạo lối tắt và mục gỡ cài đặt.
+b) Cài Python và các thư viện cần thiết nếu máy chưa có; tải từ python.org, pypi.org hoặc lấy từ bộ cài kèm theo.
+c) Cài công cụ dòng lệnh của trợ lý AI bạn chọn, tải từ trang của chính hãng đó.
+d) Thêm menu, thanh công cụ và mục tự nạp của Phần mềm vào ZWCAD, AutoCAD, Civil 3D, Revit; thêm thư mục của Phần mềm vào danh sách thư mục tin cậy của AutoCAD.
+e) Thêm kết nối MCP vào cấu hình của trợ lý AI bạn chọn. File cấu hình cũ được sao lưu trước khi sửa.
+f) Kiểm tra phiên bản mới trên GitHub. Bản mới chỉ được cài khi bạn bấm cập nhật hoặc đã bật tự cập nhật.
+
+4. QUYỀN CỦA TRỢ LÝ AI
+a) Không hỏi từng lần: đọc dữ liệu bản vẽ hoặc mô hình, đo đạc, thống kê; vẽ và sửa những gì hoàn tác được.
+b) Luôn hỏi trước: xoá đối tượng, lưu hoặc ghi file, chạy lệnh tự do, chạy mã LISP hoặc Python.
+c) Tuỳ trợ lý AI, mức hỏi có thể khác: một số trợ lý vẫn hỏi nhiều hơn, và cài đặt riêng của bạn trong trợ lý được ưu tiên.
+d) Bạn có thể tắt quyền ở mục a bất cứ lúc nào trong menu của Phần mềm.
+
+5. DỮ LIỆU VÀ QUYỀN RIÊNG TƯ
+a) Khi bạn dùng trợ lý AI, câu hỏi và phần dữ liệu bản vẽ mà trợ lý đọc được gửi tới nhà cung cấp trợ lý đó và theo chính sách của họ. Đừng dùng với tài liệu mật nếu bạn chưa được phép.
+b) Phần mềm không gửi bản vẽ của bạn tới Steve Tran.
+c) Phần mềm miễn phí và không cần đăng ký. Nút ADSCivil BIM mở trang web riêng; thông tin bạn điền ở đó theo chính sách của trang đó.
+d) Báo lỗi tự động chỉ được gửi khi bạn tích chọn. Trước khi gửi, Phần mềm lọc bỏ tên người, tên máy, đường dẫn, tên file, email, số điện thoại và khoá truy cập mà nó nhận ra.
+e) Góp ý, báo lỗi thủ công hoặc skill, kèm email bạn nhập để nhận phản hồi, chỉ được gửi khi bạn bấm gửi.
+f) Muốn xem, sửa hoặc xoá thông tin đã gửi, liên hệ Steve Tran, 0987 779 228.
+
+6. TRÁCH NHIỆM CỦA BẠN
+a) Trợ lý AI có thể sai. Kỹ sư phải kiểm tra bản vẽ, khối lượng, kích thước, trích dẫn tiêu chuẩn và mọi kết quả trước khi sử dụng. Kết quả không thay cho thẩm tra, thẩm định hoặc chữ ký của người có thẩm quyền.
+b) Sao lưu bản vẽ quan trọng trước khi cho AI sửa.
+c) Bạn tự có tài khoản, bản quyền và trả phí (nếu có) cho phần mềm CAD và dịch vụ AI.
+
+7. GIỚI HẠN BẢO ĐẢM VÀ TRÁCH NHIỆM
+Phần mềm được cung cấp "nguyên trạng". Trong phạm vi pháp luật cho phép, Steve Tran không bảo đảm Phần mềm không có lỗi và không chịu trách nhiệm về thiệt hại gián tiếp, mất dữ liệu hoặc sai sót thiết kế phát sinh từ việc sử dụng. Điều này không loại trừ những trách nhiệm mà pháp luật không cho phép loại trừ.
+
+8. GỠ CÀI ĐẶT VÀ CHẤM DỨT
+Bạn có thể gỡ Phần mềm bất cứ lúc nào trong Windows (Ứng dụng đã cài đặt) hoặc bằng file Uninstall.cmd. Việc gỡ sẽ xoá kết nối và menu do Phần mềm thêm vào. Thư mục làm việc Steve-CAD-AI có dữ liệu của bạn nên được giữ lại.
+
+9. THAY ĐỔI ĐIỀU KHOẢN
+Phần mềm chỉ hỏi lại khi điều khoản thay đổi về quyền, dữ liệu hoặc trách nhiệm.
+
+10. LUẬT ÁP DỤNG
+Điều khoản này theo pháp luật Việt Nam.

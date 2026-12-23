@@ -10,7 +10,7 @@ import pythoncom
 import pywintypes
 import win32com.client
 
-from .com import busy_retry
+from .com import Ent, EntSet, busy_retry
 from .vntext import decode
 
 ACI_NAMES = {"byblock": 0, "red": 1, "yellow": 2, "green": 3, "cyan": 4, "blue": 5, "magenta": 6,
@@ -185,7 +185,7 @@ def undo_group(doc):
 
 def by_handle(doc, h: str):
     try:
-        return doc.HandleToObject(str(h).strip())
+        return Ent(doc.HandleToObject(str(h).strip())._oleobj_)
     except pywintypes.com_error:
         raise UserError(f"Không có đối tượng handle '{h}' trong bản vẽ {Drawings.name(doc)}.") from None
 
@@ -387,7 +387,7 @@ def select(doc, types: list[str] | None = None, layer: str | None = None, window
     if layer:
         codes.append(8)
         vals.append(_wild_escape(layer))
-    ss = new_selection_set(doc)
+    ss = EntSet(new_selection_set(doc))
     ft = win32com.client.VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_I2, tuple(codes))
     fd = win32com.client.VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_VARIANT, tuple(vals))
     empty = win32com.client.VARIANT(pythoncom.VT_EMPTY, None)  # ZWCAD ignores the filter with pythoncom.Missing
@@ -480,7 +480,7 @@ def iter_space(doc, types: list[str] | None = None, layer: str | None = None, li
 def selection_handles(doc) -> list:
     """Objects the user has selected (gripped) in the CAD right now."""
     try:
-        ss = doc.PickfirstSelectionSet
+        ss = EntSet(doc.PickfirstSelectionSet)
         return [ss.Item(i) for i in range(ss.Count)]
     except pywintypes.com_error:
         return []

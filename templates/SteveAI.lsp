@@ -9,6 +9,7 @@
 ;;   STEVEAI-CLAUDE / STEVEAI-CODEX / STEVEAI-ANTIGRAVITY
 ;;   STEVEAI-SKILL    chon mot skill roi mo AI chay skill do
 ;;   AI-<SKILL>       chay ngay mot skill, vi du AI-CONG-3D
+;;   CHUYENNTD        chuyen file trac ngang .tkd / .tdtn sang NTD cho ADSCivil (khong can AI)
 ;;   TKBLOCK          thong ke block / doi tuong (da chon hoac tat ca block) -> bang CAD + Excel (khong can AI)
 ;;   STEVECAD         mo Steve AI Connect (ket noi, danh sach tool)
 ;;   STEVEAI-SHARE / STEVEAI-FEATURE / STEVEAI-DIAG / STEVEAI-UPDATE / STEVEAI-OPTIONS   mo thang muc do trong Steve AI Connect
@@ -158,6 +159,7 @@
 (defun c:STEVEAI-OPTIONS () (steveai-open-part "options"))
 
 (defun c:STEVEAI-HELP () (steveai-open-in "help"))
+(defun c:STEVEAI-ADSCIVIL () (steveai-open-in "adscivil"))
 
 ;;@SKILLCMDS@
 
@@ -208,6 +210,7 @@
 ;; ========================================================
 (setq *steveai-pyw* "@PYW@")
 (setq *steveai-tkxlsx* "@TKXLSX@")
+(setq *steveai-ntdconv* "@NTDCONV@")
 
 ;; kind "B" = block (ten that cua dynamic block), "D" = doi tuong khac (theo loai)
 (defun steveai-tk-key (e / d o n)
@@ -352,6 +355,17 @@
       (if (member k '("Excel" "Ca")) (steveai-tk-excel rows))))
   (princ))
 (defun c:STEVEAI-TKBLOCK () (c:TKBLOCK))
+
+;; CHUYENNTD: file trac ngang .tkd / .tdtn -> NTD cho ADSCivil. Python cua Steve AI lam, khong can AI.
+(defun c:CHUYENNTD ( / f)
+  (cond
+    ((not (and (findfile *steveai-pyw*) (findfile *steveai-ntdconv*)))
+      (princ "\nSteve AI: chua co Python cua Steve AI. Mo Steve AI Connect, bam Ket noi lai."))
+    ((setq f (getfiled "Chon file trac ngang can chuyen sang NTD (.tkd hoac .tdtn)" (getvar "DWGPREFIX") "tkd;tdtn" 0))
+      (startapp *steveai-pyw* (strcat "\"" *steveai-ntdconv* "\" \"" f "\""))
+      (princ "\nSteve AI: dang chuyen, ket qua hien trong hop thoai.")))
+  (princ))
+(defun c:STEVEAI-CHUYENNTD () (c:CHUYENNTD))
 
 (princ "\nSteve AI: go AI (hoac bam tab ribbon Steve AI) de mo tro ly AI.")
 (princ)

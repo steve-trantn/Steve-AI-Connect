@@ -393,7 +393,7 @@ const Panels = typeof document === 'undefined' ? null : (() => {
         const f = await new Promise((ok, no) => { const id = ++seq; calls.set(id, { ok, no }); post({ t: 'savefile', id, name: `${base(dr)}.ifc`, many, dir: localStorage.ifcDir || '' }); });
         if (!f.path) { say('Chưa xuất: bạn chưa chọn chỗ lưu.'); return; }
         localStorage.ifcDir = f.dir; say('Đang xuất…', 'run');
-        const w = await call('export_ifc', { _drawing: dr, path: f.path, detail: det.value, schema: sch.value, units: unit.value, project: proj.value.trim(), site: site.value.trim(), road: road.value.trim(), author: author.value.trim(), groups: pick.map(c => c.handles), split: many });
+        const w = await call('export_ifc', { _drawing: dr, path: f.path, detail: det.value, schema: sch.value, units: unit.value, project: proj.value.trim(), site: site.value.trim(), road: road.value.trim(), author: author.value.trim(), groups: pick.map(c => c.handles), split: many, overwrite: !many });   // one file: Windows' save window already asked
         say(`✓ Đã xuất ${pick.length} cống` + (w.files ? ` thành ${w.files.length} file` : '') + `, ${num(w.elements, 0)} khối` + (w.bounding_box_only.length ? `, ${num(w.bounding_box_only.length, 0)} khối là hộp bao` : '') + `. ${w.path}`, 'ok');
         note.append(' ', btn('Mở thư mục', () => post({ t: 'open', path: w.path })));
       });

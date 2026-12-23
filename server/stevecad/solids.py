@@ -362,7 +362,7 @@ def solid_extrude(view: str, origin: Point, extrude_from: float | None = None, e
         return done(d, None, count=len(res), total_volume=r3(total), solids=res, name=name or None)
 
 
-@tool("write")
+@tool("destructive")   # consumes the other solids
 def solid_boolean(operation: str, target: str, others: list[str], keep_others: bool = False) -> dict:
     """Combine solids: operation = union | subtract | intersect. target is kept (changed); others are consumed
     unless keep_others=True. Use intersect of a plan extrusion and an elevation extrusion to get exact shapes
@@ -403,7 +403,7 @@ def solid_boolean(operation: str, target: str, others: list[str], keep_others: b
         return done(d, None, handle=g(t, "Handle"), volume=r3(vol), bbox=bbox(t))
 
 
-@tool("write")
+@tool("destructive")   # erases the part cut off
 def solid_slice(handles: list[str], point: Point, normal: Point, keep: str = "back") -> dict:
     """Cut solids with a plane through point with the given normal [nx, ny, nz].
     keep = "back" (side opposite to the normal), "front" (side the normal points to) or "both".

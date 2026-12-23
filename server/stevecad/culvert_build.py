@@ -18,15 +18,23 @@ def culvert_types(filter: str = "", detail: str = "") -> dict:
     """List the culvert types of the library (id | name). filter: text to search (e.g. "tròn", "HOP-TC", "2x").
     detail = one type id: every number of that type (mm, degrees) under the column name that changes it in
     culvert_batch (body numbers such as wall_t; end numbers such as hw_h or wing_len change both ends,
-    up_<name> / down_<name> one end). Sizes are sample values: check them against the project's drawings."""
+    up_<name> / down_<name> one end; cradle_<name> the precast cradle; mh_<name> the manholes).
+    Library sizes are sample values. When the culvert is built FROM A DRAWING, every one of these numbers must be
+    read from the drawing and passed as a column; a number the drawing does not give is asked from the user."""
     if detail:
         t = cp.find_type(detail)
         body = {k: v for k, v in t.items() if isinstance(v, (int, float)) and not isinstance(v, bool)}
         ends = {k: c[k2] for k, (c, k2) in cp.end_keys(t["up"]).items()}
         style = t["up"].get("style", "headwall")
-        return {"ok": True, "id": t["id"], "name": t["name"], "kind": t["kind"], "end_style": style,
-                "body": body, "end": ends, "rebar": t.get("rebar"),
-                "rebar_columns": "hoop_d, hoop_s, long_d, long_s, cover (mm); rebar=0 tắt, rebar=1 bật"}
+        out = {"ok": True, "id": t["id"], "name": t["name"], "kind": t["kind"], "end_style": style,
+               "body": body, "end": ends, "rebar": t.get("rebar"),
+               "rebar_columns": "hoop_d, hoop_s, long_d, long_s, cover (mm); rebar=0 tắt, rebar=1 bật"}
+        if t.get("cradle"):
+            out["cradle"] = {"cradle_" + k: c[k2] for k, (c, k2) in cp.end_keys(t["cradle"]).items()}
+        if t.get("manhole"):
+            out["manhole"] = {"mh_" + k: c[k2] for k, (c, k2) in cp.end_keys(t["manhole"]).items()}
+            out["manhole_note"] = "cột manholes = tâm các hố thu dọc trục (mm từ mặt ngoài tường đầu thượng lưu), cách nhau bằng |"
+        return out
     lines = cp.summary(filter)
     return {"ok": True, "count": len(lines), "types": lines,
             "columns": "name;type;X;Y;Z;az;L;slope[;rebar][;<cột ghi đè>]  (mm, độ). Xem cột ghi đè: culvert_types(detail=<id>)"}
@@ -125,7 +133,11 @@ def culvert_batch(rows: str | list[dict], export_ifc_path: str = "") -> dict:
     plan (degrees, CCW from +X); L = length between the outer faces of the two headwalls (mm); slope in %.
     Optional columns: rebar (0 = off, 1 = on), hoop_d / hoop_s / long_d / long_s / cover (bar sizes, mm), and any
     number of the type to change for that culvert (names from culvert_types(detail=<id>), e.g. wall_t, hw_h, wing_len;
-    up_<name> / down_<name> for one end only). Reinforcement is an illustrative rule, not the project's bar schedule.
+    up_<name> / down_<name> for one end only; cradle_<name>; mh_<name>), manholes = centres of manholes along the axis
+    (mm, separated by |; the barrel unit at each centre is left out and the cradle stops there).
+    Built from a drawing: pass every number read from the drawing (none left at the library sample); the result lists
+    under "used" every number each culvert was built with, to check against the drawing.
+    Reinforcement is an illustrative rule, not the project's bar schedule.
     Each culvert takes 15-100 s: send 1-2 culverts per call so the call ends before the client's time limit.
     export_ifc_path: also write one IFC file with the solids of this batch."""
     t0 = time.time()
@@ -137,6 +149,8 @@ def culvert_batch(rows: str | list[dict], export_ifc_path: str = "") -> dict:
             errors.append(str(e))
     if errors:
         raise UserError("Chưa dựng gì. " + " ".join(errors))
+    if export_ifc_path:
+        ifc.check_new(export_ifc_path)                  # before minutes of building, not after
     lines, all_h = [], []
     with editing() as d:
         try:                                            # ZWCAD booleans fail on a drawing that is not the active tab
@@ -162,7 +176,8 @@ def culvert_batch(rows: str | list[dict], export_ifc_path: str = "") -> dict:
             lines.append("%s | %s | %d khối | %.1f m3 | thép %.0f kg | %.0fs" % (p["name"], p["type"], len(made), _volume(d, made), p["kg"], time.time() - t1))
             for row in p["rebar"]:
                 lines.append("   %s: %d thanh, %.1f m, %.1f kg" % row)
-    out = {"ok": True, "summary": "\n".join(lines)}
+    out = {"ok": True, "summary": "\n".join(lines),
+           "used": {p["name"]: dict(p["used"], L=p["L"], manholes=p["manholes"]) for p in plans}}
     if export_ifc_path and all_h:
         e = ifc.export_ifc.__wrapped__(path=export_ifc_path, schema="IFC4X3", handles=all_h, units="mm", detail="solid")
         out["ifc"] = "%d cấu kiện, %d chính xác, %d hộp bao" % (e["elements"], e["exact"], len(e["bounding_box_only"]))

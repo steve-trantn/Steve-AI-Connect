@@ -52,6 +52,7 @@ def build(cad: str, progid: str | None, allow_script: bool) -> FastMCP:
     C.drawings = Drawings(C.conn)
     C.allow_script = allow_script
     mcp = FastMCP(f"steve-cad-{cad}", instructions=INSTRUCTIONS.format(cad=C.conn.label))
+    mcp._mcp_server.version = __version__
     for fn, kind in _REGISTRY:
         if fn.__name__ == "run_script" and not allow_script:
             continue
@@ -63,7 +64,8 @@ def build(cad: str, progid: str | None, allow_script: bool) -> FastMCP:
         mcp.tool(annotations=ann)(fn)
     from .skills import register_prompts
     register_prompts(mcp)
-    return mcp
+    from .slim import slim
+    return slim(mcp)
 
 
 # ---------------------------------------------------------------- plumbing
@@ -207,7 +209,7 @@ def list_drawings() -> list[dict]:
              "working": Drawings.name(x) == t, "saved": bool(g(x, "Saved", True))} for x in C.drawings.all()]
 
 
-@tool()
+@tool("write")
 def use_drawing(name: str = "", activate: bool = False) -> dict:
     """Pin the drawing the tools work on (name or full path from list_drawings), so switching tabs is safe.
     activate=True also brings that tab to the front (needed for zoom, views, commands).
@@ -537,7 +539,7 @@ def insert_block(name: str, position: Point, scale: float = 1, rotation_deg: flo
         return done(d, [finish(d, e, layer)])
 
 
-@tool("write")
+@tool("destructive")   # erases the originals by default
 def create_block(name: str, handles: Handles, base_point: Point, replace_with_reference: bool = True) -> dict:
     """Make a block definition from objects. replace_with_reference=True swaps the originals for one insert."""
     with editing() as d:
@@ -690,7 +692,7 @@ def scale(handles: Handles, base: Point, factor: float) -> dict:
         return done(d, scaled=len(handles))
 
 
-@tool("write")
+@tool("destructive")
 def mirror(handles: Handles, p1: Point, p2: Point, keep_original: bool = True) -> dict:
     """Mirror objects across the line p1-p2."""
     with editing() as d:
@@ -805,7 +807,7 @@ def zoom(extents: bool = True, corner1: Point | None = None, corner2: Point | No
     return done(d)
 
 
-@tool("write")
+@tool("destructive")
 def undo(steps: int = 1) -> dict:
     """Undo the last steps in the working drawing (each modifying tool call = 1 step)."""
     d = doc()
@@ -824,9 +826,16 @@ def redo() -> dict:
 
 
 @tool("destructive")
-def command(cmd: str) -> dict:
+def command(cmd: str, allow_danger: bool = False) -> dict:
     """Send a command line string to the active tab, e.g. "_.REGEN " or "_.PURGE _A * _N ".
-    Prefer the dedicated tools; use this only for commands they do not cover. Ends with a space or newline."""
+    Prefer the dedicated tools; use this only for commands they do not cover. Ends with a space or newline.
+    Strings that delete, save, close, open files or run programs are refused unless the user agreed (allow_danger=True)."""
+    if not allow_danger:
+        from .work import command_dangers
+        bad = command_dangers(cmd)
+        if bad:
+            raise UserError("Không gửi vì có phần nguy hiểm: " + "; ".join(bad[:5]) +
+                            ". Hỏi người dùng; họ đồng ý thì gọi lại với allow_danger=True.")
     d = doc()
     need_active(d, "lệnh dòng lệnh")
     if not cmd.endswith((" ", "\n")):
@@ -930,7 +939,7 @@ def run_script(code: str) -> str:
         try:
             exec(compile(code, "<run_script>", "exec"), ns)
         except Exception:
-            print(traceback.format_exc(limit=4))
+            raise ToolError((out.getvalue() + traceback.format_exc(limit=4)).strip()) from None
     if "result" in ns:
         print(ns["result"], file=out)
     return out.getvalue() or "ok"

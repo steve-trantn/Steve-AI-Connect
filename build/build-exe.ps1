@@ -73,36 +73,8 @@ try {
   $zip = Join-Path $work 'payload.zip'
   [IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, [IO.Compression.CompressionLevel]::Optimal, $false)
 
-  # 2. icon: blue rounded square, white S, gold AI (same as the tool), PNG frames 16..256
-  function New-IconPng([int]$n) {
-    $bmp = New-Object Drawing.Bitmap $n, $n
-    $g = [Drawing.Graphics]::FromImage($bmp); $g.SmoothingMode = 'AntiAlias'; $g.TextRenderingHint = 'AntiAliasGridFit'; $g.Clear([Drawing.Color]::Transparent)
-    $k = $n / 64.0; $r = [Math]::Max(3, 14 * $k); $m = $n - 1
-    $path = New-Object Drawing.Drawing2D.GraphicsPath
-    $path.AddArc(0, 0, $r, $r, 180, 90); $path.AddArc($m - $r, 0, $r, $r, 270, 90); $path.AddArc($m - $r, $m - $r, $r, $r, 0, 90); $path.AddArc(0, $m - $r, $r, $r, 90, 90); $path.CloseFigure()
-    $g.FillPath((New-Object Drawing.Drawing2D.LinearGradientBrush (New-Object Drawing.Point 0, 0), (New-Object Drawing.Point ($n + 1), ($n + 1)), ([Drawing.Color]::FromArgb(24, 150, 250)), ([Drawing.Color]::FromArgb(0, 88, 228))), $path)
-    $sf = New-Object Drawing.StringFormat; $sf.Alignment = 'Center'; $sf.LineAlignment = 'Center'
-    $f1 = New-Object Drawing.Font 'Segoe UI', ([float](25 * $k)), ([Drawing.FontStyle]::Bold), ([Drawing.GraphicsUnit]::Pixel)
-    $g.DrawString('S', $f1, [Drawing.Brushes]::White, (New-Object Drawing.RectangleF 0, (2 * $k), (40 * $k), (40 * $k)), $sf)
-    $f2 = New-Object Drawing.Font 'Segoe UI', ([float](17 * $k)), ([Drawing.FontStyle]::Bold), ([Drawing.GraphicsUnit]::Pixel)
-    $g.DrawString('AI', $f2, (New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb(255, 196, 0))), (New-Object Drawing.RectangleF (22 * $k), (26 * $k), (42 * $k), (36 * $k)), $sf)
-    $g.Dispose()
-    $ms = New-Object IO.MemoryStream; $bmp.Save($ms, [Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose(); return , $ms.ToArray()
-  }
-  $sizes = 16, 24, 32, 48, 64, 128, 256
-  $pngs = @($sizes | ForEach-Object { , (New-IconPng $_) })
-  $ico = Join-Path $work 'app.ico'
-  $fs = [IO.File]::Create($ico); $bw = New-Object IO.BinaryWriter $fs
-  $bw.Write([uint16]0); $bw.Write([uint16]1); $bw.Write([uint16]$sizes.Count)
-  $off = 6 + 16 * $sizes.Count
-  for ($i = 0; $i -lt $sizes.Count; $i++) {
-    $s = $sizes[$i]; $b = if ($s -ge 256) { 0 } else { $s }
-    $bw.Write([byte]$b); $bw.Write([byte]$b); $bw.Write([byte]0); $bw.Write([byte]0)
-    $bw.Write([uint16]1); $bw.Write([uint16]32); $bw.Write([uint32]$pngs[$i].Length); $bw.Write([uint32]$off)
-    $off += $pngs[$i].Length
-  }
-  foreach ($p in $pngs) { $bw.Write($p) }
-  $bw.Close()
+  # 2. icon: the same mark as the tool
+  $ico = Join-Path $root 'app\logos\steve.ico'
 
   # 3. compile
   $fw = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
@@ -113,7 +85,7 @@ try {
   $out = Join-Path $dist $(if ($Full) { "Steve-AI-Connect-Full-$ver.exe" } else { "Steve-AI-Connect-Setup-$ver.exe" })
   $cscArgs = @('/nologo', '/target:winexe', '/optimize+', '/platform:anycpu', "/out:$out", "/win32icon:$ico",
                "/resource:$zip,payload.zip", "/reference:$fw\System.IO.Compression.dll", "/reference:$fw\System.IO.Compression.FileSystem.dll",
-               '/reference:System.Windows.Forms.dll', '/reference:System.Drawing.dll', "/reference:$fw\System.Web.Extensions.dll", $src)
+               '/reference:System.Windows.Forms.dll', '/reference:System.Drawing.dll', "/reference:$fw\System.Web.Extensions.dll", $src, (Join-Path $root 'app\ui.cs'))
   & $csc @cscArgs
   if ($LASTEXITCODE -ne 0) { throw "csc báo lỗi ($LASTEXITCODE)" }
   $kb = [Math]::Round((Get-Item $out).Length / 1KB)

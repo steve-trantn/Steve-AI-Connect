@@ -58,7 +58,7 @@ namespace SteveAI
             catch (System.Exception ex) { Say(ex.Message); return null; }
         }
 
-        // (steveai-ui "help" | "diag" | "feature" | "share" | "update"): that view inside the panel; nil = use the window instead
+        // (steveai-ui "help" | "diag" | "feature" | "share" | "update" | "setup" | "adscivil"): that view inside the panel; nil = use the window instead
         [LispFunction("steveai-ui")]
         public static object LispUi(ResultBuffer args)
         {
@@ -68,7 +68,7 @@ namespace SteveAI
                 foreach (TypedValue v in args.AsArray())
                 {
                     string s = v.Value as string;
-                    if (s == null || Array.IndexOf(new[] { "help", "diag", "feature", "share", "update", "setup" }, s) < 0) continue;
+                    if (s == null || Array.IndexOf(new[] { "help", "diag", "feature", "share", "update", "setup", "adscivil" }, s) < 0) continue;
                     Open("", "ui-" + s); return true;
                 }
             }
@@ -191,7 +191,7 @@ namespace SteveAI
                 chat.BeginOutputReadLine();
                 SendDoc();
             }
-            else if (client != "" || skill != "") { chat.StandardInput.WriteLine(client + "|" + skill); chat.StandardInput.Flush(); }
+            else { chat.StandardInput.WriteLine(client + "|" + skill); chat.StandardInput.Flush(); }
         }
     }
 }

@@ -13,7 +13,6 @@ if ($env:STEVECAD_DRYRUN -and $env:STEVECAD_TESTMOCK -and (Test-Path -LiteralPat
 function Out-Answer($o) {
   $b = $utf8.GetBytes(($o | ConvertTo-Json -Depth 6 -Compress)); $s = [Console]::OpenStandardOutput(); $s.Write($b, 0, $b.Length); $s.Flush()
 }
-function Assert-Access { if (-not (Test-AccessOk)) { throw 'Cần đăng ký một lần (miễn phí). Bấm Mở Steve AI Connect để đăng ký.' } }
 function Get-OwnSkill([string]$name) {
   $s = @(Get-OwnSkills | Where-Object { $_.name -ceq $name })[0]
   if (-not $s) { throw 'Không thấy skill này nữa. Đóng rồi mở lại.' }
@@ -34,7 +33,6 @@ try {
     }
     'draft' { Set-Setting 'ReportDraft' ([string]$q.text); Out-Answer @{ ok = $true } }
     'feature' {   # also the problem report (kind 'Báo lỗi'): the page sends exactly the text it showed
-      Assert-Access
       $title = ([string]$q.title).Trim(); $desc = ([string]$q.desc).Trim()
       if (-not (Test-EmailText ([string]$q.email))) { throw 'Email chưa đúng.' }
       if ($title.Length -lt 5 -or $desc.Length -lt 15) { throw 'Mô tả thêm một chút (ít nhất 15 ký tự).' }
@@ -52,7 +50,6 @@ try {
       Out-Answer @{ files = @($p.files); notes = @($p.notes); skipped = @($p.skipped); sha = $p.sha; kb = [int][Math]::Ceiling($p.zip.Length / 1KB); text = $t }
     }
     'share' {
-      Assert-Access
       if ($q.license -ne $true) { throw 'Cần tích đồng ý giấy phép để chia sẻ.' }
       $o = Get-OwnSkill ([string]$q.name); $p = New-SkillPack $o.dir
       if ($p.error) { throw $p.error }
@@ -61,53 +58,22 @@ try {
       if (-not $r.ok) { throw $r.text }
       Out-Answer @{ ok = $true; text = $r.text }
     }
-    # ---------- "Thiết lập" inside the CAD (v1.10): registration, assistant, connection; no outside window ----------
+    # ---------- "Thiết lập" inside the CAD (v1.10): assistant, connection; no outside window ----------
     'setup' {
-      $acc = Get-Setting 'Account'; $st = Get-CadStatus; $con = Get-Connections
+      $st = Get-CadStatus; $con = Get-Connections
       $exe = @{ claudecode = (Find-Exe 'claude'); codex = (Find-Codex); antigravity = (Find-Exe 'agy') }
       Out-Answer @{
-        registered = [bool](Test-Registered); email = $(if ($acc) { [string]$acc.email } else { '' }); access = [bool](Test-AccessOk)
-        trialLeft = [int](Get-TrialLeft); trialUsed = [bool](Get-Setting 'TrialStart' ''); version = [string]$script:Version
-        cads = @($script:CadList | ForEach-Object { @{ id = $_; label = $script:CadLabel[$_]; ok = [bool]$st[$_].ok } })
+        version = [string]$script:Version
+        cads = @(Get-UsedCads $st | ForEach-Object { @{ id = $_; label = $script:CadLabel[$_]; ok = [bool]$st[$_].ok } })
         clients = @(@('codex', 'antigravity', 'claudecode') | ForEach-Object { @{ id = $_; label = $script:ClientLabel[$_]; installed = [bool]$exe[$_]
           connected = [bool](@($con[$_]).Count); key = $true } })
         default = [string](Get-Setting 'DefaultAI' ''); winget = [bool](Find-Exe 'winget')
       }
     }
-    { $_ -in 'reg-send', 'reg-verify' } {
-      $em = ([string]$q.email).Trim().ToLower(); $login = [bool]$q.login
-      if (-not (Test-EmailText $em)) { throw 'Email chưa đúng.' }
-      if (-not $login) {
-        if (([string]$q.name).Trim().Length -lt 2) { throw 'Vui lòng nhập họ và tên.' }
-        if (-not (Test-PhoneText ([string]$q.phone))) { throw 'Số điện thoại chưa đúng, ví dụ 0912 345 678.' }
-        if ($q.consent -ne $true) { throw 'Cần tích đồng ý lưu thông tin để đăng ký.' }
-      }
-      if ($q.op -eq 'reg-send') { $body = @{ action = 'send'; email = $em } }
-      else {
-        if (([string]$q.code).Trim() -notmatch '^\d{6}$') { throw 'Mã gồm 6 chữ số.' }
-        $body = @{ action = 'verify'; email = $em; code = ([string]$q.code).Trim(); version = [string]$script:Version }
-        if (-not $login) { $body.name = ([string]$q.name).Trim(); $body.phone = Get-PhoneText ([string]$q.phone); $body.consent = $true; $body.news = [bool]$q.news }
-      }
-      $r = Invoke-Register $body
-      if ($r.ok) {
-        if ($q.op -eq 'reg-verify') { Save-Account $em ([string]$r.name) }
-        Out-Answer @{ ok = $true }
-      } else {
-        # not the person's fault (no network, server...): the 7-day trial may start, once
-        Out-Answer @{ ok = $false; text = $script:RegErrors[[string]$r.error]; why = [string]$r.error
-          trial = ([string]$r.error -in $script:RegTrialErrors -and -not (Get-Setting 'TrialStart' '')) }
-      }
-    }
-    'trial' {
-      if (Get-Setting 'TrialStart' '') { if (-not (Test-AccessOk)) { throw 'Đã hết thời gian dùng tạm. Đăng ký (miễn phí) để dùng tiếp.' } }
-      else { Start-Trial }
-      Out-Answer @{ ok = $true; left = [int](Get-TrialLeft) }
-    }
     'connect' {   # install the chosen assistant if needed, then connect every CAD on this PC with every usable assistant
-      Assert-Access
       $inst = [string]$q.install; $key = ([string]$q.key).Trim()
       if ($inst -and $script:LaunchClients -notcontains $inst) { throw 'Trợ lý không hợp lệ.' }
-      $st = Get-CadStatus; $cads = @($script:CadList | Where-Object { $st[$_].ok })
+      $st = Get-CadStatus; $cads = @(Get-UsedCads $st)
       if (-not $cads) { throw 'Máy chưa có ZWCAD, AutoCAD hoặc ADSCivil.' }
       $ks = Get-ClientStatus
       $clis = @($script:ClientList | Where-Object { $ks[$_].ok -and $_ -ne $inst })
@@ -117,7 +83,8 @@ try {
       $script:LogSink = { param($m, $lvl) if ($m -and $lvl -ne 'detail') { [void]$lines.Add(($m -replace '\s+', ' ').Trim()) } }
       $script:NoAsk = $true; $script:ConfirmSink = { param($x) $true }   # the person pressed the button for exactly this
       $ok = Invoke-Connect $cads $clis $false $key
-      if ($ok -and $inst) { Set-Setting 'DefaultAI' $inst }
+      $pick = $(if ($inst) { $inst } else { [string]$q.client })   # the one the person pressed opens next, also when it was installed before
+      if ($ok -and $pick -in $script:LaunchClients) { Set-Setting 'DefaultAI' $pick }
       Out-Answer @{ ok = [bool]$ok; log = @($lines | Select-Object -Last 12) }
     }
     'upgrade' {   # the new Setup.exe installs without a window, so the update needs nothing outside the CAD

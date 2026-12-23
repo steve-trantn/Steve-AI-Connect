@@ -13,20 +13,26 @@
     -AllowScript / -AllowScript:$false  (cho AI chạy script Python trong ZWCAD/AutoCAD - nâng cao)
     -Launch zwcad|autocad|adscivil|revit [-CadVersion <chữ trong tên bản, ví dụ 2026>]   khởi động CAD; nhiều bản thì hỏi chọn
     -ListVersions                        liệt kê các bản CAD đã cài
+    -AcceptEula                          ghi nhận đã đọc và đồng ý app\dieu-khoan.txt (cài hàng loạt); không có thì không ghi gì
+    -ErrorReports on|off                 tự gửi báo lỗi ẩn danh
     -Detect                              liệt kê phần mềm có trên máy (JSON, Setup.exe dùng để cho khách tích chọn)
     -Setup [-Cad a,b]                    cài không cần cửa sổ (Setup.exe dùng): nối các phần mềm đã chọn (không có -Cad = mọi phần mềm tìm thấy) với các trợ lý đã có;
-                                         đăng ký và chọn trợ lý làm trong khung chat của CAD
+                                         chọn thêm trợ lý trong khung chat của CAD
 #>
 param(
   [switch]$Connect, [switch]$Disconnect, [switch]$Test, [switch]$Uninstall,
   [string[]]$Cad, [string[]]$Client, [switch]$Ads2026, [string]$GeminiKey = '', [switch]$AllowScript,
+  [switch]$AcceptEula, [ValidateSet('', 'on', 'off')][string]$ErrorReports = '',
   [string]$Launch = '', [string]$CadVersion = '', [switch]$ListVersions, [switch]$FirstRun, [switch]$Setup, [switch]$Detect,
-  [ValidateSet('', 'home', 'share', 'feature', 'diag', 'help', 'update', 'options')][string]$Open = ''   # used by the CAD ribbon
+  [ValidateSet('', 'home', 'share', 'feature', 'diag', 'help', 'update', 'options', 'adscivil')][string]$Open = ''   # used by the CAD ribbon
 )
 . (Join-Path $PSScriptRoot 'core.ps1')
 . (Join-Path $PSScriptRoot 'account.ps1')
 . (Join-Path $PSScriptRoot 'report.ps1')
 Get-ChildItem $script:Root -Recurse -File -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue
+
+if ($AcceptEula) { Set-Eula }
+if ($ErrorReports) { Set-Setting 'SendErrors' ($ErrorReports -eq 'on') }
 
 # ======================= Setup.exe (no window) =======================
 # Every line on stdout is progress for the Setup window; the last one is "@@DONE {json}".
@@ -60,9 +66,9 @@ if ($Connect -or $Disconnect -or $Test -or $Uninstall -or $Launch -or $ListVersi
     if ($col) { Write-Host $m -ForegroundColor $col } else { Write-Host $m }
   }
   $cs = Get-CadStatus; $ks = Get-ClientStatus
-  if (-not $Cad)    { $Cad    = @($script:CadListAll | Where-Object { $cs[$_].ok -and $_ -ne 'office' }) }   # Office only when named: -Cad office
+  if (-not $Cad)    { $Cad    = @($script:CadListAll | Where-Object { $cs[$_].ok }) }
   if (-not $Client) { $Client = @($script:ClientList | Where-Object { $ks[$_].ok }) }
-  $Cad = @($Cad -split ',' | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ })
+  $Cad = @($Cad -split ',' | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ -and $_ -ne 'office' })   # office: dropped in v1.15, old command lines may still name it
   $Client = @($Client -split ',' | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ })
   $code = 0
   if ($PSBoundParameters.ContainsKey('AllowScript')) { Set-Setting 'AllowScript' ([bool]$AllowScript) }
@@ -89,11 +95,6 @@ if ($Connect -or $Disconnect -or $Test -or $Uninstall -or $Launch -or $ListVersi
     if ($Uninstall)  { Invoke-Uninstall }
     elseif ($Disconnect) { Invoke-Disconnect $Cad $Client ([bool]$Ads2026) }
     elseif ($Connect) {
-      # the email code needs a person: an unattended install gets the trial, the window asks to register later
-      if (-not (Test-AccessOk)) {
-        if (Get-Setting 'TrialStart' '') { throw "Hết thời gian dùng tạm. Mở $($script:AppName) để đăng ký (miễn phí) rồi chạy lại." }
-        Start-Trial; Write-Log "Chưa đăng ký: được dùng tạm $($script:TrialDays) ngày. Mở $($script:AppName) để đăng ký (miễn phí)." 'warn'
-      }
       if (-not (Invoke-Connect $Cad $Client ([bool]$Ads2026) $GeminiKey)) { $code = 1 }
     }
     if ($Test) { Invoke-Test $Cad }
@@ -107,7 +108,7 @@ if ($Connect -or $Disconnect -or $Test -or $Uninstall -or $Launch -or $ListVersi
 # runs the old code, never takes a request.
 function Get-BuildStamp {
   $t = $PSScriptRoot.ToLower()
-  foreach ($n in 'SteveCADConnect.ps1', 'gui.ps1', 'update.ps1', 'core.ps1') { try { $t += '|' + [IO.File]::GetLastWriteTimeUtc((Join-Path $PSScriptRoot $n)).Ticks } catch {} }
+  foreach ($n in 'SteveCADConnect.ps1', 'gui.ps1', 'ui.cs', 'update.ps1', 'core.ps1') { try { $t += '|' + [IO.File]::GetLastWriteTimeUtc((Join-Path $PSScriptRoot $n)).Ticks } catch {} }
   return (Get-Sha256 ([Text.Encoding]::UTF8.GetBytes($t))).Substring(0, 16)
 }
 $script:BuildStamp = Get-BuildStamp

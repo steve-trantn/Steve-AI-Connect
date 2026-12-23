@@ -81,6 +81,34 @@ def _tokens(code: str):
     return out
 
 
+def _args(tk, a):
+    """Arguments of the call whose function name is token a, each a list of tokens."""
+    out, depth, cur = [], 0, []
+    for x in tk[a + 1:]:
+        if x[0] == ")":
+            if depth == 0:
+                break
+            depth -= 1
+        cur.append(x)
+        if x[0] == "(":
+            depth += 1
+        elif depth == 0:
+            out.append(cur)
+            cur = []
+    return out
+
+
+def command_dangers(cmd: str) -> list[str]:
+    """What a command-line string would do beyond drawing (empty = nothing found). Same net as check_lisp."""
+    bad = [f"{w} (lệnh xoá, lưu, đóng, mở file hoặc chạy chương trình)" for w in re.split(r"[\s;()\"]+", cmd) if DANGER_CMD.match(w)]
+    if "(" in cmd:
+        try:
+            bad += [f"{x['what']} ({x['why']})" for x in check_lisp(cmd)["danger"] if x["why"]]
+        except UserError as e:
+            bad.append(str(e))
+    return bad
+
+
 def check_lisp(code: str) -> dict:
     tk = _tokens(code)
     stack = []
@@ -108,9 +136,13 @@ def check_lisp(code: str) -> dict:
             if why:
                 danger.append({"line": ln, "what": t, "why": why})
             if low == "open" and a + 1 < len(tk):
-                mode = next((x[1] for x in tk[a + 1:a + 12] if x[0] == "str" and x[1].lower() in ("w", "a")), None)
-                if mode:
-                    danger.append({"line": ln, "what": f'open "{mode}"', "why": "ghi file ra đĩa"})
+                args = _args(tk, a)   # (open name mode): only a literal "r" is known to be reading
+                if len(args) != 2 or args[1][0][0] != "str" or args[1][0][1].lower() != "r":
+                    danger.append({"line": ln, "what": "open", "why": "có thể ghi file ra đĩa"})
+            if low in ("command", "command-s", "vl-cmdf") and a and tk[a - 1][0] == "(":
+                first = (_args(tk, a) or [[("str", "", ln)]])[0]
+                if first[0][0] != "str" and not (len(first) == 1 and first[0][1].lower() in ("nil", "pause")):
+                    danger.append({"line": ln, "what": t, "why": "tên lệnh được ghép lúc chạy, không kiểm tra được"})
             if low.startswith(("vl-registry", "dos_", "acet-file", "acet-reg", "acet-sys")) and not why and not low.endswith("read"):
                 danger.append({"line": ln, "what": t, "why": "truy cập file, registry hoặc hệ thống"})
         elif k == "str" and DANGER_CMD.match(t) and any(x[0] == "sym" and x[1].lower() in ("command", "command-s", "vl-cmdf") for x in tk[max(0, a - 40):a]):
@@ -328,7 +360,7 @@ def map_layers(mapping: dict[str, str], colors: dict[str, int] | None = None) ->
         return done(d, moved=out, layout_objects=len(paper), failed=failed)
 
 
-@tool()
+@tool("write")
 def zoom_to(handles: list[str]) -> dict:
     """Zoom the active tab to these model-space objects (with some margin)."""
     d = doc()

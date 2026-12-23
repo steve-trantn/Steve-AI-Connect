@@ -82,7 +82,7 @@ function Set-NoticeLater([string]$tag, [datetime]$now = (Get-Date)) { Set-Settin
 function Show-Update($rel) {
   $d = New-SmallDialog 'Cập nhật Steve AI Connect' 480 372
   $u1 = Put (New-Label "Có bản mới $($rel.tag)" $Fnt.h2 $Pal.text) 20 14 440 26
-  $u2 = Put (New-Label "Bạn đang dùng $($script:Version). Cấu hình và đăng ký được giữ nguyên." $Fnt.n $Pal.muted) 20 42 440 20
+  $u2 = Put (New-Label "Bạn đang dùng $($script:Version). Cấu hình được giữ nguyên." $Fnt.n $Pal.muted) 20 42 440 20
   $tb = Put (New-Object Windows.Forms.TextBox) 20 70 440 176; $tb.Multiline = $true; $tb.ReadOnly = $true; $tb.ScrollBars = 'Vertical'; $tb.TabStop = $false
   $tb.BackColor = $Pal.input; $tb.ForeColor = $Pal.text; $tb.BorderStyle = 'FixedSingle'
   $tb.Text = (($rel.notes -replace '[*`#>]', '') -replace '\r?\n', "`r`n").Trim()
@@ -114,7 +114,6 @@ function Set-NewRelease($rel) {
   if ($script:Stale) { return }   # a newer build is installed already: the link asks to reopen
   $script:NewRelease = $rel
   if (-not $rel) { return }
-  $tagline.Visible = $false
   $updLink.Text = "⬆  Có bản mới $($rel.tag) - bấm để cập nhật"; $updLink.Visible = $true; $updLink.BringToFront()
   # automatic: once per version, so a failed update cannot loop
   if ((Get-Setting 'AutoUpdate' $false) -and ([string](Get-Setting 'AutoUpdateTried' '')) -ne $rel.tag -and -not $script:Busy -and $form.OwnedForms.Count -eq 0) {

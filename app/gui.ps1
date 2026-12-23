@@ -1,31 +1,43 @@
 ﻿# Steve AI Connect - giao diện (WinForms). Dot-sourced by SteveCADConnect.ps1 after core.ps1.
-# Three pages:
-#   Bắt đầu        - daily use: start a CAD (pick the version when several are installed), open Steve AI
-#   Kết nối        - one-time setup: which CAD talks to which assistant, log
-#   Công cụ & Skill - searchable list of the MCP tools and skills
-. (Join-Path $PSScriptRoot 'catalog.ps1')
+# One screen, one button. Pages:
+#   home  - logos of the programs and assistants found (preselected) and one button: Kết nối -> (progress) -> Mở trợ lý
+#   conn  - advanced: connect / test / disconnect single pairs, log          (menu, or "Xem chi tiết" after an error)
+#   tools - searchable list of the MCP tools and skills                       (menu)
+# Speed: the window is drawn first from the last known state (cache\view.json); looking for programs, connecting and
+# testing run in a second PowerShell thread (Invoke-Worker), so the window never freezes. conn / tools are built when opened.
 . (Join-Path $PSScriptRoot 'update.ps1')
-
-# crisp text on high-DPI screens (we scale every coordinate ourselves), dark title bar, dark scrollbars
-Add-Type -Namespace SteveCad -Name Win -MemberDefinition @'
-[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
-[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, string l);
-[DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int val, int size);
-[DllImport("uxtheme.dll", CharSet = CharSet.Unicode)] public static extern int SetWindowTheme(IntPtr h, string app, string idList);
-[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern uint PrivateExtractIcons(string f, int i, int cx, int cy, IntPtr[] h, int[] id, uint n, uint flags);
-[DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr h);
-'@
-try { [void][SteveCad.Win]::SetProcessDPIAware() } catch {}
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-[System.Windows.Forms.Application]::EnableVisualStyles()
 $script:IsGui = $true
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 
+# drawn controls (ui.cs): compiled once per version of that file and kept as a dll, compiling at every start costs 0.2-0.3 s.
+# Loaded from bytes, so the file is never locked (update, uninstall).
+$script:CacheDir = Join-Path $script:AppHome 'cache'
+function Import-UiTypes {
+  if ('SteveCad.Chip' -as [type]) { return }
+  $src = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'ui.cs'))
+  $dll = Join-Path $script:CacheDir "ui-$((Get-Sha256 ([Text.Encoding]::UTF8.GetBytes($src))).Substring(0, 16)).dll"
+  try { if ([IO.File]::Exists($dll)) { [void][Reflection.Assembly]::Load([IO.File]::ReadAllBytes($dll)); if ('SteveCad.Chip' -as [type]) { return } } } catch {}
+  $ref = 'System.Windows.Forms', 'System.Drawing', 'Accessibility'
+  if (Test-Eula) { try {   # nothing is written on this PC before the terms are accepted
+    New-Item -ItemType Directory -Force $script:CacheDir | Out-Null
+    Get-ChildItem $script:CacheDir -Filter 'ui-*.dll' | Remove-Item -Force -ErrorAction SilentlyContinue
+    $tmp = Join-Path $script:CacheDir "new-$PID.dll"
+    Add-Type -TypeDefinition $src -ReferencedAssemblies $ref -OutputAssembly $tmp -OutputType Library
+    [void][Reflection.Assembly]::Load([IO.File]::ReadAllBytes($tmp)); Move-Item $tmp $dll -Force
+  } catch {} }
+  if (-not ('SteveCad.Chip' -as [type])) { Add-Type -TypeDefinition $src -ReferencedAssemblies $ref }   # folder not writable: only in memory
+}
+Import-UiTypes
+# crisp text on high-DPI screens: every coordinate and font below is multiplied by K
+try { [void][SteveCad.Win]::SetProcessDPIAware() } catch {}
+[System.Windows.Forms.Application]::EnableVisualStyles()
 $gr0 = [Drawing.Graphics]::FromHwnd([IntPtr]::Zero); $script:K = $gr0.DpiX / 96.0; $gr0.Dispose()
+if ($env:STEVECAD_SCALE) { $script:K = [double]::Parse($env:STEVECAD_SCALE, [Globalization.CultureInfo]::InvariantCulture) }   # screenshots at another scale
 function S([double]$v) { [int][Math]::Round($v * $script:K) }
 function Put($c, $x, $y, $w, $h) { $c.SetBounds((S $x), (S $y), (S $w), (S $h)); return $c }
 
 # ---------- theme ----------
-# Setting 'Theme': 'dark' | 'light'. Dark by default; the ☀ / ☾ button on the tab bar switches and remembers it.
+# Setting 'Theme': 'dark' | 'light'. Dark by default; the menu switches and remembers it.
 function Get-ThemeName {
   $t = [string](Get-Setting 'Theme' '')
   if ($env:STEVECAD_THEME) { $t = $env:STEVECAD_THEME }   # screenshots
@@ -56,20 +68,20 @@ if ($script:Dark) {
     red = (Rgb 200 40 40); warn = (Rgb 190 105 0); disabled = (Rgb 246 247 249); disabledLine = (Rgb 232 234 238)
   }
 }
+# sizes in points at 96 DPI, made in whole pixels: they follow K like everything else and the letters are evenly spaced
+function New-Font([string]$name, [double]$pt) { New-Object Drawing.Font $name, ([float][Math]::Round($pt * 96 / 72 * $script:K)), ([Drawing.FontStyle]::Regular), ([Drawing.GraphicsUnit]::Pixel) }
 $Fnt = @{
-  n = (New-Object Drawing.Font 'Segoe UI', 9.5); b = (New-Object Drawing.Font 'Segoe UI Semibold', 10)
-  s = (New-Object Drawing.Font 'Segoe UI', 8.75); cap = (New-Object Drawing.Font 'Segoe UI Semibold', 8.25)
-  h1 = (New-Object Drawing.Font 'Segoe UI Semibold', 14); h2 = (New-Object Drawing.Font 'Segoe UI Semibold', 11.5)
-  tab = (New-Object Drawing.Font 'Segoe UI Semibold', 10); btn = (New-Object Drawing.Font 'Segoe UI Semibold', 10)
-  big = (New-Object Drawing.Font 'Segoe UI Semibold', 12)
+  n = (New-Font 'Segoe UI' 9.5); b = (New-Font 'Segoe UI Semibold' 10); s = (New-Font 'Segoe UI' 8.75); cap = (New-Font 'Segoe UI Semibold' 8.25)
+  h2 = (New-Font 'Segoe UI Semibold' 11.5); btn = (New-Font 'Segoe UI Semibold' 10); big = (New-Font 'Segoe UI Semibold' 12.5); chip = (New-Font 'Segoe UI' 9)
 }
-$Url = @{ claude = 'https://claude.ai/download'; claudecode = 'https://claude.com/claude-code'
-          codex = 'ms-windows-store://search/?query=Codex'; antigravity = 'https://antigravity.google/' }
+$sk0 = [SteveCad.Skin]
+$sk0::K = [float]$script:K; $sk0::Page = $Pal.page; $sk0::Surface = $Pal.surface; $sk0::Line = $Pal.line; $sk0::Hover = $Pal.hover; $sk0::Text = $Pal.text; $sk0::Muted = $Pal.muted
+$sk0::Faint = $Pal.faint; $sk0::Accent = $Pal.accentBtn; $sk0::AccentHover = $Pal.accentHover; $sk0::Soft = $Pal.accentSoft; $sk0::OnAccent = $Pal.onAccent; $sk0::Green = $Pal.green
+$sk0::Disabled = $Pal.line; $sk0::Name = $Fnt.chip; $sk0::Button = $Fnt.big
 # badge colours (initials on a rounded square), same as the ribbon icons in CAD
 $Badge = @{
   zwcad = @('ZW', (Rgb 0 120 200), [Drawing.Color]::White); autocad = @('A', (Rgb 196 40 48), [Drawing.Color]::White)
   adscivil = @('ADS', (Rgb 255 196 0), (Rgb 17 24 39)); revit = @('R', (Rgb 0 96 168), [Drawing.Color]::White)
-  office = @('O', (Rgb 216 59 1), [Drawing.Color]::White)
   claude = @('C', (Rgb 204 120 92), [Drawing.Color]::White); claudecode = @('CC', (Rgb 204 120 92), [Drawing.Color]::White)
   codex = @('GPT', (Rgb 16 163 127), [Drawing.Color]::White); antigravity = @('AG', (Rgb 52 168 83), [Drawing.Color]::White)
 }
@@ -108,6 +120,10 @@ function New-Button($text, [string]$kind = 'ghost') {
   $b.FlatAppearance.BorderSize = 1
   # disabled flat buttons get grey text from Windows; re-apply our colours when the state changes
   $b.add_EnabledChanged({ Set-ButtonLook $this ([string]$this.AccessibleDescription) ($this.BackColor -eq $Pal.accentBtn) })
+  # Windows draws the text of a disabled flat button embossed (black on the dark theme): draw it plainly over that
+  $b.add_Paint({ param($o, $e) if (-not $o.Enabled) {
+      $r = $o.ClientRectangle; $r.Inflate(-2, -2); $br = New-Object Drawing.SolidBrush $o.BackColor; $e.Graphics.FillRectangle($br, $r); $br.Dispose()
+      [Windows.Forms.TextRenderer]::DrawText($e.Graphics, $o.Text, $o.Font, $r, $Pal.faint, [Windows.Forms.TextFormatFlags]'HorizontalCenter, VerticalCenter, NoPrefix') } })
   Set-ButtonLook $b $kind
   return $b
 }
@@ -135,66 +151,28 @@ function New-Card($parent, $x, $y, $w, $h, $fill = $null, $border = $null) {
   $o.Controls.Add($i); $parent.Controls.Add($o)
   return @{ outer = $o; inner = $i }
 }
-function New-BadgeBox($key, $size) {
-  $b = $Badge[$key]
-  $pb = New-Object Windows.Forms.PictureBox; $pb.BackColor = [Drawing.Color]::Transparent; $pb.SizeMode = 'Zoom'
-  $ms = New-Object IO.MemoryStream (, (New-MenuIcon $b[0] $b[1] $b[2] (S $size)))
-  $pb.Image = [Drawing.Image]::FromStream($ms)
-  return $pb
-}
 function Add-Caption($parent, $text, $x, $y, $w = 400) {
   $l = Put (New-Label $text.ToUpper() $Fnt.cap $Pal.muted) $x $y $w 18; $parent.Controls.Add($l); return $l
 }
-
 # ---------- form ----------
-$W = 760; $HPage = 492
+$W = 560                                         # home page; conn and tools are wider
+$PageSize = @{ home = @(560, 512); conn = @(760, 492); tools = @(760, 492) }
 $form = New-Object Windows.Forms.Form
 $form.Text = "$($script:AppName) $($script:Version)"
 $form.AutoScaleMode = 'None'
 $form.StartPosition = 'CenterScreen'; $form.FormBorderStyle = 'FixedSingle'; $form.MaximizeBox = $false
-$form.ClientSize = New-Object Drawing.Size (S $W), (S (44 + $HPage + 32))
+$form.ClientSize = New-Object Drawing.Size (S $PageSize.home[0]), (S $PageSize.home[1])
 $form.Font = $Fnt.n; $form.BackColor = $Pal.page; $form.ForeColor = $Pal.text
 try { $form.Icon = New-AppIcon } catch {}
 $tip = New-Object Windows.Forms.ToolTip; $tip.AutoPopDelay = 15000; $tip.InitialDelay = 400
-$script:Conn = @{}; $script:AiChoices = @(); $script:AiPick = ''
-
-# No header band inside the window: the Windows title bar already shows the icon, the name and the version.
-# On Windows 11 the title bar takes the app's dark navy (DWM caption colour), so it reads as the app's header.
+# Windows 11: the title bar takes the colour of the page, so the window is one surface
 $form.add_HandleCreated({
-  try { $cap = [int]($Pal.header.R) -bor ([int]($Pal.header.G) -shl 8) -bor ([int]($Pal.header.B) -shl 16); [void][SteveCad.Win]::DwmSetWindowAttribute($form.Handle, 35, [ref]$cap, 4) } catch {}
-  try { $txt = 0x00FFFFFF; [void][SteveCad.Win]::DwmSetWindowAttribute($form.Handle, 36, [ref]$txt, 4) } catch {}
+  if ($script:Dark) { try { $v = 1; [void][SteveCad.Win]::DwmSetWindowAttribute($form.Handle, 20, [ref]$v, 4) } catch {} }
+  foreach ($a in @(35, $Pal.page), @(36, $Pal.muted)) {
+    try { $cr = [int]($a[1].R) -bor ([int]($a[1].G) -shl 8) -bor ([int]($a[1].B) -shl 16); [void][SteveCad.Win]::DwmSetWindowAttribute($form.Handle, $a[0], [ref]$cr, 4) } catch {}
+  }
 })
 
-# tab bar
-$nav = Put (New-Object Windows.Forms.Panel) 0 0 $W 44; $nav.BackColor = $Pal.surface
-$navLine = Put (New-Object Windows.Forms.Panel) 0 43 $W 1; $navLine.BackColor = $Pal.line
-$ink = New-Object Windows.Forms.Panel; $ink.BackColor = $Pal.accent
-$nav.Controls.AddRange(@($navLine, $ink)); $form.Controls.Add($nav)
-$script:Tabs = @{}
-function New-Tab($key, $text, $x, $w) {
-  $t = Put (New-Label $text $Fnt.tab $Pal.muted) $x 0 $w 42; $t.TextAlign = 'MiddleCenter'; $t.Cursor = 'Hand'; $t.Tag = $key
-  $t.add_Click({ Show-Page $this.Tag })
-  $nav.Controls.Add($t); $script:Tabs[$key] = $t; return $t
-}
-$tabHome  = New-Tab 'home' 'Bắt đầu' 14 104
-# the advanced connect page has no tab: it opens from ⚙ Tùy chọn nâng cao (footer), people new to this never need it
-$tabTools = New-Tab 'tools' 'Công cụ & Skill' 122 160
-# right side of the tab bar: what it connects, and the light / dark switch
-$tagline = Put (New-Label 'ZWCAD · AutoCAD · ADSCivil  ⇄  Claude · ChatGPT · Antigravity' $Fnt.s $Pal.faint) ($W - 412) 13 350 18; $tagline.TextAlign = 'TopRight'
-$themeBtn = Put (New-Object Windows.Forms.Button) ($W - 50) 6 34 32
-$themeBtn.FlatStyle = 'Flat'; $themeBtn.FlatAppearance.BorderSize = 0; $themeBtn.Cursor = 'Hand'; $themeBtn.TabStop = $false
-$themeBtn.BackColor = $Pal.surface; $themeBtn.FlatAppearance.MouseOverBackColor = $Pal.accentSoft; $themeBtn.ForeColor = $Pal.muted
-$themeBtn.Font = New-Object Drawing.Font 'Segoe UI Symbol', 11; $themeBtn.Text = $(if ($script:Dark) { '☀' } else { '☾' })
-$tip.SetToolTip($themeBtn, $(if ($script:Dark) { 'Chuyển sang giao diện sáng' } else { 'Chuyển sang giao diện tối' }))
-$nav.Controls.AddRange(@($tagline, $themeBtn))
-# replaces the tagline when a newer release exists (update.ps1)
-$updLink = Put (New-Link '' $Fnt.s $Pal.gold) ($W - 412) 13 350 18; $updLink.TextAlign = 'TopRight'; $updLink.Visible = $false
-$updLink.add_LinkClicked({ if ($script:Stale) { if (-not $script:Busy) { Restart-Self } } elseif ($script:NewRelease -and -not $script:Busy) { Show-Update $script:NewRelease } })
-$nav.Controls.Add($updLink)
-$themeBtn.add_Click({
-  Set-Setting 'Theme' $(if ($script:Dark) { 'light' } else { 'dark' })
-  Restart-Self
-})
 function Restart-Self {
   if ($script:WindowMutex) { $script:WindowMutex.Dispose(); $script:WindowMutex = $null }   # else the new start would hand over to this closing window
   Start-Process (Join-Path $PSHOME 'powershell.exe') -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File `"$(Join-Path $PSScriptRoot 'SteveCADConnect.ps1')`"" -WindowStyle Hidden
@@ -204,7 +182,7 @@ function Restart-Self {
 $script:Stale = $false
 function Test-Stale {
   if (-not $script:Stale -and (Get-BuildStamp) -ne $script:BuildStamp) {
-    $script:Stale = $true; $tagline.Visible = $false
+    $script:Stale = $true
     $updLink.Text = '⟳  Đã cài bản khác - bấm để mở lại cửa sổ này'; $updLink.Visible = $true; $updLink.BringToFront()
   }
   return $script:Stale
@@ -212,32 +190,23 @@ function Test-Stale {
 
 $pages = @{}
 foreach ($pk in 'home', 'conn', 'tools') {   # not $k: PowerShell names ignore case, $k would overwrite the DPI scale $K
-  $p = Put (New-Object Windows.Forms.Panel) 0 44 $W $HPage; $p.BackColor = $Pal.page; $p.Visible = $false
+  $p = Put (New-Object Windows.Forms.Panel) 0 0 $PageSize[$pk][0] $PageSize[$pk][1]; $p.BackColor = $Pal.page; $p.Visible = ($pk -eq 'home')
   $form.Controls.Add($p); $pages[$pk] = $p
 }
 $pgHome = $pages.home; $pgConn = $pages.conn; $pgTools = $pages.tools
+$script:Page = 'home'; $script:Built = @{ home = $true }
 function Show-Page($which) {
+  if (-not $script:Built[$which]) { $script:Built[$which] = $true; if ($which -eq 'conn') { Initialize-Conn } else { Initialize-Tools } }
   foreach ($pk in $pages.Keys) { $pages[$pk].Visible = ($pk -eq $which) }
-  $act = $script:Tabs[$which]   # none for the advanced page
-  foreach ($t in $script:Tabs.Values) { $t.ForeColor = $(if ($t -eq $act) { $Pal.accent } else { $Pal.muted }) }
-  $ink.Visible = [bool]$act
-  if ($act) { $ink.SetBounds($act.Left + (S 14), (S 40), $act.Width - (S 28), (S 3)); $ink.BringToFront() }
+  $size = New-Object Drawing.Size (S $PageSize[$which][0]), (S $PageSize[$which][1])
+  if ($form.ClientSize -ne $size -and $form.WindowState -eq 'Normal') {   # grow around the centre, inside the screen
+    $cx = $form.Left + $form.Width / 2; $form.ClientSize = $size
+    $wa = [Windows.Forms.Screen]::FromControl($form).WorkingArea
+    $form.Left = [int][Math]::Max($wa.Left, [Math]::Min($wa.Right - $form.Width, $cx - $form.Width / 2)); $form.Top = [int][Math]::Max($wa.Top, [Math]::Min($wa.Bottom - $form.Height, $form.Top))
+  }
   $script:Page = $which
+  if ($which -eq 'home') { $form.AcceptButton = $bMain; [void]$bMain.Focus() } else { $form.AcceptButton = $null }
 }
-
-# footer
-$foot = Put (New-Object Windows.Forms.Panel) 0 (44 + $HPage) $W 32; $foot.BackColor = $Pal.surface
-$footLine = Put (New-Object Windows.Forms.Panel) 0 0 $W 1; $footLine.BackColor = $Pal.line
-$fl1 = Put (New-Link 'Thư mục làm việc AI' $Fnt.s $Pal.accent) 16 8 124 18
-$fl1.add_LinkClicked({ New-Item -ItemType Directory -Force $script:Workspace | Out-Null; Start-Process explorer.exe $script:Workspace })
-$fl2 = Put (New-Link '✎  Đề xuất tính năng' $Fnt.s $Pal.accent) 142 8 124 18
-$fl2.add_LinkClicked({ Show-Feature })
-$adv = Put (New-Link '⚙  Tùy chọn nâng cao' $Fnt.s $Pal.accent) 268 8 134 18
-$fl3 = Put (New-Label "Hỗ trợ: $($script:Contact)" $Fnt.s $Pal.muted) ($W - 226) 8 210 18; $fl3.TextAlign = 'TopRight'
-# a small, quiet "buy me a coffee" in the footer; the QR only shows when someone clicks it
-$coffee = Put (New-Link '☕  Mời Steve ly cà phê' $Fnt.s $Pal.muted) 404 8 130 18
-$coffee.add_LinkClicked({ Show-Coffee })
-$foot.Controls.AddRange(@($footLine, $fl1, $fl2, $adv, $coffee, $fl3)); $form.Controls.Add($foot)
 
 function New-SmallDialog([string]$title, [int]$w, [int]$h) {
   $d = New-Object Windows.Forms.Form; $d.Text = $title; $d.AutoScaleMode = 'None'
@@ -264,6 +233,32 @@ function Show-Coffee {
   [void]$d.ShowDialog($form)
   if ($pb.Image) { $pb.Image.Dispose() }
 }
+# the terms of use. Default: accept once ($true = accepted). -Read: from the menu, only to read
+function Show-Terms([switch]$Read) {
+  $d = New-SmallDialog 'Điều khoản sử dụng' 580 $(if ($Read) { 486 } else { 540 })
+  $t1 = Put (New-Label $(if ($Read) { "Bản $(Get-EulaVersion)$(if (Test-Eula) { ", đã đồng ý $(([string](Get-Setting 'EulaAt' '') -split 'T')[0])" })" } else { 'Đọc và đồng ý một lần, sau đó Steve AI Connect không hỏi lại từng bước.' }) $Fnt.n $Pal.muted) 24 16 532 22
+  $edge = Put (New-Object Windows.Forms.Panel) 24 46 532 374; $edge.BackColor = $Pal.line
+  $in = New-Object Windows.Forms.Panel; $in.SetBounds(1, 1, $edge.Width - 2, $edge.Height - 2); $in.BackColor = $Pal.surface; $edge.Controls.Add($in)
+  $tb = New-Object Windows.Forms.TextBox; $tb.Multiline = $true; $tb.ReadOnly = $true; $tb.ScrollBars = 'Vertical'; $tb.BorderStyle = 'None'; $tb.BackColor = $Pal.surface; $tb.ForeColor = $Pal.text; $tb.Font = $Fnt.n
+  $tb.SetBounds((S 12), (S 10), ($in.Width - (S 14)), ($in.Height - (S 20))); $tb.Text = (Get-EulaText) -replace '\r?\n', "`r`n"; $tb.AccessibleName = 'Điều khoản sử dụng'; $in.Controls.Add($tb)
+  $d.Controls.AddRange(@($t1, $edge)); $d.add_Shown({ [SteveCad.Win]::ScrollTo($tb, 'TÓM TẮT') }); $ck = $null; $cr = $null; $ok = $null
+  if ($Read) { $no = Put (New-Button 'Đóng') 456 436 100 36 }
+  else {
+    $mk = { param($t, $y) $c = New-Object Windows.Forms.CheckBox; $c.Text = $t; $c.Font = $Fnt.n; $c.ForeColor = $Pal.text; $c.BackColor = [Drawing.Color]::Transparent; $c.UseMnemonic = $false; Put $c 25 $y 380 24 }
+    $ck = & $mk 'Tôi đã đọc và đồng ý với điều khoản sử dụng' 432
+    if ($null -eq (Get-Setting 'SendErrors' $null)) { $cr = & $mk 'Gửi báo lỗi ẩn danh để sửa lỗi nhanh hơn (không bắt buộc)' 460; $cr.Width = S 531; $d.Controls.Add($cr) }
+    $ok = Put (New-Button 'Đồng ý' 'primary') 336 492 110 36; $ok.Enabled = $false; $ok.DialogResult = 'OK'
+    $ck.add_CheckedChanged({ $ok.Enabled = $ck.Checked; if ($ck.Checked) { Set-ButtonLook $ok 'primary' } })
+    $no = Put (New-Button 'Thoát') 456 492 100 36
+    $d.Controls.AddRange(@($ck, $ok)); $d.AcceptButton = $ok
+  }
+  $no.DialogResult = 'Cancel'; $d.Controls.Add($no); $d.CancelButton = $no; $d.add_Shown({ [void]$(if ($ck) { $ck } else { $no }).Focus() })
+  $script:TermsUi = @{ d = $d; ck = $ck; report = $cr; go = $ok; no = $no; text = $tb }   # tests
+  if ($env:STEVECAD_DRYRUN -and $env:STEVECAD_TERMSTEST -eq 'decline') { $d.add_Shown({ $no.PerformClick() }) }   # tests
+  $r = $d.ShowDialog($form) -eq 'OK' -and $ck -and $ck.Checked
+  if ($r) { Set-Eula; if ($cr) { Set-Setting 'SendErrors' ([bool]$cr.Checked) } }
+  return [bool]$r
+}
 # credit text people paste when they reuse or share the tool (Apache 2.0 asks them to keep the NOTICE)
 function Get-CreditText { "Dựa trên Steve AI Connect $($script:Version) của Steve Tran - $($script:RepoUrl) (giấy phép Apache 2.0)." }
 function Show-About {
@@ -271,8 +266,6 @@ function Show-About {
   $logo2 = Put (New-Object Windows.Forms.PictureBox) 20 18 44 44; $logo2.SizeMode = 'Zoom'; try { $logo2.Image = (New-AppIcon).ToBitmap() } catch {}
   $a1 = Put (New-Label "$($script:AppName) $($script:Version)" $Fnt.h2 $Pal.text) 76 16 380 24
   $a2 = Put (New-Label "Tác giả: Steve Tran  ·  $($script:Phone)" $Fnt.n $Pal.muted) 76 42 380 20
-  $acc = Get-Setting 'Account'
-  $a5 = Put (New-Label $(if ($acc -and $acc.email) { "Đã đăng ký: $($acc.email)" } else { '' }) $Fnt.s $Pal.muted) 20 280 330 18
   $a3 = Put (New-Link $script:RepoUrl $Fnt.n $Pal.accent) 76 64 380 20; $a3.add_LinkClicked({ Start-Process $script:RepoUrl })
   $a4 = Put (New-Label 'Miễn phí, mã nguồn mở theo giấy phép Apache 2.0. Bạn được dùng, sửa và chia sẻ lại, với điều kiện ghi nguồn tác giả. Khi chia sẻ hoặc dùng lại, vui lòng dán dòng sau:' $Fnt.n $Pal.text) 20 98 440 60
   $tb = Put (New-Object Windows.Forms.TextBox) 20 162 440 50; $tb.Multiline = $true; $tb.ReadOnly = $true; $tb.Text = Get-CreditText
@@ -281,418 +274,495 @@ function Show-About {
   $msg = Put (New-Label '' $Fnt.s $Pal.green) 250 236 210 20
   $cp.add_Click({ [Windows.Forms.Clipboard]::SetText((Get-CreditText)); $msg.Text = '✓ Đã chép, dán (Ctrl+V) vào bài viết.' })
   $ok = Put (New-Button 'Đóng') 360 272 100 34; $ok.DialogResult = 'OK'
-  $d.Controls.AddRange(@($logo2, $a1, $a2, $a3, $a4, $a5, $tb, $cp, $msg, $ok)); $d.AcceptButton = $ok; $d.CancelButton = $ok
+  $d.Controls.AddRange(@($logo2, $a1, $a2, $a3, $a4, $tb, $cp, $msg, $ok)); $d.AcceptButton = $ok; $d.CancelButton = $ok
   [void]$d.ShowDialog($form)
 }
 
-# advanced options: footer menu, away from the main flow; "Gỡ cài đặt" is the last item
-$menu = New-Object Windows.Forms.ContextMenuStrip; $menu.Font = $Fnt.n; $menu.ShowCheckMargin = $true
-$menu.BackColor = $Pal.surface; $menu.ForeColor = $Pal.text
-$mi26 = New-Object Windows.Forms.ToolStripMenuItem 'ADSCivil 2026: tự nạp trợ lý ADSAI khi khởi động'; $mi26.CheckOnClick = $true
-$miScript = New-Object Windows.Forms.ToolStripMenuItem 'Cho AI chạy script Python trong ZWCAD/AutoCAD (nâng cao)'; $miScript.CheckOnClick = $true
-$bUninstall = New-Object Windows.Forms.ToolStripMenuItem 'Gỡ cài đặt Steve AI Connect…'
-$miConn = New-Object Windows.Forms.ToolStripMenuItem 'Kết nối từng mục, kiểm tra, ngắt kết nối, nhật ký…'
-$miConn.ForeColor = $Pal.text; [void]$menu.Items.Add($miConn); [void]$menu.Items.Add((New-Object Windows.Forms.ToolStripSeparator))
-$miConn.add_Click({ $menu.Close(); Show-Page 'conn' })
-foreach ($m in $mi26, $miScript) { $m.ForeColor = $Pal.text; [void]$menu.Items.Add($m) }
-$miTrust = New-Object Windows.Forms.ToolStripMenuItem 'AutoCAD / Civil 3D: thêm Steve AI vào Trusted Locations'; $miTrust.CheckOnClick = $true; $miTrust.ForeColor = $Pal.text
-$miTrust.Checked = [bool](Get-Setting 'TrustAcad' $true); [void]$menu.Items.Add($miTrust)
-$miTrust.add_Click({ Set-Trust ([bool]$miTrust.Checked) })
+# =====================================================================
+# home: programs, assistants, one button
+# =====================================================================
+$script:AiShort = @{ claude = 'Claude'; claudecode = 'Claude Code'; codex = 'ChatGPT'; antigravity = 'Antigravity' }
+$script:AiNeed = @{ codex = 'tài khoản ChatGPT trả phí (Plus/Pro)'; antigravity = 'tài khoản Google trả phí (Google AI Plus trở lên)'; claudecode = 'tài khoản Claude trả phí' }
+$updLink = Put (New-Link '' $Fnt.s $Pal.accent) 32 17 440 18; $updLink.Visible = $false   # newer release / another build
+$updLink.add_LinkClicked({ if ($script:Stale) { if (-not $script:Busy) { Restart-Self } } elseif ($script:NewRelease -and -not $script:Busy) { Show-Update $script:NewRelease } })
+$bMenu = Put (New-Object Windows.Forms.Button) 500 10 40 32
+$bMenu.FlatStyle = 'Flat'; $bMenu.FlatAppearance.BorderSize = 0; $bMenu.Cursor = 'Hand'; $bMenu.BackColor = $Pal.page; $bMenu.ForeColor = $Pal.muted
+$bMenu.FlatAppearance.MouseOverBackColor = $Pal.hover; $bMenu.FlatAppearance.MouseDownBackColor = $Pal.hover; $bMenu.Text = '•••'; $bMenu.Font = $Fnt.n; $bMenu.AccessibleName = 'Menu'
+$tip.SetToolTip($bMenu, 'Công cụ, tùy chọn, hỗ trợ')
+$bMenu.add_Click({ Show-Menu })
+$pgHome.Controls.AddRange(@($updLink))
+$cap1 = Put (New-Label 'Phần mềm' $Fnt.b $Pal.text) 32 50 300 22
+$cap2 = Put (New-Label 'Trợ lý AI' $Fnt.b $Pal.text) 32 192 200 22
+$otherLink = Put (New-Link 'Thêm trợ lý khác' $Fnt.s $Pal.muted) 328 194 200 18; $otherLink.TextAlign = 'TopRight'; $otherLink.Visible = $false
+$otherLink.add_LinkClicked({ $script:ShowOther = $true; Set-ChipLayout; Update-Home })
+$pgHome.Controls.AddRange(@($cap1, $cap2, $otherLink))
+# chosen before (Setup.exe or this window): no second round of choosing, only the logo and the button
+$sumLogo = Put (New-Object Windows.Forms.PictureBox) 232 184 96 96; $sumLogo.SizeMode = 'Zoom'; $sumLogo.Visible = $false
+try { $sumLogo.Image = [Drawing.Image]::FromStream((New-Object IO.MemoryStream (, [IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'logos\steve.png'))))) } catch {}
+$pgHome.Controls.Add($sumLogo); $script:Choose = $false
+$chipCad = @{}; $chipAi = @{}; $script:Filling = $false; $script:ShowOther = $false; $script:Touched = $false
+foreach ($c in $script:CadListAll) { $h = New-Object SteveCad.Chip; $h.Key = $c; $h.Text = $script:CadLabel[$c]; $h.Visible = $false; $chipCad[$c] = $h; $pgHome.Controls.Add($h) }
+foreach ($c in $script:ClientList) { $h = New-Object SteveCad.Chip; $h.Key = $c; $h.Text = $script:AiShort[$c]; $h.Visible = $false; $chipAi[$c] = $h; $pgHome.Controls.Add($h) }
+$bMain = Put (New-Object SteveCad.MainButton) 32 344 496 54; $bMain.Text = 'Kết nối'
+$bar = Put (New-Object SteveCad.ThinBar) 32 412 496 3
+$status = Put (New-Label '' $Fnt.n $Pal.muted) 32 426 496 40; $status.TextAlign = 'TopCenter'
+$moreLink = Put (New-Link '' $Fnt.s $Pal.accent) 130 472 300 20; $moreLink.TextAlign = 'TopCenter'; $moreLink.Visible = $false
+$pgHome.Controls.AddRange(@($bMain, $bar, $status, $moreLink, $bMenu))
+$form.AcceptButton = $bMain; $form.ActiveControl = $bMain
+
+# ---------- state ----------
+# View: what is on this PC: @{ cad.<key>.ok/info; ai.<key>.ok/hint; conn.<assistant> = @(cads); server; dir2026; ads26; on26 }
+$script:View = $null; $script:Ready = $false; $script:Phase = ''; $script:Busy = $false; $script:Failed = ''; $script:Queued = $false; $script:AiPick = ''
+$script:LogLines = New-Object Collections.ArrayList
+
+# the last detection, so the next start shows the logos and the state at once (it is checked again right after)
+function Get-CachedView {
+  if ($env:STEVECAD_FRESH) { return $null }
+  try { $t = [IO.File]::ReadAllText((Join-Path $script:CacheDir 'view.json')) | ConvertFrom-Json; if ($t.cad.zwcad -and $t.ai.codex) { return $t } } catch {}
+  return $null
+}
+function Save-CachedView($v) { if (-not $env:STEVECAD_FRESH) { try { New-Item -ItemType Directory -Force $script:CacheDir | Out-Null; Write-Json (Join-Path $script:CacheDir 'view.json') $v } catch {} } }
+function Get-LogoFile([string]$key) { return (Join-Path $script:CacheDir "logo-$key-$(S 34)-$($script:Theme).png") }
+function Set-ChipLogo($chip) {
+  $f = Get-LogoFile $chip.Key
+  try {
+    if ([IO.File]::Exists($f)) { $bytes = [IO.File]::ReadAllBytes($f) }
+    elseif (Test-Path (Join-Path $PSScriptRoot "logos\$($chip.Key).png")) { $bytes = [IO.File]::ReadAllBytes((Join-Path $PSScriptRoot "logos\$($chip.Key).png")) }
+    else { $b = $Badge[$chip.Key]; $bytes = New-MenuIcon $b[0] $b[1] $b[2] (S 34) }   # no logo found: letters on a coloured square
+    $chip.Logo = [Drawing.Image]::FromStream((New-Object IO.MemoryStream (, [byte[]]$bytes)))
+  } catch {}
+}
+
+function Test-Linked([string]$cad, [string]$cl) { return @($script:View.conn.$cl) -contains $cad }
+# no assistant that works inside the CAD (Claude Desktop alone cannot): one has to be installed
+function Test-NoLaunchAi($v) { return -not @($script:LaunchClients | Where-Object { $v.ai.$_.ok }).Count }
+# What is switched on when the window opens: @{ cads; clis }. The saved choice wins; else every CAD found and every assistant found.
+function Get-DefaultPick($v) {
+  $chosen = @(Get-Setting 'CadChosen' @()); $ai0 = @(Get-Setting 'AiChosen' @())
+  $ok = @($script:CadListAll | Where-Object { $v.cad.$_.ok })
+  $cads = @($ok | Where-Object { $_ -in $chosen })
+  if (-not $cads) { $cads = $ok }
+  $found = @($script:ClientList | Where-Object { $v.ai.$_.ok }); $clis = @($found | Where-Object { $_ -in $ai0 })
+  if (-not $clis) { $clis = $found }
+  if (Test-NoLaunchAi $v) { $d = [string](Get-Setting 'DefaultAI' ''); $clis = @($clis) + $(if ($d -in $script:LaunchClients) { $d } else { 'codex' }) }
+  return @{ cads = $cads; clis = $clis }
+}
+# a program chosen earlier is still on this PC: the choice stands until menu ••• > "Đổi phần mềm, trợ lý"
+function Test-Compact {
+  if ($script:Choose -or -not $script:View) { return $false }
+  return [bool]@(@(Get-Setting 'CadChosen' @()) | Where-Object { $_ -in $script:CadListAll -and $script:View.cad.$_.ok }).Count
+}
+function Show-Choose {
+  if ($script:Busy -or $script:Phase -eq 'work') { return }
+  if ($script:Page -ne 'home') { Show-Page 'home' }
+  $script:Choose = $true; Set-ChipLayout
+  foreach ($h in @($chipCad.Values) + @($chipAi.Values)) { if ($h.Visible) { Set-ChipLogo $h } }
+  Update-Home
+}
+# visible chips side by side; programs that are not installed are left out, other assistants wait behind the link
+function Set-ChipLayout {
+  $v = $script:View; if (-not $v) { return }
+  $compact = Test-Compact
+  $sumLogo.Visible = $compact
+  foreach ($h in $cap1, $cap2) { $h.Visible = -not $compact }
+  if ($compact) { foreach ($h in @($chipCad.Values) + @($chipAi.Values) + $otherLink) { $h.Visible = $false }; return }
+  $none = Test-NoLaunchAi $v; $hidden = 0
+  $x = 32; foreach ($c in $script:CadListAll) { $h = $chipCad[$c]; $h.Visible = [bool]$v.cad.$c.ok; if ($v.cad.$c.ok) { [void](Put $h $x 78 92 92); $x += 101 } }
+  $x = 32; foreach ($c in $script:ClientList) {
+    $h = $chipAi[$c]; $can = $c -in $script:LaunchClients
+    $show = [bool]$v.ai.$c.ok -or ($can -and ($none -or $script:ShowOther -or $h.Checked))
+    if (-not $show -and $can) { $hidden++ }
+    $h.Visible = $show; if ($show) { [void](Put $h $x 220 92 92); $x += 101 }
+  }
+  $otherLink.Visible = $hidden -gt 0
+}
+# show one detection result
+function Set-View($v) {
+  if ($env:STEVECAD_FRESH) { foreach ($k2 in @($v.conn.Keys)) { $v.conn[$k2] = @() } }   # screenshots / tests: look like a new PC
+  if ($env:STEVECAD_FRESH -eq 'noai') { foreach ($k2 in $script:LaunchClients) { $v.ai.$k2.ok = $false } }   # tests: no assistant
+  $script:View = $v; $script:Filling = $true
+  try {
+    if (-not $script:Touched) {
+      $d = Get-DefaultPick $v
+      foreach ($c in $script:CadListAll) { $chipCad[$c].Checked = $c -in $d.cads }
+      foreach ($c in $script:ClientList) { $chipAi[$c].Checked = $c -in $d.clis }
+    } else { foreach ($c in $script:CadListAll) { if (-not $v.cad.$c.ok) { $chipCad[$c].Checked = $false } } }
+  } finally { $script:Filling = $false }
+  Set-ChipLayout
+  foreach ($h in @($chipCad.Values) + @($chipAi.Values)) { if ($h.Visible) { Set-ChipLogo $h } }
+  Update-Home; Update-Options
+  if ($script:Built.conn) { Update-Conn }
+}
+function Get-Pick {
+  $v = $script:View
+  $cads = @($script:CadListAll | Where-Object { $chipCad[$_].Checked -and $v.cad.$_.ok }); $clis = @($script:ClientList | Where-Object { $chipAi[$_].Checked })
+  $miss = @(foreach ($cl in $clis) { foreach ($c in $cads) { if (-not (Test-Linked $c $cl)) { @{ cad = $c; cl = $cl } } } })
+  $noSrv = -not $v.server -and [bool]@($cads | Where-Object { $_ -ne 'adscivil' }).Count
+  $todoC = $cads; $todoA = $clis   # only what is missing; everything again when the server itself is missing
+  if (-not $noSrv) { $todoC = @($cads | Where-Object { $_ -in @($miss | ForEach-Object { $_.cad }) }); $todoA = @($clis | Where-Object { $_ -in @($miss | ForEach-Object { $_.cl }) }) }
+  $run = @($clis | Where-Object { $_ -in $script:LaunchClients })
+  # an assistant that is gone from this PC can still have its connection in a config file: it has to be installed again
+  $inst = @($run | Where-Object { -not $v.ai.$_.ok })
+  if ($inst) { if (-not $todoC) { $todoC = $cads }; $todoA = @($clis | Where-Object { $_ -in $todoA -or $_ -in $inst }) }
+  $main = $script:AiPick; if (-not $main) { $main = [string](Get-Setting 'DefaultAI' '') }
+  if ($main -notin $run) { $main = $(if ($run) { $run[0] } else { '' }) }
+  return @{ cads = $cads; clis = $clis; install = $inst; noServer = $noSrv; done = [bool]($cads -and $clis -and -not $miss.Count -and -not $noSrv -and -not $inst)
+            todoCads = $todoC; todoClis = $todoA; run = $run; main = $main }
+}
+
+# phases: find (first look at the PC) | ready | work | open | fail | none (nothing selected)
+$script:BtnText = @{ find = 'Kết nối'; ready = 'Kết nối'; work = 'Đang kết nối…'; open = 'Mở trợ lý'; fail = 'Thử lại'; none = 'Kết nối' }
+function Set-Phase([string]$phase, [string]$text, $color = $null, [string]$more = '') {
+  $was = $script:Phase; $script:Phase = $phase
+  $bMain.Text = $script:BtnText[$phase]; $bMain.Enabled = $phase -notin 'work', 'none'
+  $bar.Running = $phase -in 'work', 'find'
+  foreach ($h in @($chipCad.Values) + @($chipAi.Values)) { $h.Enabled = $phase -ne 'work' }
+  $bMenu.Visible = $phase -ne 'work'; if ($phase -eq 'work') { $otherLink.Visible = $false } elseif ($was -eq 'work') { Set-ChipLayout }
+  Set-Status $text $color $more
+  if ($was -eq 'work' -and $phase -ne 'work' -and $script:Page -eq 'home' -and $form.Visible) { [void]$bMain.Focus() }
+}
+# the only place with text about the state; the link sits right under it
+function Set-Status([string]$text, $color = $null, [string]$more = '') {
+  $status.Text = $text; $status.ForeColor = $(if ($color) { $color } else { $Pal.muted })
+  $hpx = [Windows.Forms.TextRenderer]::MeasureText($(if ($text) { $text } else { ' ' }), $status.Font, (New-Object Drawing.Size $status.Width, 0), [Windows.Forms.TextFormatFlags]'WordBreak, NoPrefix').Height
+  $status.Height = $hpx + 2; $moreLink.Top = $status.Bottom + (S 6)
+  $moreLink.Text = $more; $moreLink.Visible = [bool]$more
+}
+function Update-Home {
+  if (-not $script:View -or $script:Busy -or $script:Phase -eq 'work') { return }
+  $p = Get-Pick; $v = $script:View
+  foreach ($c in $script:CadListAll) {
+    $h = $chipCad[$c]; $u = @($script:ClientList | Where-Object { Test-Linked $c $_ } | ForEach-Object { $script:ClientLabel[$_] }); $h.Linked = $u.Count -gt 0
+    $tip.SetToolTip($h, "$($v.cad.$c.info)`n" + $(if ($u) { "Đã nối: $($u -join ', '). Muốn ngắt: menu ••• > Kết nối nâng cao." } else { 'Chưa kết nối' }))
+  }
+  foreach ($c in $script:ClientList) {
+    $h = $chipAi[$c]; $n = @($v.conn.$c | Where-Object { $_ }); $h.Linked = $n.Count -gt 0
+    $tip.SetToolTip($h, "$($script:ClientLabel[$c])`n" + $(if ($n) { "Đã nối: $(($n | ForEach-Object { $script:CadLabel[$_] }) -join ', ')" } elseif ($v.ai.$c.ok) { 'Chưa kết nối' } else { "Chưa cài. Bấm Kết nối sẽ tự cài; cần $($script:AiNeed[$c])." }))
+  }
+  if ($script:Failed) { Set-Phase 'fail' $script:Failed $Pal.red 'Xem chi tiết'; return }
+  if (-not $p.cads) { Set-Phase 'none' $(if (@($script:CadListAll | Where-Object { $v.cad.$_.ok }).Count) { 'Chọn ít nhất một phần mềm.' } else { 'Máy chưa có ZWCAD, AutoCAD, ADSCivil hoặc Revit.' }); return }
+  if (-not $p.clis) { Set-Phase 'none' 'Chọn ít nhất một trợ lý AI.'; return }
+  if ($p.done) {
+    $more = $(if (@($p.run).Count -gt 1) { "Mở bằng $($script:ClientLabel[$p.main])  ▾" } else { '' })
+    Set-Phase 'open' (Get-ReadyText $p) $null $more; return
+  }
+  $t = if ($p.install) { "Sẽ tự cài $(($p.install | ForEach-Object { $script:ClientLabel[$_] }) -join ', '). Cần $(($p.install | ForEach-Object { $script:AiNeed[$_] }) -join '; ')." }
+       elseif (-not $v.server) { 'Tự cài, nối, kiểm tra rồi mở trợ lý. Lần đầu khoảng 1-3 phút.' } else { 'Tự nối, kiểm tra rồi mở trợ lý.' }
+  Set-Phase $(if ($script:Ready) { 'ready' } else { 'find' }) $t
+}
+function Get-ReadyText($p) {
+  if (-not $p.run) { return 'Đã kết nối. Dùng ngay trong ứng dụng Claude (đang mở thì thoát hẳn rồi mở lại).' }
+  $cad = @($p.cads)
+  if (-not $cad) { return 'Đã kết nối.' }
+  # ADSCivil runs inside ZWCAD.exe: the process is enough here (reading its modules takes 0.1 s, this runs every 3 s)
+  $up = @($cad | Where-Object { @(Get-CadProcess $_).Count } | ForEach-Object { if ($_ -eq 'adscivil') { 'ZWCAD' } else { $script:CadLabel[$_] } } | Select-Object -Unique)
+  if ($up) { return "Đã kết nối. $($up -join ', ') đang mở." }
+  return "Đã kết nối. Nhớ mở bản vẽ trong $($script:CadLabel[$cad[0]]) trước khi ra lệnh."
+}
+$onChip = {
+  if ($script:Filling) { return }
+  $script:Touched = $true; $script:Failed = ''
+  # nothing installed yet: one assistant is enough, so picking another one replaces the first
+  if ($this.Checked -and $this.Key -in $script:LaunchClients -and (Test-NoLaunchAi $script:View)) {
+    $script:Filling = $true; foreach ($c in $script:LaunchClients) { if ($c -ne $this.Key) { $chipAi[$c].Checked = $false } }; $script:Filling = $false
+  }
+  Update-Home
+}
+foreach ($h in @($chipCad.Values) + @($chipAi.Values)) { $h.add_CheckedChanged($onChip) }
+
+# ---------- the button ----------
+$bMain.add_Click({ Invoke-Main })
+function Invoke-Main {
+  if ($script:Busy) { return }
+  if ($script:Phase -eq 'open') { if ($script:Touched) { Save-Pick (Get-Pick) }; Open-SteveAI; return }
+  if ($script:Failed -and -not $script:Ready -and -not $script:Working) {   # the first look at the PC failed: look again, then go on
+    $script:Failed = ''; Set-Phase 'work' 'Đang tìm phần mềm trên máy…'
+    try { Update-View } catch { Write-Log "Lỗi đọc trạng thái: $($_.Exception.Message)" 'error' }
+    if ($script:Closed) { return }
+    $script:Phase = ''
+    if (-not $script:Ready) { $script:Failed = 'Chưa đọc được phần mềm trên máy.'; Set-Phase 'fail' $script:Failed $Pal.red 'Xem chi tiết'; return }
+    Set-ChipLayout; Update-Home; if ($script:Phase -eq 'ready') { Start-Connect }
+    return
+  }
+  if (-not $script:Ready -or $script:Working) {   # still looking at the PC: the click is remembered, no second click needed
+    $script:Queued = $true; Set-Phase 'work' 'Đang tìm phần mềm trên máy…'; $goTimer.Start(); return
+  }
+  Start-Connect
+}
+$goTimer = New-Object Windows.Forms.Timer; $goTimer.Interval = 60
+$goTimer.add_Tick({
+  if (-not $script:Queued) { $goTimer.Stop(); return }
+  if (-not $script:Ready -or $script:Working) { return }
+  $goTimer.Stop(); $script:Queued = $false; $script:Phase = ''; Update-Home
+  if ($script:Phase -in 'ready', 'fail') { Start-Connect } elseif ($script:Phase -eq 'open') { Open-SteveAI }
+})
+function Save-Pick($p) {
+  if (-not $env:STEVECAD_DRYRUN -or $env:STEVECAD_TESTPICK) {
+    # remember the choice: only these get the CAD commands / ribbon (Repair-CadAddon); one chosen earlier but not on this PC now stays
+    Set-Setting 'CadChosen' @(@($p.cads) + @(@(Get-Setting 'CadChosen' @()) | Where-Object { $_ -and -not $script:View.cad.$_.ok }) | Select-Object -Unique)
+    Set-Setting 'AiChosen' @($p.clis)
+    if ($p.main) { Set-Setting 'DefaultAI' $p.main }
+  }
+}
+function Start-Connect {
+  $p = Get-Pick; if (-not $p.cads -or -not $p.clis) { return }
+  if ($p.done) { $p.todoCads = $p.cads; $p.todoClis = $p.clis }   # "Thử lại" after a failed test
+  $script:Touched = $true; $script:Failed = ''
+  Save-Pick $p
+  $a = @{ cads = @($p.todoCads); clis = @($p.todoClis); ads26 = [bool]($mi26.Checked -and $script:View.ads26 -and -not $script:View.on26) }
+  $script:LastJob = $a
+  Set-Phase 'work' 'Đang chuẩn bị…'
+  $r = Invoke-Busy {
+    Invoke-Worker {
+      $script:NoAsk = $true; $script:ConfirmSink = { param($q) $true }   # pressing the button is the consent, as in Setup.exe
+      $ok = [bool]@(Invoke-Connect $a.cads $a.clis $a.ads26 '')[-1]
+      $bad = @(); if ($ok) { $bad = @(Test-Servers $a.cads | Where-Object { -not $_.ok } | ForEach-Object { $_.cad }) }
+      $conn = Get-Connections
+      if ($env:STEVECAD_DRYRUN -and $ok) { foreach ($cl in $a.clis) { $conn[$cl] = @(@($conn[$cl]) + $a.cads | Select-Object -Unique) } }
+      @{ ok = $ok; bad = $bad; conn = $conn; server = ([bool]$env:STEVECAD_DRYRUN -or (Test-ServerInstalled)) }
+    } $a -Finish
+  }
+  if ($script:Closed) { return }
+  $v = $script:View
+  if ($r -and $r.conn) { $v.conn = $r.conn; $v.server = $r.server }
+  if ($r -and $r.ok) { foreach ($c in $a.clis) { $v.ai.$c.ok = $true }; if ($a.ads26) { $v.on26 = $true } }
+  if ($r -and $r.ok -and -not @($r.bad).Count) {
+    Save-CachedView $v; $script:Phase = ''; $script:Choose = $false; Set-ChipLayout; Update-Home
+    if ($script:Phase -eq 'open') { Open-SteveAI }
+    return
+  }
+  $script:Failed = $(if ($r -and @($r.bad).Count) { "Đã nối, nhưng máy chủ $(($r.bad | ForEach-Object { $script:CadLabel[$_] }) -join ', ') chưa trả lời khi kiểm tra." } else { Get-PlainError })
+  $script:Phase = ''; Update-Home
+}
+# one plain sentence for the last error; the full text is in the log ("Xem chi tiết")
+function Get-PlainError {
+  $e = @($script:LogLines | Where-Object { $_[1] -eq 'error' })
+  $t = $(if ($e) { ([string]$e[-1][0]).Trim() -replace '^(LỖI|Lỗi)\s*:\s*', '' } else { '' })
+  if ($t -match 'Internet|mạng|tải') { return 'Không tải được phần cần cài. Kiểm tra Internet rồi bấm Thử lại.' }
+  if (-not $t) { return 'Chưa kết nối được.' }
+  $t = ($t -split '(?<=\S)[.:] ')[0].TrimEnd('.'); if ($t.Length -gt 90) { $t = $t.Substring(0, 88).TrimEnd() + '…' }
+  return "Chưa kết nối được: $t."
+}
+$script:OpenedAt = [DateTime]::MinValue
+function Open-SteveAI([string]$skill = '') {
+  $p = Get-Pick; $cl = $p.main
+  if (([DateTime]::Now - $script:OpenedAt).TotalSeconds -lt 2) { return }   # a double click opens one window
+  if (-not $cl -and -not $skill) {
+    Write-Log 'Đang mở ứng dụng Claude...' 'ok'; $script:OpenedAt = [DateTime]::Now
+    if (-not $env:STEVECAD_DRYRUN) { try { Start-Process 'claude://' } catch { Set-Status 'Đã kết nối. Mở ứng dụng Claude từ menu Start để dùng.' } }
+    return
+  }
+  if (-not $cl) { Set-Status 'Chọn thêm Claude Code, ChatGPT hoặc Antigravity để chạy skill.' $Pal.warn; return }
+  if (-not $env:STEVECAD_DRYRUN) { Set-Setting 'DefaultAI' $cl }
+  $script:OpenedAt = [DateTime]::Now
+  Start-SteveAI $cl $skill
+  Write-Log "Đang mở Steve AI ($($script:ClientLabel[$cl])$(if ($skill) { ", skill $skill" }))..." 'ok'
+  Set-Status "Đang mở $($script:ClientLabel[$cl])…" $null $moreLink.Text   # the 3 s timer brings the normal text back
+}
+$pickMenu = New-Object Windows.Forms.ContextMenuStrip; $pickMenu.Font = $Fnt.n
+$moreLink.add_LinkClicked({
+  if ($script:Phase -eq 'fail') { Show-Page 'conn'; return }
+  $pickMenu.Renderer = New-Object SteveCad.MenuSkin; $pickMenu.Items.Clear(); $p = Get-Pick
+  foreach ($c in $p.run) {
+    $m = New-Object Windows.Forms.ToolStripMenuItem $script:ClientLabel[$c]; $m.ForeColor = $Pal.text; $m.Tag = $c; $m.Checked = ($c -eq $p.main)
+    $m.add_Click({ $script:AiPick = $this.Tag; if (-not $env:STEVECAD_DRYRUN) { Set-Setting 'DefaultAI' $this.Tag }; Update-Home }); [void]$pickMenu.Items.Add($m)
+  }
+  $pickMenu.Show($moreLink, (New-Object Drawing.Point 0, $moreLink.Height))
+})
+
+# =====================================================================
+# second PowerShell thread: finding programs, connecting, testing, repairing. Its log lines and questions come back here.
+# =====================================================================
+$script:WQ = [hashtable]::Synchronized(@{ log = [Collections.Queue]::Synchronized((New-Object Collections.Queue)); ask = ''; ans = $null })
+$script:Working = $false; $script:Closed = $false
+function Start-Worker {
+  if ($script:WRs) { return }
+  $rs = [Management.Automation.Runspaces.RunspaceFactory]::CreateRunspace([Management.Automation.Runspaces.InitialSessionState]::CreateDefault2())
+  $rs.ApartmentState = 'STA'; $rs.ThreadOptions = 'ReuseThread'; $rs.Name = 'SteveAIWorker'; $rs.OpenAsync(); $script:WRs = $rs
+}
+# Runs $code there and returns its last value; the window stays alive meanwhile. $a = its argument (a hashtable).
+# -Finish: goes on to the end when the window is closed in the middle (half an installation is worse than waiting)
+function Invoke-Worker([scriptblock]$code, [hashtable]$arg = @{}, [switch]$Finish) {
+  if ($script:Working) { throw 'Đang làm việc khác, thử lại sau ít giây.' }
+  $script:Working = $true
+  $ps = $null
+  try {
+    Start-Worker
+    while ($script:WRs.RunspaceStateInfo.State -in 'BeforeOpen', 'Opening') { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 5 }
+    $ps = [PowerShell]::Create(); $ps.Runspace = $script:WRs
+    [void]$ps.AddScript(@'
+param($a, $WQ, $AppDir, $Workspace)
+$ErrorActionPreference = 'Stop'
+try {
+  if (-not $script:Loaded) {
+    . "$AppDir\core.ps1"; . "$AppDir\account.ps1"; . "$AppDir\report.ps1"; $script:Loaded = $true
+    $script:LogSink = { param($m, $lvl) $WQ.log.Enqueue(@([string]$m, [string]$lvl)) }
+  }
+  $script:WQ = $WQ; $script:Workspace = $Workspace; $script:NoAsk = $false
+  $script:ConfirmSink = { param($q) $WQ.ans = $null; $WQ.ask = [string]$q; while ($null -eq $WQ.ans) { Start-Sleep -Milliseconds 50 }; [bool]$WQ.ans }
+  $script:Out = @(. {
+'@ + "`n" + $code.ToString() + "`n" + @'
+  })
+  if ($script:Out.Count) { , $script:Out[-1] }
+} catch { @{ __err = $_.Exception.Message; __at = [string]$_.ScriptStackTrace } }
+'@).AddArgument($arg).AddArgument($script:WQ).AddArgument($PSScriptRoot).AddArgument($script:Workspace)
+    $h = $ps.BeginInvoke()
+    while (-not $h.IsCompleted) {
+      Read-WorkerLog
+      if ($script:WQ.ask) { $q = $script:WQ.ask; $script:WQ.ask = ''; $script:WQ.ans = [bool](Confirm-User $q) }
+      [Windows.Forms.Application]::DoEvents()
+      if ($script:Closed -and -not $Finish) { [void]$ps.BeginStop($null, $null); $ps = $null; return $null }
+      Start-Sleep -Milliseconds 12
+    }
+    $out = @($ps.EndInvoke($h)); Read-WorkerLog
+    $r = $null; if ($out.Count) { $r = $out[-1]; if ($r -is [psobject] -and $r.BaseObject -is [hashtable]) { $r = $r.BaseObject } }
+    if ($r -is [hashtable] -and $r.ContainsKey('__err')) { Write-Log "Lỗi: $($r.__err)" 'error'; Add-ErrorLog 'window' $r.__err $r.__at; return $null }
+    return $r
+  } finally { if ($ps) { $ps.Dispose() }; $script:Working = $false }
+}
+function Read-WorkerLog { while ($script:WQ.log.Count) { $l = $script:WQ.log.Dequeue(); Write-Log $l[0] $l[1] } }
+
+function Update-View {   # look at the PC again
+  $px = S 34
+  $v = Invoke-Worker {
+    $cs = Get-CadStatus; $ks = Get-ClientStatus; $conn = Get-Connections; $ads = $cs.adscivil
+    $v = @{ cad = @{}; ai = @{}; conn = $conn; server = ([bool]$env:STEVECAD_DRYRUN -or (Test-ServerInstalled)); dir2026 = [string]$ads.dir2026
+            ads26 = [bool]($ads.dir2026 -and $ads.dir2027); on26 = [bool](Test-Ads2026Autoload $ads.dir2026) }
+    foreach ($c in $script:CadListAll) { $v.cad[$c] = @{ ok = [bool]$cs[$c].ok; info = [string]$cs[$c].info } }
+    foreach ($c in $script:ClientList) { $v.ai[$c] = @{ ok = [bool]$ks[$c].ok; hint = [string]$ks[$c].hint } }
+    # logos next to the state; -Refresh of the launchers finds a CAD installed while the window is open
+    $script:LauncherCache = @{}; $script:AiIconCache = @{}; $script:Dark = $a.theme -eq 'dark'
+    New-Item -ItemType Directory -Force $a.dir | Out-Null
+    foreach ($c in $script:CadListAll + $script:ClientList) {
+      try {
+        $src = $null
+        if ($v.cad[$c]) { if ($v.cad[$c].ok) { $src = Get-CadIconSource $c } } else { $script:IsGui = $true; try { $src = Get-AiIconSource $c } finally { $script:IsGui = $false } }
+        $f = Join-Path $a.dir "logo-$c-$($a.px)-$($a.theme).png"
+        $b = $(if ($src) { Get-IconBitmap $src $a.px }); if ($b) { $b.Save($f, [Drawing.Imaging.ImageFormat]::Png); $b.Dispose() }
+      } catch {}
+    }
+    $v
+  } @{ px = $px; theme = $script:Theme; dir = $script:CacheDir }
+  if (-not $v -or $script:Closed) { return }
+  $script:Ready = $true; Save-CachedView $v
+  $queued = $script:Queued; if ($queued) { $script:Phase = '' }
+  Set-View $v
+  if ($queued) { Set-Phase 'work' 'Đang chuẩn bị…' }   # goTimer goes on
+}
+
+# =====================================================================
+# log
+# =====================================================================
+function Add-LogText($m, $lvl) {
+  $col = @{ ok = $Pal.green; warn = $Pal.warn; error = $Pal.red; title = $Pal.accent; detail = $Pal.faint }[$lvl]
+  if (-not $col) { $col = $Pal.text }
+  $log.SelectionStart = $log.TextLength; $log.SelectionLength = 0; $log.SelectionColor = $col
+  $log.AppendText($m + "`n"); $log.ScrollToCaret()
+}
+# the log line -> one short sentence for the home page ('' = nothing new to say)
+function Get-PlainStep([string]$m) {
+  switch -Regex ($m.Trim()) {
+    '^\[(.+?)\] chuẩn bị'                                  { return "Đang chuẩn bị $($Matches[1])…" }
+    '^\[(.+?)\] kiểm tra'                                  { return "Đang kiểm tra $($Matches[1])…" }
+    '^\[Steve AI\]'                                         { return 'Đang thêm nút Steve AI vào CAD…' }
+    '^\[(.+?)\]$'                                           { return "Đang nối $($Matches[1])…" }
+    'Đang cài (.+?)( \(|\.\.\.)'                           { return "Đang cài $($Matches[1])…" }
+    'thư viện Python|môi trường Python|tải Python'       { return 'Đang cài thư viện, lần đầu mất 1-3 phút…' }
+  }
+  return ''
+}
+$script:LogSink = {
+  param($m, $lvl)
+  [void]$script:LogLines.Add(@($m, $lvl)); if ($script:LogLines.Count -gt 600) { $script:LogLines.RemoveRange(0, 100) }
+  if ($script:Built.conn) { Add-LogText $m $lvl }
+  if ($script:Phase -eq 'work') { $t = Get-PlainStep $m; if ($t) { Set-Status $t } }
+}
+$script:ConfirmSink = { param($q) [Windows.Forms.MessageBox]::Show($form, $q, $script:AppName, 'YesNo', 'Question') -eq 'Yes' }
+
+function Invoke-Busy([scriptblock]$job) {
+  $script:Busy = $true; Set-ConnButtons $false
+  $form.UseWaitCursor = $false
+  try { & $job } catch { Write-Log "LỖI: $($_.Exception.Message)" 'error'; Add-ErrorLog 'window' $_.Exception.Message $_.ScriptStackTrace }
+  finally { $script:Busy = $false; Set-ConnButtons $true }
+}
+
+# =====================================================================
+# menu •••: everything that is not needed to connect and start
+# =====================================================================
+$menu = New-Object Windows.Forms.ContextMenuStrip; $menu.Font = $Fnt.n
+function Show-Menu { $menu.Show($bMenu, (New-Object Drawing.Point $bMenu.Width, $bMenu.Height), [Windows.Forms.ToolStripDropDownDirection]::BelowLeft) }
+function New-MenuItem($parent, [string]$text, [scriptblock]$click, $color = $null) {
+  $m = New-Object Windows.Forms.ToolStripMenuItem $text.Replace('&', '&&'); $m.ForeColor = $(if ($color) { $color } else { $Pal.text })
+  if ($click) { $m.add_Click($click) }
+  [void]$parent.Add($m); return $m
+}
+function New-MenuTick($parent, [string]$text, [bool]$on, [scriptblock]$click) { $m = New-MenuItem $parent $text $null; $m.CheckOnClick = $true; $m.Checked = $on; if ($click) { $m.add_Click($click) }; return $m }
 function Set-Trust([bool]$on) {
   Set-Setting 'TrustAcad' $on; $miTrust.Checked = $on
   $done = Set-AcadTrust $on
   try { Write-CadLisp } catch {}   # the LISP keeps the list too (steveai-trust)
   if (-not $done) { [void][Windows.Forms.MessageBox]::Show($form, 'AutoCAD / Civil 3D đang mở. Đóng hết rồi mở lại Steve AI Connect để áp dụng.', $script:AppName, 'OK', 'Information') }
 }
-$miTerm = New-Object Windows.Forms.ToolStripMenuItem 'Mở Steve AI bằng cửa sổ terminal (kiểu cũ)'; $miTerm.CheckOnClick = $true; $miTerm.ForeColor = $Pal.text
-$miTerm.Checked = [bool](Get-Setting 'UseTerminal' $false); [void]$menu.Items.Add($miTerm)
-$miTerm.add_Click({ Set-Setting 'UseTerminal' ([bool]$miTerm.Checked) })
-[void]$menu.Items.Add((New-Object Windows.Forms.ToolStripSeparator))
-$miShare = New-Object Windows.Forms.ToolStripMenuItem 'Chia sẻ skill của tôi…'; $miShare.ForeColor = $Pal.text; [void]$menu.Items.Add($miShare)
-$miShare.add_Click({ $menu.Close(); Show-ShareSkill })
-$miUpd = New-Object Windows.Forms.ToolStripMenuItem 'Kiểm tra bản cập nhật…'; $miUpd.ForeColor = $Pal.text; [void]$menu.Items.Add($miUpd)
-$miUpd.add_Click({ $menu.Close(); if (-not $script:Busy) { Invoke-UpdateCheckNow } })
-$miAuto = New-Object Windows.Forms.ToolStripMenuItem 'Tự động cập nhật khi có bản mới'; $miAuto.CheckOnClick = $true; $miAuto.ForeColor = $Pal.text
-$miAuto.Checked = [bool](Get-Setting 'AutoUpdate' $false); [void]$menu.Items.Add($miAuto)
-$miAuto.add_Click({ Set-Setting 'AutoUpdate' ([bool]$miAuto.Checked) })
-$miNotice = New-Object Windows.Forms.ToolStripMenuItem 'Báo bản mới khi mở CAD'; $miNotice.CheckOnClick = $true; $miNotice.ForeColor = $Pal.text
-$miNotice.Checked = [bool](Get-Setting 'UpdateNotice' $true); [void]$menu.Items.Add($miNotice)
-$miNotice.add_Click({ Set-Setting 'UpdateNotice' ([bool]$miNotice.Checked) })
-$miAbout = New-Object Windows.Forms.ToolStripMenuItem 'Giới thiệu & ghi nguồn…'; $miAbout.ForeColor = $Pal.text; [void]$menu.Items.Add($miAbout)
-$miErr = New-Object Windows.Forms.ToolStripMenuItem 'Tự gửi báo lỗi ẩn danh cho Steve'; $miErr.CheckOnClick = $true; $miErr.ForeColor = $Pal.text
-$miErr.Checked = ((Get-Setting 'SendErrors' $false) -eq $true); [void]$menu.Items.Add($miErr)
-$miErr.add_Click({ Set-Setting 'SendErrors' ([bool]$miErr.Checked) })
+$script:Examples = 'Bản vẽ có những layer nào?', 'Tổng chiều dài layer TIM', 'Ghi kích thước đối tượng', 'Dựng cống 3D từ bản vẽ'
+function Initialize-Menu {   # after the first paint
+  $menu.Renderer = New-Object SteveCad.MenuSkin
+  $it = $menu.Items; $line = { [void]$it.Add((New-Object Windows.Forms.ToolStripSeparator)) }
+  [void](New-MenuItem $it 'Đổi phần mềm, trợ lý' { Show-Choose })
+  [void](New-MenuItem $it 'Công cụ & Skill' { Show-Page 'tools' })
+  $ex = New-MenuItem $it 'Câu lệnh mẫu (bấm để chép)' $null
+  foreach ($t in $script:Examples) { [void](New-MenuItem $ex.DropDownItems $t { [Windows.Forms.Clipboard]::SetText($this.Text); Set-Status "Đã chép “$($this.Text)”. Dán vào khung chat bằng Ctrl+V." $Pal.green $moreLink.Text; $script:HoldText = [DateTime]::Now.AddSeconds(6) }) }
+  [void](New-MenuItem $it 'Thư mục làm việc AI' { New-Item -ItemType Directory -Force $script:Workspace | Out-Null; Start-Process explorer.exe $script:Workspace })
+  $script:miConn = New-MenuItem $it 'Kết nối nâng cao: từng mục, kiểm tra, ngắt, nhật ký' { Show-Page 'conn' }
+  & $line
+  $script:miOpt = New-MenuItem $it 'Tùy chọn' $null; $o = $script:miOpt.DropDownItems
+  $script:mi26 = New-MenuTick $o 'ADSCivil 2026: tự nạp trợ lý ADSAI khi khởi động' $false
+  $script:miScript = New-MenuTick $o 'Cho AI chạy script Python trong ZWCAD/AutoCAD (nâng cao)' ([bool](Get-Setting 'AllowScript' $false)) { Set-Setting 'AllowScript' ([bool]$miScript.Checked) }
+  $script:miTrust = New-MenuTick $o 'AutoCAD / Civil 3D: thêm Steve AI vào Trusted Locations' ([bool](Get-Setting 'TrustAcad' $true)) { Set-Trust ([bool]$miTrust.Checked) }
+  $script:miTerm = New-MenuTick $o 'Mở Steve AI bằng cửa sổ terminal (kiểu cũ)' ([bool](Get-Setting 'UseTerminal' $false)) { Set-Setting 'UseTerminal' ([bool]$miTerm.Checked) }
+  $script:miAuto = New-MenuTick $o 'Tự động cập nhật khi có bản mới' ([bool](Get-Setting 'AutoUpdate' $false)) { Set-Setting 'AutoUpdate' ([bool]$miAuto.Checked) }
+  $script:miNotice = New-MenuTick $o 'Báo bản mới khi mở CAD' ([bool](Get-Setting 'UpdateNotice' $true)) { Set-Setting 'UpdateNotice' ([bool]$miNotice.Checked) }
+  $script:miAllow = New-MenuTick $o 'Trợ lý không hỏi khi đọc và vẽ (Claude Code)' ([bool](Get-Setting 'AllowTools' $true)) { Set-Setting 'AllowTools' ([bool]$miAllow.Checked); try { [void](Sync-ToolRules) } catch { Write-Log $_.Exception.Message 'warn' } }
+  $script:miErr = New-MenuTick $o 'Tự gửi báo lỗi ẩn danh cho Steve' ((Get-Setting 'SendErrors' $false) -eq $true) { Set-Setting 'SendErrors' ([bool]$miErr.Checked) }
+  [void](New-MenuItem $it $(if ($script:Dark) { 'Giao diện sáng' } else { 'Giao diện tối' }) { Set-Setting 'Theme' $(if ($script:Dark) { 'light' } else { 'dark' }); Restart-Self })
+  [void](New-MenuItem $it 'Kiểm tra bản cập nhật' { if (-not $script:Busy) { Invoke-UpdateCheckNow } })
+  & $line
+  [void](New-MenuItem $it 'Chia sẻ skill của tôi' { Show-ShareSkill })
+  [void](New-MenuItem $it 'Đề xuất tính năng' { Show-Feature })
+  [void](New-MenuItem $it 'Báo lỗi cho Steve' { Show-Report })
+  [void](New-MenuItem $it 'Hướng dẫn & hỗ trợ' { Show-Help })
+  [void](New-MenuItem $it '☕ Mời Steve ly cà phê' { Show-Coffee })
+  [void](New-MenuItem $it 'Giới thiệu & ghi nguồn' { Show-About })
+  [void](New-MenuItem $it 'Điều khoản sử dụng' { [void](Show-Terms -Read) })
+  & $line
+  $script:miContact = New-MenuItem $it "Hỗ trợ: $($script:Contact)" { [Windows.Forms.Clipboard]::SetText([string]$script:Phone); Set-Status "Đã chép số điện thoại $($script:Phone)." $Pal.green $moreLink.Text; $script:HoldText = [DateTime]::Now.AddSeconds(6) } $Pal.muted
+  $script:bUninstall = New-MenuItem $it 'Gỡ cài đặt Steve AI Connect' { Invoke-UninstallAsk } $Pal.red
+  # ticking an option keeps the menu open
+  $stay = { param($s, $e) if ($e.CloseReason -eq 'ItemClicked' -and $script:miOpt.DropDown.Visible) { $e.Cancel = $true } }
+  $menu.add_Closing($stay); $script:miOpt.DropDown.add_Closing($stay)
+  foreach ($m in $it) { if ($m -is [Windows.Forms.ToolStripMenuItem] -and $m.HasDropDownItems) { $m.DropDown.Renderer = $menu.Renderer; $m.DropDown.Font = $Fnt.n } }
+}
+# the options that depend on what is installed
+function Update-Options {
+  if (-not $script:mi26) { return }
+  $v = $script:View; $mi26.Enabled = [bool]$v.ads26
+  $mi26.Text = 'ADSCivil 2026: tự nạp trợ lý ADSAI khi khởi động' + $(if ($v.on26) { '  (đang bật)' } elseif (-not $v.dir2026) { '  (không có bản 2026)' } else { '' })
+  if (-not $script:OptInit) { $script:OptInit = $true; $mi26.Checked = [bool]$v.on26 }   # off until ticked: it copies files into the ADSCivil 2026 folder for every user of the PC
+  $miScript.Enabled = [bool]($v.cad.zwcad.ok -or $v.cad.autocad.ok)
+}
+function Invoke-UninstallAsk {
+  if ($script:Busy -or $script:Working) { return }
+  $q = "Gỡ toàn bộ $($script:AppName)?`n`n- Ngắt ZWCAD, AutoCAD, ADSCivil khỏi mọi trợ lý AI`n- Gỡ lệnh AI / STEVEAI, tắt tự nạp ADSCivil 2026`n- Xoá server, shortcut và mục trong Settings > Apps`n`nThư mục làm việc (có API key) được giữ lại."
+  if (-not (Confirm-User $q)) { return }
+  Show-Page 'conn'
+  $script:Removed = $true   # nothing may be written into the folder that was just removed (cache, CAD repair)
+  Invoke-Busy { Invoke-Worker { Invoke-Uninstall } -Finish }
+  $script:View.conn = @{}; $script:Phase = ''; $bConnect.Enabled = $false; $bTest.Enabled = $false; $bDisconnect.Enabled = $false
+}
 # errors inside event handlers (PowerShell swallows them): keep them for the report
 [Windows.Forms.Application]::add_ThreadException({ param($s, $e) Add-ErrorLog 'window' $e.Exception.Message ([string]$e.Exception.StackTrace) })
-$miDiag = New-Object Windows.Forms.ToolStripMenuItem 'Báo lỗi cho Steve…'; $miDiag.ForeColor = $Pal.text; [void]$menu.Items.Add($miDiag)
-$miDiag.add_Click({ $menu.Close(); Show-Report })
-$miAbout.add_Click({ $menu.Close(); Show-About })
-$bUninstall.ForeColor = $Pal.red; [void]$menu.Items.Add($bUninstall)
-$menu.add_Closing({ param($s, $e) if ($e.CloseReason -eq 'ItemClicked') { $e.Cancel = $true } })   # keep open while ticking options
-$adv.add_LinkClicked({ $menu.Show($adv, (New-Object Drawing.Point 0, 0), [Windows.Forms.ToolStripDropDownDirection]::AboveRight) })
-$miScript.add_CheckedChanged({ if (-not $script:Filling) { Set-Setting 'AllowScript' ([bool]$miScript.Checked) } })
 
 # =====================================================================
-# Page 1: Bắt đầu - a guided 2-step workflow for people who do not want to learn the tool:
-#   1 Kết nối (tick the programs, one click)  ->  2 Mở trợ lý (chat with the AI on the open drawing)
-# The CAD is opened by the user as usual; the launch cards below are kept off-screen (used by the Kết nối page).
-# The page opens on the first step that is not done yet; finished steps show a green check.
-# =====================================================================
-# real program icons (the installed exe's own icon, or the shipped Gemini logo), falls back to a lettered badge.
-# For an AI assistant pass $file = '' and the key (claude, claudecode, codex, antigravity): the source is looked up.
-function Get-ProgramImage([string]$file, [string]$key, [int]$size) {
-  $px = S $size
-  if (-not $file -and $key -in $script:ClientList) { $file = Get-AiIconSource $key }
-  $bmp = Get-IconBitmap $file $px
-  if ($bmp) { return $bmp }
-  $b = $Badge[$key]; if (-not $b) { $b = @('?', $Pal.faint, $Pal.onAccent) }
-  $ms = New-Object IO.MemoryStream (, (New-MenuIcon $b[0] $b[1] $b[2] $px))
-  return [Drawing.Image]::FromStream($ms)
-}
-function New-Pic($img) { $pb = New-Object Windows.Forms.PictureBox; $pb.SizeMode = 'Zoom'; $pb.BackColor = [Drawing.Color]::Transparent; $pb.Image = $img; return $pb }
-
-# ---------- stepper ----------
-$script:Step = 1; $script:Done = @{ 1 = $false; 2 = $false }; $script:CadUp = $false
-$stepInfo = @{ 1 = @('Kết nối', 'làm một lần'); 2 = @('Mở trợ lý', 'gõ bằng tiếng Việt') }
-$stepX = @{ 1 = 220; 2 = 540 }   # circle centres
-$stepUi = @{}
-# connector lines between the circles, in separate pieces so nothing is drawn across a circle
-$rails = @{}
-$rails[1] = Put (New-Object Windows.Forms.Panel) ($stepX[1] + 26) 27 ($stepX[2] - $stepX[1] - 52) 2; $rails[1].BackColor = $Pal.line; $pgHome.Controls.Add($rails[1])
-foreach ($n in 1, 2) {
-  $cx = $stepX[$n]
-  $dot = Put (New-Object Windows.Forms.Panel) ($cx - 17) 11 34 34; $dot.BackColor = $Pal.page; $dot.Cursor = 'Hand'; $dot.Tag = $n
-  $dot.add_Paint({
-    param($s, $e)
-    $n = [int]$s.Tag; $g = $e.Graphics; $g.SmoothingMode = 'AntiAlias'; $g.TextRenderingHint = 'AntiAliasGridFit'
-    $r = New-Object Drawing.Rectangle 1, 1, ($s.Width - 3), ($s.Height - 3)
-    $cur = $n -eq $script:Step; $ok = $script:Done[$n]
-    if ($cur) { $fill = $Pal.accentBtn; $fg = $Pal.onAccent } elseif ($ok) { $fill = $Pal.green; $fg = $Pal.onAccent } else { $fill = $Pal.surface; $fg = $Pal.muted }
-    $g.FillEllipse((New-Object Drawing.SolidBrush $fill), $r)
-    if (-not $cur -and -not $ok) { $g.DrawEllipse((New-Object Drawing.Pen $Pal.line, ([float](S 1.5))), $r) }
-    $txt = if ($ok -and -not $cur) { '✓' } else { "$n" }
-    $sf = New-Object Drawing.StringFormat; $sf.Alignment = 'Center'; $sf.LineAlignment = 'Center'
-    $g.DrawString($txt, $Fnt.b, (New-Object Drawing.SolidBrush $fg), (New-Object Drawing.RectangleF 0, 1, $s.Width, $s.Height), $sf)
-  })
-  $t1 = Put (New-Label $stepInfo[$n][0] $Fnt.b $Pal.text) ($cx - 118) 50 236 20; $t1.TextAlign = 'TopCenter'; $t1.Cursor = 'Hand'; $t1.Tag = $n
-  $t2 = Put (New-Label $stepInfo[$n][1] $Fnt.s $Pal.muted) ($cx - 118) 70 236 18; $t2.TextAlign = 'TopCenter'; $t2.Tag = $n
-  foreach ($c in $dot, $t1, $t2) { $c.add_Click({ Show-Step ([int]$this.Tag) }) }
-  $pgHome.Controls.AddRange(@($dot, $t1, $t2)); $dot.BringToFront()
-  $stepUi[$n] = @{ dot = $dot; t1 = $t1; t2 = $t2 }
-}
-$sep = Put (New-Object Windows.Forms.Panel) 14 98 732 1; $sep.BackColor = $Pal.line; $pgHome.Controls.Add($sep)
-
-# one panel per step: 1 Kết nối, 2 Mở trợ lý; 3 = the CAD launch cards, never shown (kept for the Kết nối page and the icons)
-$stepPg = @{}
-foreach ($n in 1, 2, 3) { $p = Put (New-Object Windows.Forms.Panel) 0 106 $W 336; $p.BackColor = $Pal.page; $p.Visible = $false; $pgHome.Controls.Add($p); $stepPg[$n] = $p }
-function Add-StepTitle($p, $title, $text) {
-  $a = Put (New-Label $title $Fnt.h2 $Pal.text) 16 2 600 24
-  $b = Put (New-Label $text $Fnt.n $Pal.muted) 16 28 728 40
-  $p.Controls.AddRange(@($a, $b))
-}
-
-# navigation
-$bBack = Put (New-Button '←  Quay lại') 14 450 130 36
-$bNext = Put (New-Button 'Tiếp tục  →' 'primary') 616 450 130 36
-$homeNote = Put (New-Label '' $Fnt.s $Pal.muted) 154 458 452 20; $homeNote.AutoEllipsis = $true; $homeNote.TextAlign = 'TopCenter'
-$pgHome.Controls.AddRange(@($bBack, $bNext, $homeNote))
-$bBack.add_Click({ Show-Step ($script:Step - 1) }); $bNext.add_Click({ Show-Step ($script:Step + 1) })
-function Set-HomeNote([string]$m, [string]$lvl = '') {
-  $homeNote.Text = $m
-  $col = @{ ok = $Pal.green; warn = $Pal.warn; error = $Pal.red; title = $Pal.accent }[$lvl]
-  $homeNote.ForeColor = $(if ($col) { $col } else { $Pal.muted })
-}
-function Show-Step([int]$n) {
-  $n = [Math]::Max(1, [Math]::Min(2, $n)); $script:Step = $n
-  $rails[1].BackColor = $(if ($script:Done[1]) { $Pal.green } else { $Pal.line })
-  foreach ($k2 in 1, 2) { $stepPg[$k2].Visible = ($k2 -eq $n); $stepUi[$k2].dot.Invalidate(); $stepUi[$k2].t1.ForeColor = $(if ($k2 -eq $n) { $Pal.accent } else { $Pal.text }) }
-  $stepPg[3].Visible = $false
-  $bBack.Visible = $n -gt 1; $bNext.Visible = $n -lt 2
-  # "Tiếp tục" is the main button once the step is done; before that it is a quiet "Bỏ qua"
-  if ($script:Done[$n]) { $bNext.Text = 'Tiếp tục  →'; Set-ButtonLook $bNext 'primary' } else { $bNext.Text = 'Bỏ qua  →'; Set-ButtonLook $bNext 'ghost' }
-  Set-HomeNote $(switch ($n) {
-    1 { if ($script:Done[1]) { 'Đã kết nối. Bấm Tiếp tục.' } else { 'Bấm nút xanh ở trên. Lần đầu mất khoảng 1-3 phút.' } }
-    2 { if ($script:CadUp) { 'Bấm “Mở Steve AI”, rồi gõ yêu cầu vào cửa sổ chat.' } else { 'Mở ZWCAD / AutoCAD và bản vẽ cần làm, rồi bấm “Mở Steve AI”.' } }
-  })
-}
-
-# ---------- step 1: connect everything in one click ----------
-$s1 = $stepPg[1]
-Add-StepTitle $s1 'Steve AI MCP Connect' 'Tích phần mềm cần dùng với AI rồi bấm “Kết nối”. Chỉ cần làm một lần; muốn thêm phần mềm khác thì quay lại đây.'
-function New-ListCard($p, $title, $x, $keys, $labels, [switch]$Check) {
-  $cd = New-Card $p $x 74 360 166
-  $cap = Put (New-Label $title.ToUpper() $Fnt.cap $Pal.muted) 14 10 330 18; $cd.inner.Controls.Add($cap)
-  $rows = @{}; $y = 32
-  foreach ($k2 in $keys) {
-    $dx = 0; $cb = $null
-    if ($Check) {
-      $cb = Put (New-Object Windows.Forms.CheckBox) 14 ($y + 2) 20 20; $cb.BackColor = [Drawing.Color]::Transparent; $cb.Tag = $k2
-      $cb.add_CheckedChanged({ if (-not $script:Filling) { Update-Step1 } }); $cd.inner.Controls.Add($cb); $dx = 24
-    }
-    $pic = Put (New-Pic $null) (14 + $dx) $y 22 22
-    $nm = Put (New-Label $labels[$k2] $Fnt.n $Pal.text) (44 + $dx) ($y + 1) ($(if ($Check) { 196 } else { 170 }) - $dx) 22
-    $st = Put (New-Label '' $Fnt.s $Pal.faint) $(if ($Check) { 244 } else { 210 }) ($y + 3) $(if ($Check) { 102 } else { 136 }) 20; $st.TextAlign = 'TopRight'
-    $cd.inner.Controls.AddRange(@($pic, $nm, $st)); $rows[$k2] = @{ pic = $pic; nm = $nm; st = $st; cb = $cb }; $y += 26
-  }
-  return $rows
-}
-$s1Cad = New-ListCard $s1 'Phần mềm trên máy' 14 $script:CadListAll $script:CadLabel -Check
-# Revit has no tile on the advanced page: its state comes straight from the core
-# Revit and Office have no tile on the advanced page: their state comes straight from the core
-$script:ExtraSt = Get-CadStatus; $script:S1Init = $false
-$s1Ai = New-ListCard $s1 'Trợ lý AI trên máy' 386 $script:ClientList $script:ClientLabel
-$bAuto = Put (New-Button '⚡  Kết nối' 'primary') 14 256 280 48; $bAuto.Font = $Fnt.big
-$tip.SetToolTip($bAuto, 'Nối các phần mềm đã tích với các trợ lý AI có trên máy')
-$autoInfo = Put (New-Label '' $Fnt.s $Pal.muted) 308 256 438 48
-# no assistant that can work inside the CAD: choose one, the button installs and connects it
-$instCb = Put (New-Combo) 308 280 438 28; $instCb.Visible = $false
-$script:InstallIds = 'codex', 'antigravity', 'claudecode'
-foreach ($t in 'ChatGPT Codex - cần tài khoản ChatGPT trả phí (Plus/Pro)', 'Antigravity (Gemini) - cần tài khoản Google trả phí (Google AI Plus trở lên)', 'Claude Code - cần tài khoản Claude trả phí') { [void]$instCb.Items.Add($t) }
-$instCb.SelectedIndex = 0
-$tip.SetToolTip($instCb, 'Công cụ tải từ kho chính thức của nhà phát hành. Đăng nhập tài khoản ở lần mở đầu tiên.')
-$prog = Put (New-Object Windows.Forms.ProgressBar) 14 310 280 6; $prog.Style = 'Marquee'; $prog.MarqueeAnimationSpeed = 30; $prog.Visible = $false
-$advLink = Put (New-Link 'Muốn tự chọn từng phần mềm, kiểm tra hay xem nhật ký? Mở phần nâng cao' $Fnt.s $Pal.accent) 14 322 500 18
-$advLink.add_LinkClicked({ Show-Page 'conn' })
-$s1.Controls.AddRange(@($bAuto, $autoInfo, $instCb, $prog, $advLink))
-
-# state of one program in the step 1 list: @{ ok; conn; sub }
-function Get-S1Cad([string]$c) {
-  if ($c -in 'revit', 'office') {
-    $x = $script:ExtraSt[$c]
-    $conn = [bool]@($script:ClientList | Where-Object { @($script:Conn[$_]) -contains $c }).Count
-    return @{ ok = [bool]$x.ok; conn = $conn; sub = $(if ($c -eq 'office') { 'Word, Excel, PowerPoint' } elseif ($x.ok) { $x.info } else { '' }) }
-  }
-  $t = $cadTile[$c]; return @{ ok = [bool]$t.ok; conn = [bool]$t.conn; sub = $(if ($t.ok -and $t.sub.Text -and $t.sub.Text -notlike '⚠*') { $t.sub.Text } else { '' }) }
-}
-# what "Kết nối" connects: the programs the customer ticked, every assistant found
-function Get-AutoPick {
-  $cads = @($script:CadListAll | Where-Object { $s1Cad[$_].cb.Checked -and (Get-S1Cad $_).ok })
-  $clis = @($script:ClientList | Where-Object { $aiTile[$_].ok })
-  $inst = ''
-  if (-not $script:AiChoices) { $inst = $script:InstallIds[[Math]::Max(0, $instCb.SelectedIndex)]; $clis = @(@($clis | Where-Object { $_ -ne $inst }) + $inst) }
-  return @{ cads = $cads; clis = $clis; install = $inst }
-}
-$instCb.add_SelectedIndexChanged({ if (-not $script:Filling) { Update-Step1 } })
-function Update-Step1 {
-  # first time: tick only what is already connected (nothing on a new PC); afterwards the customer decides
-  if (-not $script:S1Init) {
-    $script:Filling = $true
-    foreach ($c in $script:CadListAll) { $t = Get-S1Cad $c; $s1Cad[$c].cb.Checked = $t.conn; $s1Cad[$c].cb.Enabled = $t.ok }
-    $script:Filling = $false; $script:S1Init = $true
-  }
-  foreach ($c in $script:CadListAll) {
-    $r = $s1Cad[$c]; $t = Get-S1Cad $c
-    if (-not $r.pic.Image) { $r.pic.Image = Get-ProgramImage $(if ($c -ne 'revit' -and $cadLaunch[$c].list.Count) { $cadLaunch[$c].list[0].file } elseif ($c -eq 'revit') { @(Get-CadLaunchers 'revit')[0].file } elseif ($c -eq 'office') { Get-OfficeExe 'WINWORD.EXE' }) $c 22 }
-    $r.nm.Text = $(if ($t.sub) { $t.sub } else { $script:CadLabel[$c] }); $r.cb.Enabled = $t.ok
-    if (-not $t.ok) { $r.st.Text = 'chưa cài'; $r.st.ForeColor = $Pal.faint; $r.nm.ForeColor = $Pal.faint }
-    elseif ($t.conn) { $r.st.Text = '✓  đã kết nối'; $r.st.ForeColor = $Pal.green; $r.nm.ForeColor = $Pal.text }
-    else { $r.st.Text = 'chưa kết nối'; $r.st.ForeColor = $Pal.warn; $r.nm.ForeColor = $Pal.text }
-  }
-  foreach ($c in $script:ClientList) {
-    $r = $s1Ai[$c]; $t = $aiTile[$c]
-    if (-not $r.pic.Image) { $r.pic.Image = Get-ProgramImage '' $c 22 }
-    if (-not $t.ok) { $r.st.Text = 'chưa cài'; $r.st.ForeColor = $Pal.faint; $r.nm.ForeColor = $Pal.faint }
-    elseif ($t.conn) { $r.st.Text = '✓  đã kết nối'; $r.st.ForeColor = $Pal.green; $r.nm.ForeColor = $Pal.text }
-    else { $r.st.Text = 'chưa kết nối'; $r.st.ForeColor = $Pal.warn; $r.nm.ForeColor = $Pal.text }
-  }
-  $pick = Get-AutoPick
-  $instCb.Visible = [bool]($pick.cads -and $pick.install); $autoInfo.Height = S $(if ($instCb.Visible) { 22 } else { 48 })
-  $anyCad = [bool]@($script:CadListAll | Where-Object { $_ -ne 'office' -and (Get-S1Cad $_).ok }).Count
-  if (-not $pick.cads -and -not $anyCad) { $bAuto.Enabled = $false; $autoInfo.Text = '⚠  Máy chưa có ZWCAD, AutoCAD, ADSCivil hoặc Revit. Vẫn tích được Office để làm việc với file Word, Excel, PowerPoint.'; $autoInfo.ForeColor = $Pal.warn }
-  elseif (-not $pick.cads) { $bAuto.Enabled = $false; $bAuto.Text = '⚡  Kết nối'; Set-ButtonLook $bAuto 'primary'; $autoInfo.Text = '←  Tích phần mềm cần dùng với AI ở danh sách bên trái.'; $autoInfo.ForeColor = $Pal.accent }
-  elseif ($pick.install) {
-    $bAuto.Enabled = -not $script:Busy; $bAuto.Text = '⚡  Cài trợ lý và kết nối'; Set-ButtonLook $bAuto 'primary'
-    $autoInfo.Text = '⚠  Máy chưa có trợ lý AI chạy được trong CAD. Chọn loại cần cài:'; $autoInfo.ForeColor = $Pal.warn
-  } else {
-    $bAuto.Enabled = -not $script:Busy
-    $todo = @(foreach ($cl in $pick.clis) { foreach ($c in $pick.cads) { if (@($script:Conn[$cl]) -notcontains $c) { 1 } } }).Count
-    if ($todo -eq 0) { $autoInfo.Text = "✓  Đã kết nối xong. Bấm ““Tiếp tục”” ở góc dưới bên phải."; $autoInfo.ForeColor = $Pal.green; $bAuto.Text = '↻  Kết nối lại' ; Set-ButtonLook $bAuto 'ghost' }
-    else {
-      $autoInfo.Text = "Sẽ nối: $(($pick.cads | ForEach-Object { $script:CadLabel[$_] }) -join ', ')`n⇄  $(($pick.clis | ForEach-Object { $script:ClientLabel[$_] }) -join ', ')"
-      $autoInfo.ForeColor = $Pal.muted; $bAuto.Text = '⚡  Kết nối'; Set-ButtonLook $bAuto 'primary'
-    }
-  }
-}
-$bAuto.add_Click({
-  $pick = Get-AutoPick
-  $prog.Visible = $true; $script:AutoOk = $false; $script:NoAsk = [bool]$pick.install
-  # remember the choice: only these get the CAD commands / ribbon (Repair-CadAddon)
-  if (-not $env:STEVECAD_DRYRUN) { Set-Setting 'CadChosen' @(@(@(Get-Setting 'CadChosen' @()) + $pick.cads) | Select-Object -Unique) }
-  if ($pick.install) { Set-HomeNote "Đang tải và cài $($script:ClientLabel[$pick.install]), khoảng 1-3 phút…" 'ok'; Set-Setting 'DefaultAI' $pick.install }
-  Invoke-Busy { $script:AutoOk = Invoke-Connect $pick.cads $pick.clis ([bool]$script:Ads26) '' }
-  $prog.Visible = $false; $script:NoAsk = $false
-  if ($script:AutoOk -and $pick.install) { Set-HomeNote "✓ Đã cài và nối $($script:ClientLabel[$pick.install]). Lần mở đầu tiên cần đăng nhập tài khoản theo hướng dẫn trong khung chat." 'ok'; Show-Step 2 }
-  elseif ($script:AutoOk) { Set-HomeNote '✓ Kết nối xong. Trợ lý AI đang mở sẵn thì thoát hẳn rồi mở lại.' 'ok'; Show-Step 2 }
-  else { Set-HomeNote 'Kết nối có lỗi. Xem nhật ký: ⚙ Tùy chọn nâng cao › Kết nối từng mục…, hoặc gọi hỗ trợ.' 'error' }
-})
-
-
-# ---------- CAD launch cards (not shown on the guided page any more; the Kết nối page and the step 1 icons use them) ----------
-$s2 = $stepPg[3]
-Add-StepTitle $s2 'Mở phần mềm CAD' 'Bấm “Khởi động” ở phần mềm bạn muốn dùng. Máy có nhiều phiên bản thì chọn bản trong danh sách trước. CAD mở xong thì mở bản vẽ cần làm.'
-$rescan = Put (New-Link '↻  Quét lại' $Fnt.s $Pal.accent) ($W - 100) 8 84 18; $rescan.TextAlign = 'TopRight'
-$tip.SetToolTip($rescan, 'Tìm lại các phiên bản CAD đã cài (sau khi cài thêm bản mới)')
-$s2.Controls.Add($rescan)
-# one card per CAD: program icon, name, running status, version list (only when there are several), Khởi động
-$cadLaunch = @{}; $x = 14
-foreach ($c in $script:CadList) {
-  $cd = New-Card $s2 $x 76 236 140
-  $in = $cd.inner
-  $pic = Put (New-Pic $null) 14 14 40 40
-  $nm = Put (New-Label $script:CadLabel[$c] $Fnt.h2 $Pal.text) 64 12 160 22
-  $st = Put (New-Label '' $Fnt.s $Pal.faint) 65 35 160 18
-  $cb = Put (New-Combo) 14 64 206 28; $cb.Visible = $false
-  $one = Put (New-Label '' $Fnt.s $Pal.muted) 14 68 206 18; $one.AutoEllipsis = $true
-  $go = Put (New-Button '▶  Khởi động' 'primary') 14 98 206 32
-  $in.Controls.AddRange(@($pic, $nm, $st, $cb, $one, $go))
-  $l = @{ key = $c; card = $cd; pic = $pic; st = $st; cb = $cb; one = $one; go = $go; list = @() }
-  $go.Tag = $l; $cb.Tag = $l
-  $go.add_Click({
-    $t = $this.Tag; $id = Get-PickedLaunchId $t.key
-    try { Start-Cad $t.key $id; $t.st.Text = '◌  Đang khởi động…'; $t.st.ForeColor = $Pal.accent; $script:Starting[$t.key] = Get-Date; $script:AutoNext = $true } catch { Write-Log $_.Exception.Message 'error' }
-  })
-  $cb.add_SelectedIndexChanged({
-    $t = $this.Tag; if ($this.SelectedIndex -lt 0) { return }
-    $v = $t.list[$this.SelectedIndex]; $tip.SetToolTip($this, $v.file)
-    $t.pic.Image = Get-ProgramImage $v.file $t.key 40   # e.g. ADSCivil 2026 and 2027 have their own icons
-    if (-not $script:Filling) { Set-Setting "Launch_$($t.key)" $v.id }
-  })
-  $cadLaunch[$c] = $l; $x += 248
-}
-$s2Info = Put (New-Label '' $Fnt.n $Pal.muted) 16 232 728 22
-$s2Tip = Put (New-Label 'Mẹo: CAD đã mở từ trước cũng được, công cụ tự nhận ra. Thẻ có viền xanh lá là phần mềm đang chạy.' $Fnt.s $Pal.faint) 16 260 728 20
-$s2.Controls.AddRange(@($s2Info, $s2Tip))
-$script:Starting = @{}
-function Get-PickedLaunchId($cad) {
-  $l = $cadLaunch[$cad]
-  if ($l.list.Count -gt 1 -and $l.cb.SelectedIndex -ge 0) { return $l.list[$l.cb.SelectedIndex].id }
-  if ($l.list.Count) { return $l.list[0].id }
-  return ''
-}
-function Fill-Launchers([switch]$Refresh) {
-  $script:Filling = $true
-  try {
-    if ($Refresh) { $script:LauncherCache = @{} }
-    foreach ($c in $script:CadList) {
-      $l = $cadLaunch[$c]; $l.list = @(Get-CadLaunchers $c)
-      $l.cb.Items.Clear()
-      if ($l.list.Count -gt 1) {
-        foreach ($v in $l.list) { [void]$l.cb.Items.Add("Bản $($v.short)") }
-        $want = [string](Get-Setting "Launch_$c" '')
-        $i = 0; for ($j = 0; $j -lt $l.list.Count; $j++) { if ($l.list[$j].id -eq $want) { $i = $j } }
-        $l.cb.SelectedIndex = $i   # sets the icon too
-        $l.cb.Visible = $true; $l.one.Visible = $false
-      } else {
-        $l.cb.Visible = $false; $l.one.Visible = $true
-        $l.one.Text = $(if ($l.list.Count) { $l.list[0].label } else { 'Chưa cài trên máy' })
-        if ($l.list.Count) { $tip.SetToolTip($l.one, $l.list[0].file) }
-        $l.pic.Image = Get-ProgramImage $(if ($l.list.Count) { $l.list[0].file }) $c 40
-      }
-      $l.go.Enabled = $l.list.Count -gt 0
-      $s1Cad[$c].pic.Image = Get-ProgramImage $(if ($l.list.Count) { $l.list[0].file }) $c 22   # step 1 list: real icon too
-    }
-  } finally { $script:Filling = $false }
-  Update-RunState
-}
-# running / starting status on the launch cards (timer)
-function Update-RunState {
-  $running = @()
-  foreach ($c in $script:CadList) {
-    $l = $cadLaunch[$c]
-    if (-not $l.list.Count) { $l.st.Text = 'Chưa cài'; $l.st.ForeColor = $Pal.faint; $l.card.outer.BackColor = $Pal.line; continue }
-    $run = Test-CadRunning $c
-    if ($run) { $script:Starting.Remove($c); $running += $c }
-    $busy = $script:Starting[$c] -and ((Get-Date) - $script:Starting[$c]).TotalSeconds -lt 90
-    if ($run) {
-      $l.st.Text = '●  Đang chạy'; $l.st.ForeColor = $Pal.green; $l.card.outer.BackColor = $Pal.green
-      $l.go.Text = '▶  Mở thêm một phiên'; Set-ButtonLook $l.go 'ghost'
-      $tip.SetToolTip($l.go, "$($script:CadLabel[$c]) đang chạy. Bấm để mở thêm một cửa sổ (phiên bản đang chọn).")
-    } elseif ($busy) {
-      $l.st.Text = '◌  Đang khởi động…'; $l.st.ForeColor = $Pal.accent; $l.card.outer.BackColor = $Pal.accent
-    } else {
-      $l.st.Text = $(if ($cadTile[$c].ok -and -not $cadTile[$c].conn) { '○  Chưa mở · chưa nối AI' } else { '○  Chưa mở' })
-      $l.st.ForeColor = $Pal.faint; $l.card.outer.BackColor = $Pal.line
-      $l.go.Text = '▶  Khởi động'; Set-ButtonLook $l.go 'primary'
-      $tip.SetToolTip($l.go, $(if ($l.list.Count -gt 1) { 'Chọn phiên bản ở danh sách phía trên rồi bấm Khởi động' } else { "Khởi động $($script:CadLabel[$c])" }))
-    }
-  }
-  $wasDone = $script:CadUp
-  $script:CadUp = $running.Count -gt 0
-  if ($running) { $s2Info.Text = "✓  $(($running | ForEach-Object { $script:CadLabel[$_] }) -join ', ') đang chạy. Mở bản vẽ cần làm rồi bấm ““Tiếp tục””."; $s2Info.ForeColor = $Pal.green }
-  elseif ($script:Starting.Count) { $s2Info.Text = '◌  Đang khởi động CAD, chờ khoảng 10-30 giây…'; $s2Info.ForeColor = $Pal.accent }
-  else { $s2Info.Text = ''; }
-  if ($wasDone -ne $script:CadUp -and $script:Step -eq 2) { Show-Step 2 }   # the note under the page follows the CAD
-  Update-AiReady
-}
-$rescan.add_LinkClicked({ Fill-Launchers -Refresh; Set-HomeNote 'Đã quét lại các phiên bản CAD.' 'ok' })
-
-# ---------- step 2: open the assistant ----------
-$s3 = $stepPg[2]
-Add-StepTitle $s3 'Mở trợ lý AI' 'Mở ZWCAD / AutoCAD và bản vẽ cần làm như mọi khi, rồi bấm “Mở Steve AI”: một cửa sổ chat hiện ra. Gõ yêu cầu bằng tiếng Việt, AI sẽ đọc và vẽ trực tiếp trên bản vẽ đang mở.'
-$ai = New-Card $s3 14 74 732 168
-$aiIn = $ai.inner
-$lAi = Put (New-Label 'Trợ lý' $Fnt.s $Pal.muted) 18 14 60 18
-$segs = @{}; $sx = 18
-foreach ($c in $script:LaunchClients) {
-  $segText = @{ claudecode = 'Claude Code'; codex = 'ChatGPT'; antigravity = 'Antigravity (Gemini)' }[$c]   # short, fits on one line
-  $b = Put (New-Button ('  ' + $segText) 'seg') $sx 34 200 34; $b.Name = $c
-  $b.Image = Get-ProgramImage '' $c 18; $b.ImageAlign = 'MiddleLeft'; $b.TextImageRelation = 'ImageBeforeText'; $b.Padding = New-Object Windows.Forms.Padding (S 10), 0, (S 6), 0
-  $b.add_Click({ $script:AiPick = $this.Name; Set-Setting 'DefaultAI' $this.Name; Update-Segs; Update-AiReady })
-  $aiIn.Controls.Add($b); $segs[$c] = $b; $sx += 206
-}
-function Update-Segs { foreach ($c in $segs.Keys) { if ($segs[$c].Enabled) { Set-ButtonLook $segs[$c] 'seg' ($c -eq $script:AiPick) } } }
-$lSk = Put (New-Label 'Việc làm sẵn (skill, không bắt buộc)' $Fnt.s $Pal.muted) 18 78 300 18
-$cbSk = Put (New-Combo) 18 98 462 30
-[void]$cbSk.Items.Add('Không - tôi tự gõ yêu cầu')
-$script:Skills = @(Get-SkillList)
-foreach ($s in $script:Skills) { $d = $s.description; if ($d.Length -gt 60) { $d = $d.Substring(0, 57).TrimEnd() + '…' }; [void]$cbSk.Items.Add("$($s.name)  -  $d") }
-$cbSk.SelectedIndex = 0
-$cs2 = Put (New-Label '' $Fnt.s $Pal.muted) 18 136 470 18   # readiness, see Update-AiReady
-# same size and colour as the other main buttons, on the row of the last choice (read top to bottom, then press)
-$bOpen = Put (New-Button "▶  Mở Steve AI" 'primary') 500 97 212 34
-$tip.SetToolTip($bOpen, 'Mở cửa sổ chat với trợ lý AI, đã nối sẵn với CAD')
-$aiIn.Controls.AddRange(@($lAi, $lSk, $cbSk, $cs2, $bOpen))
-
-[void](Add-Caption $s3 'Chưa biết hỏi gì? Bấm một câu để chép, rồi dán vào cửa sổ chat (Ctrl+V)' 16 254 728)
-$ex = @('Bản vẽ có những layer nào?', 'Tổng chiều dài layer TIM', 'Ghi kích thước đối tượng', 'Dựng cống 3D từ bản vẽ')
-$ex2 = 14; $chipW = 177   # 4 equal chips across the page (not $w: PowerShell names ignore case, $w is $W)
-foreach ($t in $ex) {
-  $chip = Put (New-Button $t 'ghost') $ex2 276 $chipW 30; $chip.Font = $Fnt.s; $chip.ForeColor = $Pal.text; $chip.AutoEllipsis = $true
-  $tip.SetToolTip($chip, 'Bấm để chép câu này, rồi dán vào cửa sổ Steve AI')
-  $chip.add_Click({ [Windows.Forms.Clipboard]::SetText($this.Text); Set-HomeNote "Đã chép ““$($this.Text)””. Dán vào cửa sổ Steve AI bằng Ctrl+V." 'ok' })
-  $s3.Controls.Add($chip); $ex2 += $chipW + 8
-}
-$s3Tip = Put (New-Label 'Lần sau không cần mở công cụ này: trong ZWCAD / AutoCAD gõ lệnh AI rồi Enter, hoặc bấm tab Steve AI trên thanh ribbon.' $Fnt.s $Pal.faint) 16 314 728 20
-$s3.Controls.Add($s3Tip)
-
-$cs2.add_Click({ if (-not $script:AiChoices) { Show-Step 1 } })
-# can the chosen assistant work on a drawing right now?
-function Update-AiReady {
-  if (-not $cs2) { return }
-  $set = { param($text, $color) $cs2.Text = $text; $cs2.ForeColor = $color }
-  if (-not $script:AiChoices) { & $set '⚠  Chưa có trợ lý AI chạy được trong CAD. Bấm vào đây để cài.' $Pal.warn; $cs2.Cursor = 'Hand'; return }
-  $cs2.Cursor = 'Default'
-  $cl = $script:AiPick
-  if (-not $cl) { & $set 'Chọn một trợ lý.' $Pal.muted; return }
-  $mine = @($script:Conn[$cl])
-  if (-not $mine) { & $set "⚠  $($script:ClientLabel[$cl]) chưa được kết nối. Quay lại bước 1." $Pal.warn; return }
-  $up = @($mine | Where-Object { Test-CadRunning $_ })
-  if ($up) { & $set "✓  Sẵn sàng  ·  $(($up | ForEach-Object { $script:CadLabel[$_] }) -join ', ') đang chạy" $Pal.green }
-  else { & $set '⚠  Chưa mở phần mềm CAD nào. Mở ZWCAD / AutoCAD và bản vẽ cần làm.' $Pal.warn }
-}
-
-# step state from the real state of the PC; the page opens on the first unfinished step
-function Update-Steps {
-  # done = an assistant that works inside the CAD is installed and connected (Claude Desktop alone cannot do that)
-  $script:Done[1] = @($script:AiChoices | Where-Object { @($script:Conn[$_]).Count }).Count -gt 0
-  Update-Step1
-  foreach ($n in 1, 2) { $stepUi[$n].dot.Invalidate() }
-  if ($script:Step) { Show-Step $script:Step }
-}
-function Get-FirstOpenStep { if (-not $script:Done[1]) { 1 } else { 2 } }
-
-# =====================================================================
-# Page 2: Kết nối
+# conn: advanced connections (built when it is opened)
 # =====================================================================
 # A selectable tile. The check mark is painted (a hidden CheckBox keeps the state and raises CheckedChanged).
 function New-Tile($parent, $key, $title, $x, $y, $w, $h) {
@@ -703,6 +773,7 @@ function New-Tile($parent, $key, $title, $x, $y, $w, $h) {
   $ttl = Put (New-Label $title $Fnt.b $Pal.text) 38 9 ($w - 48) 22; $ttl.Cursor = 'Hand'
   $sub = Put (New-Label '' $Fnt.s $Pal.muted) 38 31 ($w - 48) 18
   $st = Put (New-Link '' $Fnt.s $Pal.muted) 38 49 ($w - 48) 18
+  $sub.AutoEllipsis = $true   # long list of versions: the full text is in the tooltip
   $i.Controls.AddRange(@($box, $ttl, $sub, $st))
   $t = @{ key = $key; outer = $cd.outer; inner = $i; chk = $chk; box = $box; ttl = $ttl; sub = $sub; st = $st; ok = $false; conn = $false; url = '' }
   foreach ($c in $i, $box, $ttl, $sub, $st, $chk) { $c.Tag = $t }
@@ -753,81 +824,165 @@ function Set-TileStatus($t, $ok, $conn, $sub, $status, $color, $url = '', $tipTe
   if ($tipText) { foreach ($c in $t.inner, $t.sub, $t.st, $t.ttl) { $tip.SetToolTip($c, $tipText) } }
   Set-TileLook $t
 }
+$script:cadTile = @{}; $script:aiTile = @{}
+$Url = @{ claude = 'https://claude.ai/download'; claudecode = 'https://claude.com/claude-code'
+          codex = 'ms-windows-store://search/?query=Codex'; antigravity = 'https://antigravity.google/' }
+function Initialize-Conn {
+  [void](Add-Caption $pgConn '1. Phần mềm' 16 12)
+  $backHome = Put (New-Link '←  Về màn hình chính' $Fnt.s $Pal.accent) 566 12 180 18; $backHome.TextAlign = 'TopRight'
+  $backHome.add_LinkClicked({ Show-Page 'home' }); $pgConn.Controls.Add($backHome)
+  $x = 14; foreach ($c in $script:CadListAll) { $script:cadTile[$c] = New-Tile $pgConn $c $script:CadLabel[$c] $x 32 140 74; $x += 148 }
+  [void](Add-Caption $pgConn '2. Trợ lý AI' 16 120)
+  $x = 14
+  $tileName = @{ claude = 'Claude Desktop'; claudecode = 'Claude Code'; codex = 'ChatGPT'; antigravity = 'Antigravity' }
+  foreach ($c in $script:ClientList) { $script:aiTile[$c] = New-Tile $pgConn $c $tileName[$c] $x 140 176 74; $tip.SetToolTip($script:aiTile[$c].ttl, $script:ClientLabel[$c]); $x += 186 }
+  [void](Add-Caption $pgConn '3. Kết nối' 16 228 200)
+  $script:bConnect    = Put (New-Button 'Kết nối' 'primary') 14 256 150 38
+  $script:bTest       = Put (New-Button 'Kiểm tra') 174 256 110 38
+  $script:bDisconnect = Put (New-Button 'Ngắt kết nối') 294 256 124 38
+  $script:hint = Put (New-Label '' $Fnt.s $Pal.warn) 432 266 314 20
+  $tip.SetToolTip($bConnect, 'Nối các CAD đã chọn với các trợ lý AI đã chọn')
+  $tip.SetToolTip($bTest, 'Thử chạy server và đọc bản vẽ đang mở')
+  $tip.SetToolTip($bDisconnect, 'Gỡ kết nối giữa các CAD và trợ lý AI đã chọn (chỉ bật khi có cặp đang kết nối)')
+  $pgConn.Controls.AddRange(@($bConnect, $bTest, $bDisconnect, $hint))
+  [void](Add-Caption $pgConn 'Nhật ký' 16 308)
+  $logBox = Put (New-Object Windows.Forms.Panel) 14 328 732 152; $logBox.BackColor = $Pal.line
+  $script:log = New-Object Windows.Forms.RichTextBox
+  $log.SetBounds(1, 1, $logBox.Width - 2, $logBox.Height - 2); $log.ReadOnly = $true; $log.BorderStyle = 'None'
+  $log.BackColor = $Pal.surface; $log.ForeColor = $Pal.text; $log.Font = $Fnt.s; $log.LanguageOption = 'UIFonts'   # Segoe UI: full Vietnamese glyphs
+  $logBox.Controls.Add($log); $pgConn.Controls.Add($logBox)
+  $clr = Put (New-Link 'Xoá' $Fnt.s $Pal.accent) 700 308 44 18; $clr.TextAlign = 'TopRight'
+  $clr.add_LinkClicked({ $log.Clear(); $script:LogLines.Clear() }); $pgConn.Controls.Add($clr)
+  Set-DarkScroll $log
+  foreach ($l in @($script:LogLines)) { Add-LogText $l[0] $l[1] }   # what happened before the page was opened
 
-[void](Add-Caption $pgConn '1. Phần mềm CAD' 16 12)
-$backHome = Put (New-Link '←  Về trang Bắt đầu' $Fnt.s $Pal.accent) ($W - 170) 12 154 18; $backHome.TextAlign = 'TopRight'
-$backHome.add_LinkClicked({ Show-Page 'home' }); $pgConn.Controls.Add($backHome)
-$cadTile = @{}; $x = 14
-foreach ($c in $script:CadList) { $cadTile[$c] = New-Tile $pgConn $c $script:CadLabel[$c] $x 32 236 74; $x += 248 }
-
-[void](Add-Caption $pgConn '2. Trợ lý AI' 16 120)
-$aiTile = @{}; $x = 14
-# five assistants in one row: short names on the tiles
-$tileName = @{ claude = 'Claude Desktop'; claudecode = 'Claude Code'; codex = 'ChatGPT'; antigravity = 'Antigravity (Gemini)' }
-foreach ($c in $script:ClientList) { $aiTile[$c] = New-Tile $pgConn $c $tileName[$c] $x 140 176 74; $tip.SetToolTip($aiTile[$c].ttl, $script:ClientLabel[$c]); $x += 186 }
-
-[void](Add-Caption $pgConn '3. Kết nối' 16 228 200)
-
-$bConnect    = Put (New-Button 'Kết nối' 'primary') 14 256 150 38
-$bTest       = Put (New-Button 'Kiểm tra') 174 256 110 38
-$bDisconnect = Put (New-Button 'Ngắt kết nối') 294 256 124 38
-$hint = Put (New-Label '' $Fnt.s $Pal.warn) 432 266 314 20
-$tip.SetToolTip($bConnect, 'Nối các CAD đã chọn với các trợ lý AI đã chọn')
-$tip.SetToolTip($bTest, 'Thử chạy server và đọc bản vẽ đang mở')
-$tip.SetToolTip($bDisconnect, 'Gỡ kết nối giữa các CAD và trợ lý AI đã chọn (chỉ bật khi có cặp đang kết nối)')
-$pgConn.Controls.AddRange(@($bConnect, $bTest, $bDisconnect, $hint))
-
-[void](Add-Caption $pgConn 'Nhật ký' 16 308)
-$logBox = Put (New-Object Windows.Forms.Panel) 14 328 732 152; $logBox.BackColor = $Pal.line
-$log = New-Object Windows.Forms.RichTextBox
-$log.SetBounds(1, 1, $logBox.Width - 2, $logBox.Height - 2); $log.ReadOnly = $true; $log.BorderStyle = 'None'
-$log.BackColor = $Pal.surface; $log.ForeColor = $Pal.text; $log.Font = $Fnt.s; $log.LanguageOption = 'UIFonts'   # Segoe UI: full Vietnamese glyphs
-$logBox.Controls.Add($log); $pgConn.Controls.Add($logBox)
-$clr = Put (New-Link 'Xoá' $Fnt.s $Pal.accent) ($W - 60) 308 44 18; $clr.TextAlign = 'TopRight'
-$clr.add_LinkClicked({ $log.Clear() }); $pgConn.Controls.Add($clr)
+  $bConnect.add_Click({
+    if ($script:Working) { return }
+    $a = @{ cads = @(Get-Picked $cadTile $script:CadListAll); clis = @(Get-Picked $aiTile $script:ClientList); ads26 = [bool]($mi26.Checked -and $mi26.Enabled) }
+    $r = Invoke-Busy { Set-Setting 'AllowScript' ([bool]$miScript.Checked); Invoke-Worker { [bool]@(Invoke-Connect $a.cads $a.clis $a.ads26 '')[-1] } $a -Finish }
+    if ($script:Closed) { return }
+    Update-View; if ($r -ne $true) { return }
+    # next step: start the selected CAD programs that are not running, and Steve AI
+    $go = @(Get-CadsToStart $a.cads | ForEach-Object { $l = Get-CadLauncher $_; if ($l) { @{ cad = $_; id = $l.id; label = $l.label } } })
+    $doAi = @($a.clis | Where-Object { $_ -in $script:LaunchClients }).Count -gt 0
+    $what = @(); if ($go) { $what += (($go | ForEach-Object { $_.label }) -join ', ') }; if ($doAi) { $what += 'cửa sổ Steve AI' }
+    if (-not $what) { return }
+    if (Confirm-User "Kết nối xong.`n`nMở $($what -join ' và ') để bắt đầu làm việc ngay?") {
+      foreach ($g in $go) { try { Start-Cad $g.cad $g.id } catch { Write-Log $_.Exception.Message 'error' } }
+      if ($doAi) { Open-SteveAI }
+      Show-Page 'home'
+    }
+  })
+  $bDisconnect.add_Click({
+    if ($script:Working) { return }
+    $a = @{ cads = @(Get-Picked $cadTile $script:CadListAll); clis = @(Get-Picked $aiTile $script:ClientList); ads26 = [bool]($mi26.Checked -and $mi26.Enabled) }
+    Invoke-Busy { Invoke-Worker { Invoke-Disconnect $a.cads $a.clis $a.ads26 } $a -Finish }
+    if (-not $script:Closed) { Update-View }
+  })
+  $bTest.add_Click({
+    if ($script:Working) { return }
+    $a = @{ cads = @(Get-Picked $cadTile $script:CadListAll) }
+    Invoke-Busy { Invoke-Worker { Invoke-Test $a.cads } $a }
+  })
+  if ($script:View) { Update-Conn }
+}
+function Set-ConnButtons([bool]$on) {
+  if (-not $script:Built.conn) { return }
+  if ($on) { Update-Dependent } else { foreach ($b in $bConnect, $bTest, $bDisconnect) { $b.Enabled = $false } }
+}
+function Get-Picked($tiles, $order) { @($order | Where-Object { $tiles[$_].chk.Checked -and $tiles[$_].chk.Enabled }) }
+# buttons are enabled only when the selection makes sense
+function Update-Dependent {
+  if (-not $script:Built.conn -or -not $script:bDisconnect -or -not $script:View -or $script:Busy) { return }
+  $pc = @(Get-Picked $cadTile $script:CadListAll); $pa = @(Get-Picked $aiTile $script:ClientList)
+  $nc = $pc.Count; $na = $pa.Count
+  $bConnect.Enabled = $nc -gt 0 -and $na -gt 0; $bTest.Enabled = $nc -gt 0
+  # Ngắt kết nối: only when a picked assistant is really connected to a picked CAD
+  $bDisconnect.Enabled = @($pa | Where-Object { $cl = $_; @($script:View.conn.$cl | Where-Object { $_ -in $pc }).Count }).Count -gt 0
+  $hint.Text = if ($nc -eq 0 -and $na -eq 0) { '← Chọn phần mềm (bước 1) và trợ lý AI (bước 2)' }
+               elseif ($nc -eq 0) { '← Chọn thêm một phần mềm (bước 1)' } elseif ($na -eq 0) { '← Chọn thêm một trợ lý AI (bước 2)' }
+               else { "✓  Đã chọn $nc phần mềm · $na trợ lý" }
+  $hint.ForeColor = $(if ($nc -gt 0 -and $na -gt 0) { $Pal.green } else { $Pal.warn })
+}
+function Update-Conn {
+  $v = $script:View
+  foreach ($c in $script:CadListAll) {
+    $users = @($script:ClientList | Where-Object { Test-Linked $c $_ } | ForEach-Object { $script:ClientLabel[$_] })
+    $ok = [bool]$v.cad.$c.ok; $isConn = $ok -and $users.Count -gt 0; $info = [string]$v.cad.$c.info
+    $st = if (-not $ok) { 'Chưa cài trên máy' } elseif ($isConn) { "●  Nối $($users.Count) trợ lý" } else { '○  Chưa kết nối' }
+    $sub = if ($ok) { $info -replace "^$([regex]::Escape($script:CadLabel[$c]))\s*", '' } elseif ($c -eq 'adscivil' -and $v.dir2026) { "⚠ $info" } else { '' }
+    Set-TileStatus $cadTile[$c] $ok $isConn $sub $st $(if ($isConn) { $Pal.green } else { $Pal.faint }) '' $(if ($isConn) { 'Đang nối với: ' + ($users -join ', ') } else { $info })
+    if (-not $ok) { $cadTile[$c].chk.Checked = $false }
+  }
+  foreach ($c in $script:ClientList) {
+    $mine = @($v.conn.$c | Where-Object { $_ }); $ok = [bool]$v.ai.$c.ok; $isConn = $mine.Count -gt 0
+    if (-not $ok -and $c -ne 'antigravity') { Set-TileStatus $aiTile[$c] $false $false '' 'Chưa cài  ·  tải về' $Pal.accent $Url[$c] $v.ai.$c.hint }
+    elseif (-not $ok) { Set-TileStatus $aiTile[$c] $true $false 'Tự cài khi kết nối' '○  Chưa cài' $Pal.faint '' $v.ai.$c.hint }
+    else {
+      $sub = if ($c -in $script:LaunchClients) { 'cửa sổ lệnh' } else { 'ứng dụng' }
+      $st = if ($isConn) { "●  Đã nối $($mine.Count) CAD" } else { '○  Chưa kết nối' }
+      $tipText = if ($isConn) { 'Đang nối: ' + (($mine | ForEach-Object { $script:CadLabel[$_] }) -join ', ') } else { 'Đã cài, chưa kết nối' }
+      Set-TileStatus $aiTile[$c] $true $isConn $sub $st $(if ($isConn) { $Pal.green } else { $Pal.faint }) '' $tipText
+    }
+  }
+  Update-Dependent
+}
 
 # =====================================================================
-# Page 3: Công cụ & Skill
+# tools: Công cụ & Skill (built when it is opened)
 # =====================================================================
-$nTools = ($script:ToolCatalog.Values | ForEach-Object { $_.Count } | Measure-Object -Sum).Sum
-$tabTools.Text = "Công cụ & Skill ($nTools)"
-$pt = Put (New-Label 'Không cần nhớ tên tool: cứ gõ yêu cầu bằng lời, AI tự chọn tool phù hợp. Nhấp đúp một skill để chạy ngay.' $Fnt.s $Pal.muted) 16 12 730 18
-$searchBox = Put (New-Object Windows.Forms.Panel) 14 38 320 30; $searchBox.BackColor = $Pal.line
-$search = New-Object Windows.Forms.TextBox; $search.Font = $Fnt.n; $search.BorderStyle = 'None'
-$search.BackColor = $Pal.input; $search.ForeColor = $Pal.text
-$searchIn = New-Object Windows.Forms.Panel; $searchIn.SetBounds(1, 1, $searchBox.Width - 2, $searchBox.Height - 2); $searchIn.BackColor = $Pal.input
-$search.SetBounds((S 8), [int](($searchIn.Height - $search.PreferredHeight) / 2), $searchIn.Width - (S 16), $search.PreferredHeight)
-$searchIn.Controls.Add($search); $searchBox.Controls.Add($searchIn)
-$cnt = Put (New-Label '' $Fnt.s $Pal.muted) 346 44 400 18
-$lv = Put (New-Object Windows.Forms.ListView) 14 76 732 404
-$lv.View = 'Details'; $lv.FullRowSelect = $true; $lv.HeaderStyle = 'Nonclickable'; $lv.BorderStyle = 'FixedSingle'
-$lv.Font = $Fnt.s; $lv.ShowItemToolTips = $true; $lv.MultiSelect = $false
-$lv.BackColor = $Pal.surface; $lv.ForeColor = $Pal.text
-# taller rows: a 1 x rowheight image list
-$il = New-Object Windows.Forms.ImageList; $il.ImageSize = New-Object Drawing.Size (S 22), (S 24); $il.ColorDepth = 'Depth32Bit'; $lv.SmallImageList = $il
-[void]$lv.Columns.Add('Tool', (S 150)); [void]$lv.Columns.Add('Chức năng', (S 270)); [void]$lv.Columns.Add('Ví dụ bạn có thể gõ', (S 290))
-$lv.OwnerDraw = $true
-$script:SecFont = New-Object Drawing.Font 'Segoe UI Semibold', 8.25
-$lv.add_DrawItem({
-  param($s, $e)
-  if ("$($e.Item.Tag)" -ne 'hdr') { $e.DrawDefault = $true; return }
-  # section row: one band across all columns
-  $b = $e.Bounds
-  $e.Graphics.FillRectangle((New-Object Drawing.SolidBrush $Pal.accentSoft), $b)
-  $r = New-Object Drawing.Rectangle ($b.X + (S 6)), $b.Y, ($b.Width - (S 6)), $b.Height
-  [Windows.Forms.TextRenderer]::DrawText($e.Graphics, $e.Item.Text, $script:SecFont, $r, $Pal.accent, [Windows.Forms.TextFormatFlags]'VerticalCenter, Left')
-})
-$lv.add_DrawSubItem({ param($s, $e) if ("$($e.Item.Tag)" -ne 'hdr') { $e.DrawDefault = $true } })
-$lv.add_ItemSelectionChanged({ param($s, $e) if ($e.IsSelected -and "$($e.Item.Tag)" -eq 'hdr') { $e.Item.Selected = $false } })
-$lv.add_DrawColumnHeader({
-  param($s, $e)
-  $e.Graphics.FillRectangle((New-Object Drawing.SolidBrush $Pal.surface), $e.Bounds)
-  $e.Graphics.DrawLine((New-Object Drawing.Pen $Pal.line), $e.Bounds.Left, $e.Bounds.Bottom - 1, $e.Bounds.Right, $e.Bounds.Bottom - 1)
-  $r = New-Object Drawing.Rectangle ($e.Bounds.X + (S 6)), $e.Bounds.Y, ($e.Bounds.Width - (S 6)), $e.Bounds.Height
-  [Windows.Forms.TextRenderer]::DrawText($e.Graphics, $e.Header.Text.ToUpper(), $Fnt.cap, $r, $Pal.muted, [Windows.Forms.TextFormatFlags]'VerticalCenter, Left, EndEllipsis')
-})
-$pgTools.Controls.AddRange(@($pt, $searchBox, $cnt, $lv))
-
+function Initialize-Tools {
+  . (Join-Path $PSScriptRoot 'catalog.ps1')
+  $script:Skills = @(Get-SkillList)
+  $script:nTools = ($script:ToolCatalog.Values | ForEach-Object { $_.Count } | Measure-Object -Sum).Sum
+  $script:SecFont = New-Font 'Segoe UI Semibold' 8.25
+  $pt = Put (New-Label 'Cứ gõ yêu cầu bằng lời, AI tự chọn tool. Nhấp đúp một skill để chạy ngay.' $Fnt.s $Pal.muted) 16 12 560 18
+  $searchBox = Put (New-Object Windows.Forms.Panel) 14 38 320 30; $searchBox.BackColor = $Pal.line
+  $script:search = New-Object Windows.Forms.TextBox; $search.Font = $Fnt.n; $search.BorderStyle = 'None'
+  $search.BackColor = $Pal.input; $search.ForeColor = $Pal.text
+  $searchIn = New-Object Windows.Forms.Panel; $searchIn.SetBounds(1, 1, $searchBox.Width - 2, $searchBox.Height - 2); $searchIn.BackColor = $Pal.input
+  $search.SetBounds((S 8), [int](($searchIn.Height - $search.PreferredHeight) / 2), $searchIn.Width - (S 16), $search.PreferredHeight)
+  $searchIn.Controls.Add($search); $searchBox.Controls.Add($searchIn)
+  $script:cnt = Put (New-Label '' $Fnt.s $Pal.muted) 346 44 400 18
+  $script:lv = Put (New-Object Windows.Forms.ListView) 14 76 732 404
+  $lv.View = 'Details'; $lv.FullRowSelect = $true; $lv.HeaderStyle = 'Nonclickable'; $lv.BorderStyle = 'FixedSingle'
+  $lv.Font = $Fnt.s; $lv.ShowItemToolTips = $true; $lv.MultiSelect = $false
+  $lv.BackColor = $Pal.surface; $lv.ForeColor = $Pal.text
+  # taller rows: a 1 x rowheight image list
+  $script:il = New-Object Windows.Forms.ImageList; $il.ImageSize = New-Object Drawing.Size (S 22), (S 24); $il.ColorDepth = 'Depth32Bit'; $lv.SmallImageList = $il
+  [void]$lv.Columns.Add('Tool', (S 150)); [void]$lv.Columns.Add('Chức năng', (S 270)); [void]$lv.Columns.Add('Ví dụ bạn có thể gõ', (S 290))
+  $lv.OwnerDraw = $true
+  $lv.add_DrawItem({
+    param($s, $e)
+    if ("$($e.Item.Tag)" -ne 'hdr') { $e.DrawDefault = $true; return }
+    # section row: one band across all columns
+    $b = $e.Bounds
+    $e.Graphics.FillRectangle((New-Object Drawing.SolidBrush $Pal.accentSoft), $b)
+    $r = New-Object Drawing.Rectangle ($b.X + (S 6)), $b.Y, ($b.Width - (S 6)), $b.Height
+    [Windows.Forms.TextRenderer]::DrawText($e.Graphics, $e.Item.Text, $script:SecFont, $r, $Pal.accent, [Windows.Forms.TextFormatFlags]'VerticalCenter, Left')
+  })
+  $lv.add_DrawSubItem({ param($s, $e) if ("$($e.Item.Tag)" -ne 'hdr') { $e.DrawDefault = $true } })
+  $lv.add_ItemSelectionChanged({ param($s, $e) if ($e.IsSelected -and "$($e.Item.Tag)" -eq 'hdr') { $e.Item.Selected = $false } })
+  $lv.add_DrawColumnHeader({
+    param($s, $e)
+    $e.Graphics.FillRectangle((New-Object Drawing.SolidBrush $Pal.surface), $e.Bounds)
+    $e.Graphics.DrawLine((New-Object Drawing.Pen $Pal.line), $e.Bounds.Left, $e.Bounds.Bottom - 1, $e.Bounds.Right, $e.Bounds.Bottom - 1)
+    $r = New-Object Drawing.Rectangle ($e.Bounds.X + (S 6)), $e.Bounds.Y, ($e.Bounds.Width - (S 6)), $e.Bounds.Height
+    [Windows.Forms.TextRenderer]::DrawText($e.Graphics, $e.Header.Text.ToUpper(), $Fnt.cap, $r, $Pal.muted, [Windows.Forms.TextFormatFlags]'VerticalCenter, Left, EndEllipsis')
+  })
+  $pgTools.Controls.AddRange(@($pt, $searchBox, $cnt, $lv))
+  $backT = Put (New-Link '←  Về màn hình chính' $Fnt.s $Pal.accent) 586 12 160 18; $backT.TextAlign = 'TopRight'
+  $backT.add_LinkClicked({ Show-Page 'home' }); $pgTools.Controls.Add($backT)
+  $search.add_TextChanged({ Fill-Tools $search.Text })
+  $lv.add_DoubleClick({
+    $it = $lv.SelectedItems | Select-Object -First 1
+    if ($it -and "$($it.Tag)" -like 'skill:*' -and -not $script:Busy) { Show-Page 'home'; Open-SteveAI "$($it.Tag)".Substring(6) }
+  })
+  Set-DarkScroll $lv; Fill-Tools ''
+  # the header ends before the scroll bar and Windows leaves a white corner there
+  $corner = New-Object Windows.Forms.Panel; $corner.BackColor = $Pal.surface; $sbw = [Windows.Forms.SystemInformation]::VerticalScrollBarWidth; $corner.SetBounds(($lv.Right - $sbw - 6), $lv.Top, ($sbw + 6), (S 20)); $pgTools.Controls.Add($corner); $corner.BringToFront()
+  try { [void][SteveCad.Win]::SendMessage($search.Handle, 0x1501, [IntPtr]1, 'Tìm tool, ví dụ: kích thước, 3D, PDF...') } catch {}
+}
 function Add-Section([string]$title) {
   $h = New-Object Windows.Forms.ListViewItem($title); $h.Tag = 'hdr'; $h.Font = $script:SecFont
   $h.ForeColor = $Pal.accent; $h.BackColor = $Pal.accentSoft; [void]$h.SubItems.Add(''); [void]$h.SubItems.Add('')
@@ -871,172 +1026,27 @@ function Fill-Tools([string]$q) {
   $lv.EndUpdate()
   $cnt.Text = $(if ($q) { "$n kết quả" } else { "$nTools tool cho ZWCAD / AutoCAD  ·  $($script:Skills.Count) skill" })
 }
-$search.add_TextChanged({ Fill-Tools $search.Text })
-$lv.add_DoubleClick({
-  $it = $lv.SelectedItems | Select-Object -First 1
-  if ($it -and "$($it.Tag)" -like 'skill:*') {
-    $sk = "$($it.Tag)".Substring(6)
-    $i = [array]::IndexOf(@($script:Skills | ForEach-Object { $_.name }), $sk)
-    if ($i -ge 0) { $cbSk.SelectedIndex = $i + 1 }
-    Show-Page 'home'; Open-SteveAI
-  }
-})
 
 # =====================================================================
-# logic
+# window life
 # =====================================================================
-$script:LogSink = {
-  param($m, $lvl)
-  $col = @{ ok = $Pal.green; warn = $Pal.warn; error = $Pal.red; title = $Pal.accent; detail = $Pal.faint }[$lvl]
-  if (-not $col) { $col = $Pal.text }
-  $log.SelectionStart = $log.TextLength; $log.SelectionLength = 0; $log.SelectionColor = $col
-  $log.AppendText($m + "`n"); $log.ScrollToCaret()
-  # the home page has no log: show the latest result line there
-  # while connecting, every step shows there too, so people see that something is happening
-  if ($m.Trim() -and ($lvl -in 'ok', 'warn', 'error' -or ($script:Busy -and $lvl -ne 'detail'))) { Set-HomeNote $m.Trim() $lvl }
-  [System.Windows.Forms.Application]::DoEvents()
-}
-$script:ConfirmSink = { param($q) [Windows.Forms.MessageBox]::Show($form, $q, $script:AppName, 'YesNo', 'Question') -eq 'Yes' }
-
-function Get-Picked($tiles, $order) { @($order | Where-Object { $tiles[$_].chk.Checked -and $tiles[$_].chk.Enabled }) }
-# buttons are enabled only when the selection makes sense
-function Update-Dependent {
-  if (-not $script:aiTile -or -not $script:aiTile.antigravity -or -not $script:cadTile.adscivil) { return }
-  $mi26.Enabled = [bool]$script:Ads26 -and $cadTile.adscivil.chk.Checked
-  if ($script:Busy) { return }
-  $pc = Get-Picked $cadTile $script:CadList; $pa = Get-Picked $aiTile $script:ClientList
-  $nc = $pc.Count; $na = $pa.Count
-  $bConnect.Enabled = $nc -gt 0 -and $na -gt 0; $bTest.Enabled = $nc -gt 0
-  # Ngắt kết nối: only when a picked assistant is really connected to a picked CAD
-  $bDisconnect.Enabled = @($pa | Where-Object { $cl = $_; @($script:Conn[$cl] | Where-Object { $_ -in $pc }).Count }).Count -gt 0
-  $hint.Text = if ($nc -eq 0 -and $na -eq 0) { '← Chọn CAD (bước 1) và trợ lý AI (bước 2)' }
-               elseif ($nc -eq 0) { '← Chọn thêm một phần mềm CAD (bước 1)' } elseif ($na -eq 0) { '← Chọn thêm một trợ lý AI (bước 2)' }
-               else { "✓  Đã chọn $nc CAD · $na trợ lý" }
-  $hint.ForeColor = $(if ($nc -gt 0 -and $na -gt 0) { $Pal.green } else { $Pal.warn })
-}
-
-function Update-View {
-  $script:Filling = $true
-  $cs = Get-CadStatus; $ks = Get-ClientStatus; $conn = Get-Connections
-  if ($env:STEVECAD_FRESH) { foreach ($k2 in @($conn.Keys)) { $conn[$k2] = @() } }   # screenshots / tests: look like a new PC
-  if ($env:STEVECAD_FRESH -eq 'noai') { foreach ($k2 in $script:LaunchClients) { $ks[$k2].ok = $false } }   # tests: no assistant
-  $script:Conn = $conn
-  foreach ($c in $script:CadList) {
-    $users = @($script:ClientList | Where-Object { $conn[$_] -contains $c } | ForEach-Object { $script:ClientLabel[$_] })
-    $isConn = $users.Count -gt 0
-    $status = if (-not $cs[$c].ok) { 'Chưa cài trên máy' } elseif ($isConn) { "●  Đã nối $($users.Count) trợ lý" } else { '○  Chưa kết nối' }
-    $tipText = if ($isConn) { 'Đang nối với: ' + ($users -join ', ') } else { $cs[$c].info }
-    $sub = if ($cs[$c].ok) { $cs[$c].info } else { $(if ($c -eq 'adscivil' -and $cs[$c].dir2026) { '⚠ ' + $cs[$c].info } else { '' }) }
-    Set-TileStatus $cadTile[$c] $cs[$c].ok $isConn $sub $status $(if ($isConn) { $Pal.green } else { $Pal.faint }) '' $tipText
-    if (-not $cs[$c].ok) { $cadTile[$c].chk.Checked = $false }
-  }
-  $a = $cs.adscivil; $script:Ads26 = [bool]($a.dir2026 -and $a.dir2027)
-  $on26 = Test-Ads2026Autoload
-  $mi26.Text = 'ADSCivil 2026: tự nạp trợ lý ADSAI khi khởi động' + $(if ($on26) { '  (đang bật)' } elseif (-not $a.dir2026) { '  (không có bản 2026)' } else { '' })
-  if (-not $script:Shown) { $mi26.Checked = $on26 -or $script:Ads26; $miScript.Checked = [bool](Get-Setting 'AllowScript' $false) }
-  $miScript.Enabled = $cs.zwcad.ok -or $cs.autocad.ok
-  foreach ($c in $script:ClientList) {
-    $mine = @($conn[$c]); $ok = [bool]$ks[$c].ok
-    $isConn = $mine.Count -gt 0
-    if (-not $ok -and $c -ne 'antigravity') { Set-TileStatus $aiTile[$c] $false $false '' 'Chưa cài  ·  tải về' $Pal.accent $Url[$c] $ks[$c].hint }
-    elseif (-not $ok) { Set-TileStatus $aiTile[$c] $true $false 'Tự cài khi kết nối' '○  Chưa cài' $Pal.faint '' $ks[$c].hint }
-    else {
-      $sub = if ($c -in $script:LaunchClients) { 'cửa sổ lệnh' } else { 'ứng dụng' }
-      $st = if ($isConn) { "●  Đã nối $($mine.Count) CAD" } else { '○  Chưa kết nối' }
-      $tipText = if ($isConn) { 'Đang nối: ' + (($mine | ForEach-Object { $script:CadLabel[$_] }) -join ', ') } else { 'Đã cài, chưa kết nối' }
-      Set-TileStatus $aiTile[$c] $true $isConn $sub $st $(if ($isConn) { $Pal.green } else { $Pal.faint }) '' $tipText
-    }
-  }
-  # Steve AI: only terminal assistants that are installed
-  $script:AiChoices = @($script:LaunchClients | Where-Object { $ks[$_].ok })
-  foreach ($c in $script:LaunchClients) {
-    $segs[$c].Enabled = $c -in $script:AiChoices
-    $tip.SetToolTip($segs[$c], $(if ($c -in $script:AiChoices) { "Dùng $($script:ClientLabel[$c])" } else { "Chưa cài $($script:ClientLabel[$c]). Cài ở bước 1." }))
-  }
-  if ($script:AiPick -notin $script:AiChoices) {
-    $want = [string](Get-Setting 'DefaultAI' '')
-    $script:AiPick = if ($want -in $script:AiChoices) { $want } elseif ($script:AiChoices) { $script:AiChoices[0] } else { '' }
-  }
-  Update-Segs
-  $bOpen.Enabled = $script:AiChoices.Count -gt 0
-  Update-AiReady
-  Update-Dependent
-  $script:Filling = $false
-  Update-Steps
-}
-
-function Open-SteveAI {
-  if (-not $script:AiPick) { Set-HomeNote 'Chưa có trợ lý AI dạng cửa sổ lệnh (Claude Code, ChatGPT Codex, Antigravity).' 'warn'; return }
-  $cl = $script:AiPick
-  $sk = if ($cbSk.SelectedIndex -gt 0) { $script:Skills[$cbSk.SelectedIndex - 1].name } else { '' }
-  Set-Setting 'DefaultAI' $cl
-  Start-SteveAI $cl $sk
-  Write-Log "Đang mở Steve AI ($($script:ClientLabel[$cl])$(if ($sk) { ", skill $sk" }))..." 'ok'
-}
-$bOpen.add_Click({ Open-SteveAI })
-
-function Invoke-Busy([scriptblock]$job) {
-  $script:Busy = $true
-  $all = @($bConnect, $bDisconnect, $bTest, $bOpen, $bAuto); $all | ForEach-Object { $_.Enabled = $false }; $bUninstall.Enabled = $false
-  $form.Cursor = 'WaitCursor'
-  try { & $job } catch { Write-Log "LỖI: $($_.Exception.Message)" 'error'; Add-ErrorLog 'window' $_.Exception.Message $_.ScriptStackTrace }
-  finally {
-    $form.Cursor = 'Default'; $bUninstall.Enabled = $true; $script:Busy = $false
-    try { Update-View } catch {}
-  }
-}
-
-$bConnect.add_Click({
-  $script:AfterConnect = $null
-  Invoke-Busy {
-    Set-Setting 'AllowScript' ([bool]$miScript.Checked)
-    $cads = Get-Picked $cadTile $script:CadList; $clis = Get-Picked $aiTile $script:ClientList
-    if (Invoke-Connect $cads $clis ($mi26.Checked -and $mi26.Enabled)) {
-      $script:AfterConnect = @{ cads = @(Get-CadsToStart $cads | Where-Object { $cadLaunch[$_].list.Count }); ai = @($clis | Where-Object { $_ -in $script:LaunchClients }).Count -gt 0 }
-    }
-  }
-  # next step: start the selected CAD programs that are not running (the version picked on Bắt đầu), and Steve AI
-  $nx = $script:AfterConnect
-  if (-not $nx) { return }
-  $doAi = $nx.ai -and $bOpen.Enabled
-  $what = @(); if ($nx.cads) { $what += (($nx.cads | ForEach-Object { (Get-CadLauncher $_ (Get-PickedLaunchId $_)).label }) -join ', ') }; if ($doAi) { $what += 'cửa sổ Steve AI' }
-  if (-not $what) { return }
-  if (Confirm-User "Kết nối xong.`n`nMở $($what -join ' và ') để bắt đầu làm việc ngay?") {
-    foreach ($c in $nx.cads) { try { Start-Cad $c (Get-PickedLaunchId $c); $script:Starting[$c] = Get-Date } catch { Write-Log $_.Exception.Message 'error' } }
-    if ($doAi) { Open-SteveAI }
-    Show-Page 'home'; Update-RunState
-  }
-})
-$bDisconnect.add_Click({
-  $cads = Get-Picked $cadTile $script:CadList; $clis = Get-Picked $aiTile $script:ClientList
-  Invoke-Busy { Invoke-Disconnect $cads $clis ($mi26.Checked -and $mi26.Enabled) }
-})
-$bTest.add_Click({
-  $cads = Get-Picked $cadTile $script:CadList
-  Invoke-Busy { Invoke-Test $cads }
-})
-$bUninstall.add_Click({
-  $menu.Close()
-  $q = "Gỡ toàn bộ $($script:AppName)?`n`n- Ngắt ZWCAD, AutoCAD, ADSCivil khỏi mọi trợ lý AI`n- Gỡ lệnh AI / STEVEAI, tắt tự nạp ADSCivil 2026`n- Xoá server, shortcut và mục trong Settings > Apps`n`nThư mục làm việc (có API key) được giữ lại."
-  if (-not (Confirm-User $q)) { return }
-  Show-Page 'conn'
-  Invoke-Busy { Invoke-Uninstall }
-})
-
-# keep the running state on the launch cards current
+# every 3 s: does the line under the button still say the truth?
 $timer = New-Object Windows.Forms.Timer; $timer.Interval = 3000
-$script:LiveTick = 0
+$script:LiveTick = 0; $script:HoldText = [DateTime]::MinValue; $script:Removed = $false
 $timer.add_Tick({
-  if ($script:Busy) { return }
-  try { Update-RunState } catch {}
+  if ($script:Busy -or $script:Removed) { return }
+  if ($script:Phase -eq 'open' -and [DateTime]::Now -gt $script:HoldText) { try { Update-Home } catch {} }
   if (Test-Stale) { return }   # old code must not write the CAD files of the new build
   # every 15 s: a ZWCAD that runs without the Steve AI menu gets it
   $script:LiveTick++
-  if (-not $env:STEVECAD_SELFTEST -and $script:LiveTick % 5 -eq 2) {
+  if ($env:STEVECAD_SELFTEST -or $env:STEVECAD_DRYRUN -or $script:Working -or $script:LiveTick % 5 -ne 2) { return }
+  $r = Invoke-Worker {
     # ZWCAD closed: write its start-up entry again (it overwrote the list on exit)
     try { if (-not @(Get-CadProcess 'zwcad').Count -and -not (Test-CadAddon 'zwcad')) { Repair-CadAddon } } catch {}
     try { if ((Update-RunningZwcad) -eq 'ok') { Write-Log 'ZWCAD đang mở: đã nạp lệnh AI và tab ribbon Steve AI.' 'ok' } } catch {}
+    @{ live = @($script:LiveLog) }
   }
+  if ($r) { $script:LiveLog = New-Object Collections.ArrayList (, @($r.live)) }   # for the report (Get-Diagnostics runs in this thread)
 })
 
 # a CAD ribbon button asked for one part of this window (-Open, or a file written by a second start)
@@ -1046,6 +1056,9 @@ function Show-Front {
   $top = @($form.OwnedForms | Where-Object { $_.Visible })[-1]; if (-not $top) { $top = $form }
   $top.TopMost = $true; $top.TopMost = $false; $top.Activate()
 }
+# a CAD without the chat panel: the sign-up page itself (address in chat\web\adscivil.js)
+function Get-TrialUrl { try { if ([IO.File]::ReadAllText((Join-Path $script:Root 'chat\bin\web\adscivil.js')) -match "(?m)^\s*trialUrl:\s*'(https://[^']+)'") { return $Matches[1] } } catch {}; return '' }
+function Open-Trial { $u = Get-TrialUrl; if ($u) { Start-Process $u } else { [void][Windows.Forms.MessageBox]::Show($form, 'Đăng ký dùng thử ADSCivil BIM: liên hệ Steve Tran, 0987 779 228.', $script:AppName, 'OK', 'Information') } }
 function Open-Part([string]$part) {
   Show-Front
   if ($script:Opening -or $script:Busy -or $form.OwnedForms.Count) { return }   # a dialog or a job is on: only bring it to the front
@@ -1053,7 +1066,8 @@ function Open-Part([string]$part) {
   try {
     switch ($part) {
       'home' { Show-Page 'home' } 'share' { Show-ShareSkill } 'feature' { Show-Feature } 'diag' { Show-Report } 'help' { Show-Help } 'update' { Invoke-UpdateCheckNow }
-      'options' { $menu.Show($adv, (New-Object Drawing.Point 0, 0), [Windows.Forms.ToolStripDropDownDirection]::AboveRight) }
+      'adscivil' { Open-Trial }
+      'options' { if ($script:Page -ne 'home') { Show-Page 'home' }; Show-Menu }
     }
   } finally { $script:Opening = $false }
 }
@@ -1066,69 +1080,51 @@ $openTimer.add_Tick({
   if ($p) { try { Open-Part $p } catch { Add-ErrorLog 'open' $_.Exception.Message $_.ScriptStackTrace } }
 })
 
-$form.add_HandleCreated({
-  if ($script:Dark) { try { $v = 1; [void][SteveCad.Win]::DwmSetWindowAttribute($form.Handle, 20, [ref]$v, 4) } catch {} }
-})
+$form.add_FormClosed({ $script:Closed = $true })
 $form.add_Shown({
-  Set-DarkScroll $lv; Set-DarkScroll $log
+  $quiet = [bool]($env:STEVECAD_SELFTEST -or $env:STEVECAD_SNAPSHOT)
+  [Windows.Forms.Application]::DoEvents()   # paint first, everything else after
+  # installs from before the terms, silent installs, or changed terms: asked once, before anything is written on this PC
+  if (-not $quiet -and -not (Test-Eula) -and -not (Show-Terms)) { $script:Declined = $true; $form.Close(); return }
+  Initialize-Menu
+  if (-not $quiet -or $env:STEVECAD_OPENTEST) { $openTimer.Start() }
   try { Update-View } catch { Write-Log "Lỗi đọc trạng thái: $($_.Exception.Message)" 'error' }
-  if ($script:FirstRun) { try { Install-Self; Write-Log 'Đã tạo shortcut Steve AI Connect và Steve AI trong menu Start.' 'detail' } catch {} }
-  if ($script:FirstRun -and -not $env:STEVECAD_SELFTEST) { Invoke-Busy { Update-Installed } }
-  try { Repair-CadAddon } catch {}
-  try { Fill-Launchers } catch { Write-Log "Lỗi tìm phiên bản CAD: $($_.Exception.Message)" 'error' }
-  # added without a question (Repair-CadAddon above does it, AutoCAD must be closed); someone who said no before stays off
-  if (-not ($env:STEVECAD_SELFTEST -or $env:STEVECAD_SNAPSHOT) -and (Test-CadAddon 'autocad') -and $null -eq (Get-Setting 'TrustAcad' $null)) {
-    Set-Setting 'TrustAcad' $true
-    Write-Log "AutoCAD / Civil 3D: đã thêm 3 thư mục của Steve AI vào Trusted Locations (tắt trong Tùy chọn nâng cao): $(@(Get-AcadTrustDirs) -join '; ')" 'detail'
-  }
-  # one-time registration (email code). Not for self-tests and screenshots.
-  if (-not ($env:STEVECAD_SELFTEST -or $env:STEVECAD_SNAPSHOT) -and $script:RegisterUrl -and -not (Test-Registered)) {
-    if (-not (Show-Register)) { $form.Close(); return }
-  }
-  $script:Shown = $true
-  Fill-Tools ''
-  try { [void][SteveCad.Win]::SendMessage($search.Handle, 0x1501, [IntPtr]1, 'Tìm tool, ví dụ: kích thước, 3D, PDF...') } catch {}
-  Write-Log "Chọn phần mềm CAD và trợ lý AI rồi bấm Kết nối." 'title'
-  Write-Log "Kết nối xong, sang thẻ Bắt đầu: mở CAD và bản vẽ rồi bấm 'Mở Steve AI' (hoặc gõ AI trong ZWCAD / AutoCAD)."
-  # first run (nothing connected yet): open on the setup page
-  # the guided page, on the first step that is not done yet
-  Show-Page 'home'; Show-Step (Get-FirstOpenStep)
-  $form.ActiveControl = $(if ($script:Step -eq 1) { $bAuto } else { $bOpen })
+  if ($script:Closed) { return }
+  if (-not $script:Ready) { $script:Queued = $false; $script:Failed = 'Chưa đọc được phần mềm trên máy.'; $script:Phase = ''; Set-Phase 'fail' $script:Failed $Pal.red 'Xem chi tiết' }
   $timer.Start()
-  if (-not ($env:STEVECAD_SELFTEST -or $env:STEVECAD_SNAPSHOT) -and $script:RegisterUrl -and $null -eq (Get-Setting 'SendErrors' $null)) {
-    $q = "Khi công cụ gặp lỗi, có tự gửi báo lỗi cho Steve để sửa không?`n`nChỉ gửi: nội dung lỗi, vị trí trong mã, phiên bản Windows, CAD và công cụ.`nKhông gửi: tên, email, SĐT, tên máy, đường dẫn, tên hay nội dung bản vẽ, nội dung chat.`n`nĐổi lại bất cứ lúc nào trong Tùy chọn nâng cao."
-    $yes = [Windows.Forms.MessageBox]::Show($form, $q, $script:AppName, 'YesNo', 'Question') -eq 'Yes'
-    Set-Setting 'SendErrors' $yes; $miErr.Checked = $yes
-  }
-  if (-not ($env:STEVECAD_SELFTEST -or $env:STEVECAD_SNAPSHOT)) { try { [void](Send-ErrorReports) } catch {} }
-  if (-not ($env:STEVECAD_SELFTEST -or $env:STEVECAD_SNAPSHOT)) { try { Start-UpdateCheck } catch {} }
-  if (-not ($env:STEVECAD_SELFTEST -or $env:STEVECAD_SNAPSHOT) -or $env:STEVECAD_OPENTEST) { $openTimer.Start() }
+  if ($script:Closed) { return }
+  # upkeep, in the second thread: shortcuts after Setup.exe, the CAD commands, the trusted folders of AutoCAD
+  try {
+    Invoke-Worker {
+      if ($a.first) {
+        try { Install-Self; Write-Log 'Đã tạo shortcut Steve AI Connect và Steve AI trong menu Start.' 'detail' } catch {}
+        if (-not $a.quiet) { . "$AppDir\update.ps1"; Update-Installed }
+      }
+      try { Repair-CadAddon } catch {}
+      # added without a question (Repair-CadAddon above does it, AutoCAD must be closed); someone who said no before stays off
+      if (-not $a.quiet -and (Test-CadAddon 'autocad') -and $null -eq (Get-Setting 'TrustAcad' $null)) {
+        Set-Setting 'TrustAcad' $true
+        Write-Log "AutoCAD / Civil 3D: đã thêm 3 thư mục của Steve AI vào Trusted Locations (tắt trong Tùy chọn): $(@(Get-AcadTrustDirs) -join '; ')" 'detail'
+      }
+    } @{ first = $script:FirstRun; quiet = $quiet } -Finish | Out-Null
+  } catch { Write-Log $_.Exception.Message 'warn' }
+  if ($script:Closed) { return }
+  $script:Shown = $true
+  if (-not $quiet) { try { [void](Send-ErrorReports) } catch {}; try { Start-UpdateCheck } catch {} }
   if ($env:STEVECAD_SELFTEST) {
-    # Self-test: click every button of the guided page for real (with STEVECAD_DRYRUN no CAD / AI is started),
-    # after the timer's refresh has run, and write PASS / FAIL lines to the file named by STEVECAD_SELFTEST.
+    # Self-test: use every part of the window for real (with STEVECAD_DRYRUN no CAD / AI is started) and write PASS / FAIL lines to
+    # the file named by STEVECAD_SELFTEST. STEVECAD_REGTEST = a script with more steps (tests\home.ps1, tests\window.ps1).
     $res = New-Object Collections.ArrayList
     $try = { param($name, [scriptblock]$act) try { & $act; [void]$res.Add("PASS  $name") } catch { [void]$res.Add("FAIL  $name : $($_.Exception.Message)") } }
-    & $try 'timer refresh x2' { Update-RunState; Update-RunState }
-    foreach ($c in $script:CadList) {
-      $l = $cadLaunch[$c]
-      if (-not $l.list.Count) { [void]$res.Add("SKIP  Khởi động $c (chưa cài)"); continue }
-      & $try "Tag nút Khởi động $c còn nguyên" { if (-not ($l.go.Tag -is [hashtable]) -or $l.go.Tag.key -ne $c) { throw "Tag = '$($l.go.Tag)'" } }
-      if ($l.list.Count -gt 1) { & $try "đổi phiên bản $c" { $l.cb.SelectedIndex = $l.list.Count - 1; $l.cb.SelectedIndex = 0 } }
-    }
-    foreach ($n0 in 1, 2) { & $try "chuyển bước $n0" { Show-Step $n0 } }
-    & $try 'chỉ còn 2 bước, thẻ khởi động CAD ẩn' { Show-Step 9; if ($script:Step -ne 2 -or $stepPg[3].Visible) { throw "Step=$($script:Step)" } }
-    & $try 'Tiếp tục / Quay lại' { Show-Step 1; $bNext.PerformClick(); $bBack.PerformClick() }
-    foreach ($c in $segs.Keys) { if ($segs[$c].Enabled) { & $try "chọn trợ lý $c" { $segs[$c].PerformClick() } } }
-    & $try 'bấm Mở Steve AI' { Show-Step 2; $bOpen.PerformClick() }
-    if ($env:STEVECAD_REGTEST) { . $env:STEVECAD_REGTEST }   # registration test script (needs a local test server)
+    & $try 'tìm phần mềm xong, nút chính có trạng thái' { if (-not $script:Ready -or $script:Phase -notin 'ready', 'open', 'none') { throw "$($script:Ready) $($script:Phase)" } }
+    if ($env:STEVECAD_REGTEST) { . $env:STEVECAD_REGTEST }
     & $try 'mở trang nâng cao và quay về' { Show-Page 'conn'; Show-Page 'home' }
-    & $try 'tab Công cụ & tìm kiếm' { Show-Page 'tools'; $search.Text = 'kich thuoc'; $search.Text = ''; Show-Page 'home' }
+    & $try 'trang Công cụ & tìm kiếm' { Show-Page 'tools'; $search.Text = 'kich thuoc'; $n = $lv.Items.Count; $search.Text = ''; if (-not $n -or $lv.Items.Count -le $n) { throw "$n / $($lv.Items.Count)" }; Show-Page 'home' }
     [IO.File]::WriteAllLines($env:STEVECAD_SELFTEST, [string[]]$res, (New-Object Text.UTF8Encoding $false))
     $form.Close(); return
   }
   if ($env:STEVECAD_SNAPSHOT) {   # README screenshots: render the form itself (never the screen)
     if ($env:STEVECAD_SNAPPAGE) { Show-Page $env:STEVECAD_SNAPPAGE }
-    if ($env:STEVECAD_SNAPSTEP) { Show-Step ([int]$env:STEVECAD_SNAPSTEP) }
     if ($env:STEVECAD_SNAPDIALOG) {
       # open the dialog exactly as a click does (ShowDialog), capture it from a timer, then close everything
       $script:SnapTimer = New-Object Windows.Forms.Timer; $script:SnapTimer.Interval = 1200
@@ -1141,15 +1137,21 @@ $form.add_Shown({
         }
       })
       $script:SnapTimer.Start()
-      switch ($env:STEVECAD_SNAPDIALOG) { 'about' { Show-About } 'register' { [void](Show-Register) } 'feature' { Show-Feature } 'report' { Show-Report } 'help' { Show-Help } 'share' { Show-ShareSkill } 'update' { Show-Update @{ tag = 'v9.9.9'; notes = 'Bản thử' } } default { Show-Coffee } }
+      switch ($env:STEVECAD_SNAPDIALOG) { 'about' { Show-About } 'terms' { [void](Show-Terms) } 'terms-read' { [void](Show-Terms -Read) } 'feature' { Show-Feature } 'report' { Show-Report } 'help' { Show-Help } 'share' { Show-ShareSkill } 'update' { Show-Update @{ tag = 'v9.9.9'; notes = 'Bản thử' } } default { Show-Coffee } }
       $form.Close(); return
     }
-    if ($env:STEVECAD_SNAPPICK) { $cadTile.zwcad.chk.Checked = $true; $aiTile.claudecode.chk.Checked = $true }
-    $form.Refresh(); [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 300
-    $bmp = New-Object Drawing.Bitmap $form.Width, $form.Height
-    $form.DrawToBitmap($bmp, (New-Object Drawing.Rectangle 0, 0, $form.Width, $form.Height))
-    $bmp.Save($env:STEVECAD_SNAPSHOT, [Drawing.Imaging.ImageFormat]::Png); $form.Close()
+    Save-Shot $env:STEVECAD_SNAPSHOT; $form.Close()
   }
 })
+function Save-Shot([string]$file, $ctl = $form) {   # a picture of the window itself, never of the screen
+  $ctl.Refresh(); [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 120; [System.Windows.Forms.Application]::DoEvents()
+  $bmp = New-Object Drawing.Bitmap $ctl.Width, $ctl.Height
+  $ctl.DrawToBitmap($bmp, (New-Object Drawing.Rectangle 0, 0, $ctl.Width, $ctl.Height)); $bmp.Save($file, [Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
+}
+
+# the state of last time is on the screen with the first paint
+Set-Phase 'find' 'Đang tìm phần mềm trên máy…'
+$v0 = Get-CachedView
+if ($v0) { try { Set-View $v0 } catch { $script:View = $null; Set-Phase 'find' 'Đang tìm phần mềm trên máy…' } }
 [void]$form.ShowDialog()
-$timer.Stop()
+$timer.Stop(); $openTimer.Stop(); $goTimer.Stop()

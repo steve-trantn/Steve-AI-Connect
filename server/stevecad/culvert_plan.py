@@ -20,7 +20,7 @@ import os
 LIB_PATH = os.path.join(os.path.dirname(__file__), "culvert_types.json")
 STEEL_KG_M3 = 7850.0
 KINDS = ("round", "box_precast", "box_cast", "slab")
-BASE_COLS = ("name", "type", "x", "y", "z", "az", "l", "slope", "rebar", "hoop_d", "hoop_s", "long_d", "long_s", "cover")
+BASE_COLS = ("name", "type", "x", "y", "z", "az", "l", "slope", "rebar", "hoop_d", "hoop_s", "long_d", "long_s", "cover", "manholes")
 BT, BT_LEAN, SAND, BTCT, STEEL = "Bê tông M150", "Bê tông M100", "Cát", "Bê tông cốt thép", "Thép CB400-V"
 _LIB: dict | None = None
 
@@ -114,12 +114,18 @@ def with_overrides(tp: dict, row: dict) -> dict:
     wing_s_far, outer_t, apron_depth... (see culvert_types for the names)."""
     tp = copy.deepcopy(tp)
     ku, kd = end_keys(tp["up"]), end_keys(tp["down"])
+    km = end_keys(tp["manhole"]) if tp.get("manhole") else {}
+    kc = end_keys(tp["cradle"]) if tp.get("cradle") else {}
     for k, v in row.items():
         if k in BASE_COLS or v == "":
             continue
         x = _num(row, k)
         if k in tp and isinstance(tp[k], (int, float)) and not isinstance(tp[k], bool):
             tp[k] = x
+        elif k.startswith("mh_") and k[3:] in km:
+            km[k[3:]][0][km[k[3:]][1]] = x
+        elif k.startswith("cradle_") and k[7:] in kc:
+            kc[k[7:]][0][kc[k[7:]][1]] = x
         elif k in ku:
             ku[k][0][ku[k][1]] = kd[k][0][kd[k][1]] = x
         elif k.startswith("up_") and k[3:] in ku:
@@ -333,6 +339,73 @@ def _end(R, tp, e, sec, tag, org, a_end):
     under(rr(o0 + OU["khay_w"], o1), -OU["t"], "sân gia cố")
 
 
+def manhole_positions(row: dict, tp: dict, L: float) -> list[float]:
+    """Column manholes = centres of the manholes along the axis (mm from the upstream outer face), separated by | or space."""
+    txt = (row.get("manholes") or "").replace(",", " ").replace("|", " ").replace(";", " ").split()
+    if not txt:
+        return []
+    if not tp.get("manhole"):
+        raise PlanError("Dòng '%s': loại %s chưa có kích thước hố thu trong thư viện; dựng hố thu theo quy trình thủ công."
+                        % (row.get("name", "?"), tp["id"]))
+    lo = tp["manhole"]["len_out"]
+    out = []
+    for t in txt:
+        try:
+            c = float(t)
+        except ValueError:
+            raise PlanError("Dòng '%s': vị trí hố thu '%s' không phải số." % (row.get("name", "?"), t))
+        if not (lo < c < L - lo):
+            raise PlanError("Dòng '%s': hố thu tại %g mm nằm ngoài thân cống (0..%g)." % (row.get("name", "?"), c, L))
+        out.append(c)
+    return sorted(out)
+
+
+def _manhole(R, M, sec, c, sg, tag, org, az, zoff):
+    """Inspection manhole on the barrel at s = c: bottom slab on lean concrete and sand, walls with the pipe passing
+    through and a side window, top slab with an opening, neck and cover. u = distance along the axis from c, measured
+    towards the middle of the culvert (sg = +1 when the manhole is in the upstream half)."""
+    hi, ho, lo, wi = M["half_in"], M["half_out"], M["len_out"], M["width_in"]
+    zb, bt, wt, st = M["z_bot"] + zoff, M["bottom_t"], M["wall_top"] + zoff, M["slab_t"]
+
+    def box(u1, u2, w, z1, z2, part, color, mat, tmp=False):
+        a, b = sorted([c + sg * u1, c + sg * u2])
+        return R.extrude("plan", [_rect(a, -w, b, w)], z1, z2, part, color, mat, org, az, tmp=tmp)
+
+    def cut(t, u1, u2, w, z1, z2):
+        R.boolean("subtract", t, [box(u1, u2, w, z1, z2, "tmp", 7, BTCT, tmp=True)])
+    box(-lo, lo, ho, zb - bt, zb, "Đáy hố thu " + tag, 140, BTCT)
+    m = M["lot_margin"]
+    box(-lo - m, lo + m, ho + m, zb - bt - M["lot_t"], zb - bt, "Lót đáy hố thu %s BT M100" % tag, 8, BT_LEAN)
+    box(-lo - m, lo + m, ho + m, zb - bt - M["lot_t"] - M["cat_t"], zb - bt - M["lot_t"], "Cát đệm hố thu " + tag, 2, SAND)
+    wl = box(-lo, lo, ho, zb, wt, "Thành hố thu " + tag, 140, BTCT)
+    cut(wl, -hi, hi, wi, zb, wt)
+    pipe = R.extrude("section", sec["outer"], c - lo - 100, c + lo + 100, "tmp", 7, BTCT, org, az, tmp=True)
+    R.boolean("subtract", wl, [pipe])
+    so = M["side_open"]
+    if so["half"] > 0:
+        cut(wl, so["u0"], so["u1"], so["half"], so["z0"] + zoff, so["z1"] + zoff)
+    op = M["open"]
+    ts = box(-lo, lo, ho, wt, wt + st, "Bản đỉnh hố thu " + tag, 141, BTCT)
+    cut(ts, op["u0"], op["u1"], op["half"], wt, wt + st)
+    nk, cv = M["neck"], M["cover"]
+    ztop = nk["z_top"] + zoff
+    nb = box(nk["u0"], nk["u1"], nk["half"], wt + st, ztop, "Cổ hố thu " + tag, 142, BTCT)
+    cut(nb, op["u0"], op["u1"], op["half"], wt + st, ztop)
+    cut(nb, cv["u0"], cv["u1"], cv["half"], ztop - cv["t"], ztop)
+    box(cv["u0"], cv["u1"], cv["half"], ztop - cv["t"], ztop, "Tấm đan hố thu " + tag, 7, BTCT)
+
+
+def numbers_used(tp: dict) -> dict:
+    """Every number the culvert was built with, under the column name that changes it (for checking against the drawing)."""
+    out = {k: v for k, v in tp.items() if isinstance(v, (int, float)) and not isinstance(v, bool)}
+    for key, pre in (("cradle", "cradle_"), ("manhole", "mh_")):
+        if tp.get(key):
+            out.update({pre + k: c[k2] for k, (c, k2) in end_keys(tp[key]).items()})
+    for key in ("up", "down"):
+        out.update({key + "_" + k: c[k2] for k, (c, k2) in end_keys(tp[key]).items()})
+    return out
+
+
 def plan(tp: dict, row: dict) -> dict:
     name = row.get("name") or "CONG"
     X0, Y0 = _num(row, "x", need=True), _num(row, "y", need=True)
@@ -350,12 +423,18 @@ def plan(tp: dict, row: dict) -> dict:
     R = _Rec()
     frame = [X0, Y0, Z0]
     # ---- barrel
-    pieces = barrel_pieces(tp, 0.0, L)
-    nm = ("Đốt cống D%d" % round(tp["clear_w"])) if tp["kind"] == "round" else ("Đốt cống hộp %dx%d" % (round(tp["clear_w"]), round(tp["clear_h"])))
+    mhs = manhole_positions(row, tp, L)
+    pieces = [p for p in barrel_pieces(tp, 0.0, L) if not any(p[0] <= c <= p[1] for c in mhs)]   # the unit at a manhole is left out
+    nm =("Đốt cống D%d" % round(tp["clear_w"])) if tp["kind"] == "round" else ("Đốt cống hộp %dx%d" % (round(tp["clear_w"]), round(tp["clear_h"])))
     R.extrude("section", sec["outer"] + sec["inner"], 0, 0, nm, 4, BTCT, frame, az, slope, pieces=pieces, number=nm)
     cr = tp.get("cradle")
     if cr:                                              # precast cradle: shaped concrete + M100 + sand, between the end footings
-        rng = [[cr["first"], L - cr["first"]]]
+        rng, a = [], cr["first"]
+        for c in mhs:                                   # the cradle stops at each manhole
+            g = tp["manhole"]["len_out"]
+            rng.append([a, c - g])
+            a = c + g
+        rng.append([a, L - cr["first"]])
         R.extrude("section", [{"points": cr["profile"], "bulges": cr["bulges"]}], 0, 0, "Móng cống lắp ghép", 3, "Bê tông", frame, az, slope, pieces=rng)
         hw = cr["half"]
         R.extrude("section", [_rect(-hw, cr["lot_z"][0], hw, cr["lot_z"][1])], 0, 0, "Lót móng cống BT đệm M100", 8, BT_LEAN, frame, az, slope, pieces=rng)
@@ -378,6 +457,8 @@ def plan(tp: dict, row: dict) -> dict:
     down = [X0 + run * math.cos(math.radians(az)), Y0 + run * math.sin(math.radians(az)), Z0 + rise_z]
     for key, tag, org, a_end in (("up", "thượng lưu", frame, az), ("down", "hạ lưu", down, az + 180.0)):
         _end(R, tp, tp[key], sec, tag, org, a_end)
+    for i, c in enumerate(mhs):
+        _manhole(R, tp["manhole"], sec, c, 1 if c < L / 2 else -1, "%d" % (i + 1), frame, az, c * slope / 100.0)
     # ---- reinforcement (cast-in-place box / slab): hoops round the section + longitudinal bars
     rows, kg = [], 0.0
     want = _truthy(row.get("rebar"))
@@ -415,4 +496,4 @@ def plan(tp: dict, row: dict) -> dict:
                 ("Thép dọc Ø%d a%d" % (dl, sl_), len(bars), round(bar_len * len(bars) / 1000, 1), round(kg_l, 1))]
         kg = kg_h + kg_l
     return {"name": name, "type": tp["id"], "type_name": tp["name"], "steps": R.steps, "rebar": rows, "kg": kg,
-            "down_origin": down, "section": {"W": W, "yb": yb, "yt": yt}}
+            "down_origin": down, "section": {"W": W, "yb": yb, "yt": yt}, "manholes": mhs, "L": L, "used": numbers_used(tp)}
