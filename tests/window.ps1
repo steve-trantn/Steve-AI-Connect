@@ -123,7 +123,8 @@ function script:Invoke-UpdateCheckNow { $script:hits += 'update' }
   if ($rows.Count -ne 7) { throw "ribbon.txt $($rows.Count)" }
   $rows += @([IO.File]::ReadAllLines((Join-Path $script:AppHome 'ribbon.txt')) | Where-Object { $_ -like "Không cần AI`tlarge`t*TKBLOCK`tSAI_TKB" })
   $rows += @([IO.File]::ReadAllLines((Join-Path $script:AppHome 'ribbon.txt')) | Where-Object { $_ -like "Không cần AI`tlarge`t*CHUYENNTD`tSAI_NTD" })
-  if ($rows.Count -ne 9) { throw 'thiếu nút Thống kê block (TKBLOCK) hoặc Sang NTD (CHUYENNTD)' }
+  $rows += @([IO.File]::ReadAllLines((Join-Path $script:AppHome 'ribbon.txt')) | Where-Object { $_ -like "Không cần AI`tlarge`t*SUAFONT`tSAI_FONT" })
+  if ($rows.Count -ne 10) { throw 'thiếu nút Sửa font (SUAFONT), Thống kê block (TKBLOCK) hoặc Sang NTD (CHUYENNTD)' }
   foreach ($l in $rows) { $f = $l -split "`t"; $c = ($f[4] -split ' ')[-1]; if (-not $lsp.Contains("(defun c:$c ")) { throw "thiếu lệnh $c" }; if (-not (Test-Path (Join-Path $script:AppHome "icons\$($f[5])16.png"))) { throw "thiếu icon $($f[5])" } }
   $d = 0; foreach ($ch in ($lsp -replace '"(\\.|[^"\\])*"|;[^\r\n]*', '').ToCharArray()) { if ($ch -eq '(') { $d++ } elseif ($ch -eq ')') { $d-- } }; if ($d) { throw "ngoặc LISP lệch $d" }
   # sheet of the new icons, for a look

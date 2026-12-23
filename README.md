@@ -72,8 +72,8 @@ Khởi động lại máy cũng không mất kết nối. Từ v1.10 không còn
 
 | CAD | MCP server | Yêu cầu | Chi tiết |
 |---|---|---|---|
-| **ZWCAD** | **Steve CAD MCP** (viết riêng, [server/](server)), 78 tool | ZWCAD 2020+; Python tự cài nếu thiếu | [CAD/ZWCAD](CAD/ZWCAD) |
-| **AutoCAD** | **Steve CAD MCP**, cùng 78 tool | AutoCAD 2018+ (bản đầy đủ, không phải LT) | [CAD/AutoCAD](CAD/AutoCAD) |
+| **ZWCAD** | **Steve CAD MCP** (viết riêng, [server/](server)), 79 tool | ZWCAD 2020+; Python tự cài nếu thiếu | [CAD/ZWCAD](CAD/ZWCAD) |
+| **AutoCAD** | **Steve CAD MCP**, cùng 79 tool | AutoCAD 2018+ (bản đầy đủ, không phải LT) | [CAD/AutoCAD](CAD/AutoCAD) |
 | **ADSCivil** | `AdsMcpServer.exe` có sẵn trong ADSCivil 2027, khoảng 290 tool nghiệp vụ | ADSCivil NW 2027 For ZWCAD 2026 | [CAD/ADSCivil](CAD/ADSCivil) |
 | **Revit** (bản thử) | add-in Steve AI ([revit/](revit)) + server `revit`, 38 tool | Revit 2024–2027 | [CAD/Revit](CAD/Revit) |
 
@@ -109,10 +109,14 @@ Chi tiết: [server/README.md](server/README.md).
 - **Khung chat:** trong ZWCAD, AutoCAD / Civil 3D (2021-2024, 2026-2027), gõ `AI` là khung Steve AI tự gắn cạnh bản vẽ (`STEVEAIPANEL` để ẩn/hiện). Từ công cụ, shortcut hoặc AutoCAD 2025 thì khung chat mở thành cửa sổ riêng. Cần Windows 10 1809+ và Microsoft Edge WebView2; thiếu thì dùng cửa sổ terminal như trước (hoặc tự chọn trong ••• → Tùy chọn).
 - **Bảng không cần AI:** *Kiểm tra bản vẽ*, *Bóc khối lượng*, *Khung tên*, *Chuẩn layer* mở thành bảng ngay trong khung gắn vào CAD (ribbon hoặc nút **＋**): quét, zoom, sửa, xuất Excel, không tốn lượt AI. Việc khó hơn thì bấm **Nhờ AI** trong bảng.
 - **Kiểm tra KCS (bản thử, miễn phí):** nhóm nút *Kiểm tra KCS* trên ribbon. *Tuyến & trắc dọc* đọc file đã lưu của bản vẽ đang mở (hiện đọc được tim tuyến và trắc dọc vẽ bằng ADSCivil, không cần cài ADSCivil), so từng chỉ tiêu với **TCVN 5729:2012** (đường cao tốc) hoặc **TCVN 4054:2005** (đường ô tô) theo cấp đường bạn chọn, ghi *Không đạt / Cần giải trình / Khuyến nghị / Lệch số liệu*, zoom tới chỗ lỗi, đánh dấu lên bản vẽ (mỗi dấu một block trên layer `KCS-…`), đưa bảng kết quả lên bản vẽ và xuất Excel. Mỗi dòng có nút *Kết quả đúng / Báo sai* để góp ý (lưu trên máy bạn, `Steve-CAD-AI\KCS\phan-hoi.jsonl`). Kết quả là gợi ý kiểm tra, kỹ sư quyết định. Siêu cao, trắc ngang, vạch sơn, biển báo: đang làm.
+- **Sửa font tiếng Việt (không cần AI):** nút *Sửa font* trên ribbon hoặc gõ `SUAFONT`. Chuyển chữ dùng bảng mã cũ **TCVN3** (`.VnTime`, `.VnArialH`…), **VNI** (`VNI-Times`…) và font SHX tiếng Việt trong cả bản vẽ sang **Unicode**: chữ đơn, MTEXT, chữ trong block, thuộc tính khung tên, chữ kích thước, ghi chú, bảng, cả trên các layout. Kiểu chữ đổi sang Arial, Times New Roman hoặc Courier New nên máy khác mở không cần cài font cũ. Bản vẽ trộn nhiều bảng mã vẫn được; chữ đã là Unicode, `%%c`, `Ø20`, `2×3` giữ nguyên. Chương trình cho xem trước rồi mới hỏi, không lưu file, gõ `U` để hoàn tác. Chưa sửa chữ trong xref (mở file đó ra để sửa), tên layer và tên block; chữ quá ngắn, đọc kiểu nào cũng có nghĩa thì để nguyên; font mới có thể rộng hơn nên hãy xem lại khung tên và bảng.
+
+  ![Sửa font: trước và sau](docs/sua-font.png)
+
 - **Thống kê block (không cần AI):** nút *Thống kê block* trên ribbon hoặc gõ `TKBLOCK`. Chọn **Tất cả block trong bản vẽ**, hoặc Enter để chọn một hay nhiều block / đối tượng rồi Enter (chọn sẵn trước khi bấm nút cũng được): đếm theo tên block (dynamic block tính theo tên gốc), đối tượng khác theo loại. Chọn xuất *Bảng CAD*, *Excel* hoặc *Cả hai*. Bảng CAD: bấm điểm đặt (góc trên bên trái), nhập chiều cao chữ; bảng có STT, hình block, tên, số lượng và dòng tổng. Excel: chọn chỗ lưu, file tự mở. Vẽ bảng là một bước, gõ `U` để hoàn tác.
 - **Mở Steve AI:** mở cửa sổ Claude Code / ChatGPT Codex / Antigravity đã nối sẵn với CAD, có thể chọn kèm một skill (ví dụ `cong-3d`).
 - **Sang NTD (không cần AI):** nút *Sang NTD* trên ribbon hoặc gõ `CHUYENNTD`. Chọn file trắc ngang `.tkd` hoặc `.tdtn` (TDT), chương trình chuyển sang file NTD để nạp vào ADSCivil, nằm trong thư mục `<tên>_NTD` cạnh file gốc, rồi hiện hộp thoại kết quả. File `.tkd` có tên cọc, lý trình và các điểm mặt đất tự nhiên; mọi cọc đi thẳng (file không có góc chuyển hướng), không có mã địa vật, và cao độ thiết kế, rãnh, hố ga, cống trong file không đưa vào NTD.
-- **Trong ZWCAD / AutoCAD:** tab ribbon **Steve AI**, hoặc gõ lệnh `AI` (mở ngay trợ lý), `STEVEAI` (chọn trợ lý), `STEVEAI-SKILL` (chạy skill), `AI-CONG-3D`, `TKBLOCK` (thống kê block), `CHUYENNTD` (file trắc ngang sang NTD), `STEVECAD` (trang Thiết lập trong khung chat). Lệnh được nạp tự động mỗi khi mở CAD.
+- **Trong ZWCAD / AutoCAD:** tab ribbon **Steve AI**, hoặc gõ lệnh `AI` (mở ngay trợ lý), `STEVEAI` (chọn trợ lý), `STEVEAI-SKILL` (chạy skill), `AI-CONG-3D`, `SUAFONT` (sửa font tiếng Việt), `TKBLOCK` (thống kê block), `CHUYENNTD` (file trắc ngang sang NTD), `STEVECAD` (trang Thiết lập trong khung chat). Lệnh được nạp tự động mỗi khi mở CAD.
 - **Cập nhật:** nút **Cập nhật** trên ribbon kiểm tra, tải (đối chiếu SHA-256) và cài bản mới ngay trong khung chat; cài xong đóng hẳn CAD rồi mở lại.
 - Shortcut **Steve AI** trong Start menu mở cửa sổ AI ngoài CAD.
 
@@ -151,8 +155,8 @@ ChatGPT bản web không dùng được vì chỉ nhận MCP server từ xa qua 
 ## Dòng lệnh (cho IT, cài hàng loạt)
 
 ```bat
-Steve-AI-Connect-Setup-v1.15.1.exe                                                   :: cai het, khong mo cong cu (bam dup cung vay)
-Steve-AI-Connect-Setup-v1.15.1.exe -Connect                                          :: cai + ket noi, ghi nhat ky ra man hinh
+Steve-AI-Connect-Setup-v1.16.0.exe                                                   :: cai het, khong mo cong cu (bam dup cung vay)
+Steve-AI-Connect-Setup-v1.16.0.exe -Connect                                          :: cai + ket noi, ghi nhat ky ra man hinh
 powershell -ExecutionPolicy Bypass -File app\SteveCADConnect.ps1 -Connect                 :: moi CAD + moi tro ly co tren may
 powershell -ExecutionPolicy Bypass -File app\SteveCADConnect.ps1 -Connect -Cad zwcad -Client codex,claude -Test
 powershell -ExecutionPolicy Bypass -File app\SteveCADConnect.ps1 -Connect -Ads2026

@@ -38,7 +38,7 @@ _BREVE = {  # breve (ă) + tone
 }
 _VNI_SINGLE = {"ö": "ư", "Ö": "Ư", "ô": "ơ", "Ô": "Ơ", "ñ": "đ", "Ñ": "Đ",
                "í": "í", "ì": "ì", "æ": "ỉ", "ó": "ĩ", "ò": "ị",
-               "Í": "Í", "Ì": "Ì", "Æ": "Ỉ", "Ó": "Ĩ", "Ò": "Ị"}
+               "Í": "Í", "Ì": "Ì", "Æ": "Ỉ", "Ó": "Ĩ", "Ò": "Ị", "î": "ỵ", "Î": "Ỵ"}
 
 
 def _vni(s: str) -> str:
@@ -79,6 +79,7 @@ def _vni(s: str) -> str:
 
 
 _VNI_PATTERN = re.compile(r"[aeiouyAEIOUYôÔöÖ][ùøûõïÙØÛÕÏâáàåãäÂÁÀÅÃÄêéèúüëÊÉÈÚÜË]|[ñÑ][aeiouAEIOU]")
+_DIAMETER = re.compile(r"(?<![^\W\d_])Ø(?=\s?\d)")
 _MTEXT_CODES = re.compile(r"\\[A-Za-z][^;\\]*;|\\[LlOoKkP]|[{}]")
 
 
@@ -110,10 +111,11 @@ def decode(s: str, font_hint: str = "") -> str:
     """Unicode version of s (MTEXT codes removed). Returns s cleaned if no legacy encoding is detected."""
     if not s:
         return s
-    t = plain(s)
+    # the diameter sign (%%c, or Ø before a number) is a sign, not the TCVN3 letter "ỉ" / a VNI tone: keep it out of the decoding
+    t = _DIAMETER.sub("\ue000", plain(s.replace("%%c", "\ue000").replace("%%C", "\ue000")))
     enc = detect(t, font_hint)
     if enc == "tcvn3":
-        return "".join(_TCVN3.get(c, c) for c in t)
-    if enc == "vni":
-        return _vni(t)
-    return t
+        t = "".join(_TCVN3.get(c, c) for c in t)
+    elif enc == "vni":
+        t = _vni(t)
+    return t.replace("\ue000", "Ø")

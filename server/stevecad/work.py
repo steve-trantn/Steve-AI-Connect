@@ -9,7 +9,7 @@ import zipfile
 from xml.sax.saxutils import escape
 
 from . import tools
-from .drawing import Drawings, UserError, area_of, as_list, bbox, count_matching, etype, g, iter_space, length_of, r3, run_cmd, text_of
+from .drawing import Drawings, UserError, area_of, as_list, bbox, cmd_active, count_matching, etype, g, iter_space, length_of, r3, run_cmd, text_of, undo_group
 from .tools import C, doc, done, editing, entities, tool
 
 WORKSPACE = os.path.join(os.path.expanduser("~"), "Steve-CAD-AI")
@@ -298,6 +298,32 @@ def audit(max_objects: int = 2000, max_items: int = 40) -> dict:
             "layers_without_model_objects": [n for n, _, _ in layers if n not in by_layer and n not in ("0", "Defpoints")][:80] if total <= max_objects else None,
             "similar_layer_names": [v for v in norm.values() if len(v) > 1], "missing_xrefs": xref,
             "note": "layers_without_model_objects chỉ tính không gian mô hình; layer có thể đang dùng trong block hoặc layout."}
+
+
+@tool("write")
+def fix_fonts(apply: bool = False, drawing: str = "") -> dict:
+    """Vietnamese text in old encodings (TCVN3 ".VnTime", VNI, Vietnamese SHX) -> Unicode in the whole drawing: text, mtext, block
+    definitions, attributes, dimension texts, leaders, tables; their text styles get Arial / Times New Roman. apply=False only reports how many
+    texts would change, with samples: show them to the user, then call again with apply=True and drawing = the name that report gave. One undo step; xrefs are
+    not touched."""
+    from . import fontfix
+    d = doc()
+    if cmd_active(d):
+        raise UserError("CAD đang dở một lệnh. Nhờ người dùng bấm Esc rồi thử lại.")
+    name = Drawings.name(d)
+    if apply and drawing != name:
+        raise UserError(f"Bản vẽ làm việc là '{name}', không phải bản vẽ đã xem trước ('{drawing}'). Gọi lại với apply=False rồi cho người dùng xem.")
+    if apply and not fontfix.undo_ready(d):
+        raise UserError("UNDO của bản vẽ đang tắt nên không sửa. Nhờ người dùng gõ UNDO, chọn All rồi làm lại.")
+    r = fontfix.scan(d)
+    out = {"drawing": name, **fontfix.summary(r)}
+    if not apply:
+        return {"applied": False, **out}
+    if not r["plan"] and not r["fonts"]:
+        return {"applied": False, "note": "Không có chữ font cũ.", **out}
+    with undo_group(d):
+        k = fontfix.apply(d, r)
+    return done(d, applied=True, **k)
 
 
 @tool("write")

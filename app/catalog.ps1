@@ -56,7 +56,8 @@ $script:ToolCatalog = [ordered]@{
     @('set_props', 'Đổi layer, màu, kiểu đường...', 'Đổi các đối tượng đang chọn sang layer KICHTHUOC'),
     @('delete', 'Xoá (có hỏi trước)', 'Xoá các đường trùng'),
     @('layer', 'Tạo / sửa layer', 'Tạo layer TUONG màu đỏ'),
-    @('map_layers', 'Chuyển đối tượng sang layer chuẩn', 'Chuyển layer WALL sang TUONG')
+    @('map_layers', 'Chuyển đối tượng sang layer chuẩn', 'Chuyển layer WALL sang TUONG'),
+    @('fix_fonts', 'Chuyển chữ TCVN3, VNI cả bản vẽ sang Unicode', 'Sửa lỗi font tiếng Việt trong bản vẽ này')
   )
   'Bản vẽ' = @(
     @('new_drawing', 'Tạo bản vẽ mới', 'Mở bản vẽ mới'),

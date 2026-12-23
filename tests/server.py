@@ -21,9 +21,9 @@ for n in ('tdtn.py', 'tkd.py', 'culvert.py'):
     run(sys.executable, n, root)
 if have:
     run(vpy, 'ifc.py', root)
-    for n in ('com.py', 'mem.py', 'fast.py'):
+    for n in ('com.py', 'mem.py', 'fast.py', 'fontfix.py'):
         run(vpy, n)
     run(vpy, 'kcs.py', root)
 else:
-    print('SKIP  ifc, com, mem, fast, kcs (server not installed)')
+    print('SKIP  ifc, com, mem, fast, fontfix, kcs (server not installed)')
 sys.exit(fail)

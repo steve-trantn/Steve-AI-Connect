@@ -953,6 +953,7 @@ function Write-CadLisp {
   $t = $t.Replace('@PYW@', ((Join-Path $script:AppHome 'venv\Scripts\pythonw.exe') -replace '\\', '/'))
   $t = $t.Replace('@TKXLSX@', ((Join-Path $script:ServerDir 'tk_xlsx.py') -replace '\\', '/'))
   $t = $t.Replace('@NTDCONV@', ((Join-Path $script:ServerDir 'ntd_convert.py') -replace '\\', '/'))
+  $t = $t.Replace('@FONTFIX@', ((Join-Path $script:ServerDir 'font_fix.py') -replace '\\', '/'))
   # AutoCAD Trusted Locations, kept by the LISP itself (see steveai-trust); backslashes doubled inside a LISP string
   $t = $t.Replace('@TRUST@', $(if (Get-Setting 'TrustAcad' $true) { ((@(Get-AcadTrustDirs) -join ';') -replace '\\', '\\' -replace '"', '') } else { '' }))
   New-Item -ItemType Directory -Force $script:AppHome | Out-Null

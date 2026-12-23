@@ -211,6 +211,7 @@
 (setq *steveai-pyw* "@PYW@")
 (setq *steveai-tkxlsx* "@TKXLSX@")
 (setq *steveai-ntdconv* "@NTDCONV@")
+(setq *steveai-fontfix* "@FONTFIX@")
 
 ;; kind "B" = block (ten that cua dynamic block), "D" = doi tuong khac (theo loai)
 (defun steveai-tk-key (e / d o n)
@@ -366,6 +367,19 @@
       (princ "\nSteve AI: dang chuyen, ket qua hien trong hop thoai.")))
   (princ))
 (defun c:STEVEAI-CHUYENNTD () (c:CHUYENNTD))
+
+;; SUAFONT: chu TCVN3 (.VnTime) / VNI trong ca ban ve -> Unicode. Python cua Steve AI quet, cho xem truoc roi moi doi. Khong can AI.
+(defun c:SUAFONT ()
+  (vl-load-com)
+  (cond
+    ((not (and (findfile *steveai-pyw*) (findfile *steveai-fontfix*)))
+      (princ "\nSteve AI: chua co Python cua Steve AI. Mo Steve AI Connect, bam Ket noi lai."))
+    (T
+      (startapp *steveai-pyw* (strcat "\"" *steveai-fontfix* "\" " (if (wcmatch (strcase (getvar "PROGRAM")) "*ZWCAD*") "zwcad" "autocad")
+                                      " " (itoa (vla-get-HWND (vlax-get-acad-object)))))
+      (princ "\nSteve AI: dang tim chu font cu trong ban ve, cho hop thoai hien len (ban ve lon co the mat vai chuc giay)...")))
+  (princ))
+(defun c:STEVEAI-SUAFONT () (c:SUAFONT))
 
 (princ "\nSteve AI: go AI (hoac bam tab ribbon Steve AI) de mo tro ly AI.")
 (princ)

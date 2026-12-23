@@ -44,6 +44,7 @@ const GUIDE = {
     ['AI báo không thấy bản vẽ', 'Mở CAD và một bản vẽ, rồi gửi lại câu hỏi.'],
     ['AI báo CAD đang bận', 'Bấm Esc trong CAD, đóng các hộp thoại đang mở rồi gửi lại.'],
     ['Màn hình tiếng Anh đòi đăng nhập', 'Làm theo dòng tiếng Việt ở phía dưới khung chat. Trợ lý AI cần tài khoản trả phí của hãng.'],
+    ['Chữ tiếng Việt trong bản vẽ bị lỗi', 'Bấm nút Sửa font trên ribbon Steve AI (lệnh SUAFONT): chuyển font cũ TCVN3, VNI sang Unicode, không cần AI.'],
     ['Muốn dùng AI trong Word, Excel', 'Dùng add-in chính hãng: trong Office mở Add-ins, tìm Claude hoặc ChatGPT.'],
     ['Chưa có trợ lý AI', 'Mở menu ⋯, chọn Thiết lập, rồi bấm Cài và kết nối.'],
   ],

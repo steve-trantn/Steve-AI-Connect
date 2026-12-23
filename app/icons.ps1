@@ -147,6 +147,12 @@ function New-DrawnIcon([string]$name, [int]$size) {
       & $poly '#4B5F74' '5,30 14,6 18,6 27,30'
       & $line '#FFFFFF' 2.2 '16,27 16,22'; & $line '#FFFFFF' 1.7 '16,18.5 16,15'; & $line '#FFFFFF' 1.2 '16,12.5 16,10'
     }
+    'font' {   # letter A with a Vietnamese mark, check badge
+      & $poly '#F4F7FA' '2,2 28,2 28,28 2,28'; & $edge '#4C6075' 1.2 '2,2 28,2 28,28 2,28'
+      & $line '#1D4ED8' 3 '7,24 14.5,10 22,24'; & $line '#1D4ED8' 2.6 '10,19.5 19,19.5'
+      & $line '#DC3B3B' 2 '11.5,8 14.5,5 17.5,8'
+      & $kcsOk
+    }
     'help' {
       $g.FillEllipse((& $br '#5F748A'), 2, 2, 28, 28)
       $f = New-Object Drawing.Font 'Segoe UI', ([float]20), ([Drawing.FontStyle]::Bold), ([Drawing.GraphicsUnit]::Pixel)
