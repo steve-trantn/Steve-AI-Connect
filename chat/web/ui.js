@@ -227,9 +227,25 @@ const Ui = typeof document === 'undefined' ? null : (() => {
       if (url) { post({ t: 'link', u: url }); say('✓ Đã mở trang đăng ký trong trình duyệt.', 'ok'); }
       else say('Để đăng ký dùng thử, liên hệ ' + A.contact + '.', 'ok');
     }, 'pri');
-    body.replaceChildren(...(A.image ? [el('img', { src: A.image, alt: A.title, className: 'aimg' })] : []), el('p', { className: 'alead', textContent: A.lead }),
-      el('ul', { className: 'alist' }, ...A.points.map(([h, t]) => el('li', {}, el('b', { textContent: h }), el('span', { textContent: t })))),
-      el('div', { className: 'aask' }, el('p', { textContent: A.ask }), el('div', { className: 'ubtn' }, go, btn('Để sau', close))));
+    // the way to the trial stays on top while scrolling: on a low screen the end of the page is out of sight
+    body.replaceChildren(el('div', { className: 'aask' }, el('p', { textContent: A.ask }), go), ...media(A), el('p', { className: 'alead', textContent: A.lead }),
+      el('ul', { className: 'alist' }, ...A.points.map(([h, t]) => el('li', {}, el('b', { textContent: h }), el('span', { textContent: t })))));
+    body.scrollTop = 0;
+  }
+  // short silent clips, one after the other; the picture alone when there are none, they cannot play, or Windows animations are off
+  function media(A) {
+    const img = A.image ? [el('img', { src: A.image, alt: A.title, className: 'aimg' })] : [], C = A.clips || [];
+    if (!C.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return img;
+    const v = el('video', { className: 'aimg', muted: true, playsInline: true, autoplay: true, poster: A.image || '' }), cap = el('span');
+    const dots = C.map((c, i) => { const b = el('button', { className: 'adot', title: c[1], ariaLabel: c[1] }); b.onclick = () => show(i); return b; });
+    const box = el('div', { className: 'aclip' }, v, el('div', { className: 'acap' }, cap, ...dots));
+    let at = 0, bad = 0;
+    function show(i) { at = i; v.src = C[i][0]; cap.textContent = C[i][1]; dots.forEach((d, k) => d.classList.toggle('on', k === i)); v.play().catch(() => {}); }
+    v.onended = () => { bad = 0; show((at + 1) % C.length); };
+    v.onerror = () => { if (++bad < C.length) show((at + 1) % C.length); else box.replaceWith(...img); };
+    leave = () => { v.onended = v.onerror = null; v.pause(); v.removeAttribute('src'); v.load(); };
+    show(0);
+    return [box];
   }
 
   const list = { 'ui-adscivil': [ADSCIVIL.title, adscivil], 'ui-help': ['Hướng dẫn', help], 'ui-diag': ['Báo lỗi cho Steve', report], 'ui-feature': ['Đề xuất tính năng', feature], 'ui-share': ['Chia sẻ skill', share], 'ui-update': ['Cập nhật', update], 'ui-setup': ['Thiết lập Steve AI', setup] };

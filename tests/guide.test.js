@@ -9,6 +9,10 @@ check('ADSCivil BIM: link để trống hoặc https', ADSCIVIL.trialUrl === '' 
 {
   const fs = require('fs'), f = require('path').join(__dirname, '../chat/web', ADSCIVIL.image);
   check('ADSCivil BIM: ảnh có trong bộ cài và nhẹ (dưới 200 KB)', !ADSCIVIL.image || (fs.existsSync(f) && fs.statSync(f).size < 200000));
+  const files = ADSCIVIL.clips.map(c => require('path').join(__dirname, '../chat/web', c[0]));
+  check('ADSCivil BIM: đoạn phim có trong bộ cài, có chú thích, tổng dưới 2 MB', ADSCIVIL.clips.length >= 2 && ADSCIVIL.clips.every(c => c[1]) && files.every(x => fs.existsSync(x)) && files.reduce((s, x) => s + fs.statSync(x).size, 0) < 2e6);
+  const ui = fs.readFileSync(require('path').join(__dirname, '../chat/web/ui.js'), 'utf8'), html = fs.readFileSync(require('path').join(__dirname, '../chat/web/index.html'), 'utf8');
+  check('ADSCivil BIM: nút dùng thử nằm trên cùng, trang được phép chạy phim', /body\.replaceChildren\(el\('div', \{ className: 'aask' \}/.test(ui) && html.includes("media-src 'self'"));
   check('ADSCivil BIM: ngắn gọn, tối đa 6 ý', ADSCIVIL.points.length >= 4 && ADSCIVIL.points.length <= 6 && ADSCIVIL.points.every(p => p[0].length <= 32 && p[1].length <= 85));
 }
 // Mỗi nút trên ribbon mở một mục: khung chat trong CAD, cửa sổ riêng (CAD không có khung) đều phải biết mục đó
