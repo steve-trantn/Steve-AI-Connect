@@ -23,5 +23,9 @@ Check 'setup không có danh sách: mọi phần mềm tìm thấy (tương thí
 Check 'setup không có danh sách: không tự nối Office' ('office' -notin @($r2.cads | ForEach-Object { $_.cad }))
 $r4 = Invoke-Setup @('revit') @('codex', 'antigravity')
 Check 'setup chọn 2 trợ lý (v1.13.2): cả hai được cài và nối' ('codex' -in @($r4.clients) -and 'antigravity' -in @($r4.clients))
+# v1.16.1: a program Windows refuses to start ("Access is denied": Store app, antivirus) must not end the step with a bare .NET message
+$rc = $null; $thrown = ''; try { $rc = Invoke-Exe "$tmp\fake" @('--version') -Quiet } catch { $thrown = $_.Exception.Message }
+Check 'chương trình bị Windows chặn: trả mã lỗi, không dừng cả bước' (-not $thrown -and $rc -is [int] -and $rc -ne 0)
+Check 'chương trình bị Windows chặn: lý do ghi tên chương trình' ((Get-ExeReason) -match 'fake')
 Check 'Find-Python nhận tham số bản con' ((Get-Command Find-Python).Parameters.ContainsKey('Minor'))
 if ($fail) { "FAILED: $fail"; exit 1 } else { '=== ALL PASSED ===' }

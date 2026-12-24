@@ -6,8 +6,8 @@ type: software
 authors:
   - family-names: "Tran"
     given-names: "Steve"
-version: "1.16.0"
-date-released: "2026-12-23"
+version: "1.16.1"
+date-released: "2026-12-24"
 license: Apache-2.0
 repository-code: "https://github.com/steve-trantn/Steve-AI-Connect"
 url: "https://github.com/steve-trantn/Steve-AI-Connect"

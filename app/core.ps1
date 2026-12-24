@@ -160,7 +160,15 @@ function Invoke-Exe([string]$File, [string[]]$ArgList = @(), [switch]$Quiet) {
   $psi.StandardOutputEncoding = $script:Utf8; $psi.StandardErrorEncoding = $script:Utf8
   $psi.EnvironmentVariables['PYTHONIOENCODING'] = 'utf-8'
   $psi.CreateNoWindow = $true
-  $p = [Diagnostics.Process]::Start($psi)
+  # Windows refuses to start it ("Access is denied": a Store app's exe, antivirus, company policy) or the file is gone: an exit
+  # code like any other failure, with the program named, so the caller's fallback runs and the message says what was blocked
+  $p = $null; $script:LastExeOut = ''
+  try { $p = [Diagnostics.Process]::Start($psi) } catch {
+    $why = $(if ($_.Exception.InnerException) { $_.Exception.InnerException.Message } else { $_.Exception.Message })
+    $script:LastExeOut = "Windows không cho chạy $(Split-Path $File -Leaf): $why ($File)"
+    Write-Log "      $($script:LastExeOut)" $(if ($Quiet) { 'detail' } else { 'warn' })
+    return -1
+  }
   $o = $p.StandardOutput.ReadToEndAsync(); $e = $p.StandardError.ReadToEndAsync()
   while (-not $p.HasExited) { Start-Sleep -Milliseconds 100; Invoke-UiPump }
   $p.WaitForExit()
@@ -666,7 +674,7 @@ function Add-ToCodex([string]$name, $spec) {
   $cfg = Join-Path $env:USERPROFILE '.codex\config.toml'
   Backup-File $cfg
   Invoke-Exe $cx @('mcp', 'remove', $name) -Quiet | Out-Null
-  if ((Invoke-Exe $cx (@('mcp', 'add', $name, '--', $spec.command) + $spec.args) -Quiet) -ne 0) { throw "codex mcp add $name thất bại." }
+  if ((Invoke-Exe $cx (@('mcp', 'add', $name, '--', $spec.command) + $spec.args) -Quiet) -ne 0) { throw "codex mcp add $name thất bại: $(Get-ExeReason)" }
   # the Codex desktop app needs cwd, otherwise: "The directory name is invalid (os error 267)"
   $text = [IO.File]::ReadAllText($cfg)
   $rx = "(?m)^(\[mcp_servers\.$name\]\r?\n(?:(?!\[)[^\r\n]*\r?\n)*?command\s*=\s*[^\r\n]*\r?\n)"
@@ -687,7 +695,7 @@ function Add-ToAntigravity([string]$name, $spec) {
   $ag = Find-Exe 'agy'; if (-not $ag) { throw "Không thấy Antigravity CLI (agy)." }
   Backup-File (Join-Path $env:USERPROFILE '.gemini\config\mcp_config.json')
   Invoke-Exe $ag @('mcp', 'remove', $name) -Quiet | Out-Null
-  if ((Invoke-Exe $ag (@('mcp', 'add', $name, '--', $spec.command) + $spec.args) -Quiet) -ne 0) { throw "agy mcp add $name thất bại." }
+  if ((Invoke-Exe $ag (@('mcp', 'add', $name, '--', $spec.command) + $spec.args) -Quiet) -ne 0) { throw "agy mcp add $name thất bại: $(Get-ExeReason)" }
   Set-AgyTrust
 }
 function Remove-FromAntigravity([string]$name) {
@@ -756,7 +764,7 @@ function Remove-FromClaudeDesktop([string]$name, [string[]]$files = @(Get-Claude
 function Add-ToClaudeCode([string]$name, $spec) {
   $cl = Find-Exe 'claude'; if (-not $cl) { throw "Không thấy Claude Code." }
   Invoke-Exe $cl @('mcp', 'remove', '-s', 'user', $name) -Quiet | Out-Null
-  if ((Invoke-Exe $cl (@('mcp', 'add', '-s', 'user', $name, '--', $spec.command) + $spec.args) -Quiet) -ne 0) { throw "claude mcp add $name thất bại." }
+  if ((Invoke-Exe $cl (@('mcp', 'add', '-s', 'user', $name, '--', $spec.command) + $spec.args) -Quiet) -ne 0) { throw "claude mcp add $name thất bại: $(Get-ExeReason)" }
 }
 function Remove-FromClaudeCode([string]$name) {
   $cl = Find-Exe 'claude'; if (-not $cl) { return }
@@ -1502,7 +1510,7 @@ function Get-LoginGuide([string]$client) {
 # The assistants the Setup picker offers (the ones that work inside the CAD), in the order shown. Returns @(@{ id; label; installed })
 function Get-DetectedAi {
   $ks = Get-ClientStatus
-  return @(foreach ($c in 'codex', 'antigravity', 'claudecode') { @{ id = $c; label = [string]$script:ClientLabel[$c]; installed = [bool]$ks[$c].ok; icon = [string](Export-LogoPng "ai-$c" (Get-AiIconSource $c)) } })
+  return @(foreach ($c in 'claudecode', 'codex', 'antigravity') { @{ id = $c; label = [string]$script:ClientLabel[$c]; installed = [bool]$ks[$c].ok; icon = [string](Export-LogoPng "ai-$c" (Get-AiIconSource $c)) } })
 }
 # $Install: assistants the customer picked in Setup.exe; they are installed (official installers) and connected
 function Invoke-Setup([string[]]$Only = @(), [string[]]$Install = @()) {

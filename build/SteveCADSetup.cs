@@ -275,7 +275,7 @@ static class Program
         }
         y += tileH + (low ? 10 : 18);
 
-        // assistants: those on the PC are connected anyway (on, locked); none there: ChatGPT is on, so one click ends with a working assistant
+        // assistants: those on the PC are connected anyway (on, locked); none there: Claude Code is on, so one click ends with a working assistant
         var aiChips = new List<Chip>();
         var need = new Dictionary<string, string> { { "codex", "tài khoản ChatGPT trả phí (Plus/Pro)" }, { "antigravity", "tài khoản Google trả phí (Google AI Plus trở lên)" }, { "claudecode", "tài khoản Claude trả phí" } };
         if (ais != null && ais.Count > 0)
@@ -289,7 +289,7 @@ static class Program
                 tip.SetToolTip(c, inst ? "Đã có trên máy, sẽ được nối." : "Bộ cài tự tải về. Cần " + (need.ContainsKey(id) ? need[id] : "tài khoản trả phí") + ".");
                 c.Flat = low; c.SetBounds(x, y, Tile, tileH); x += Tile + Gap; f.Controls.Add(c); aiChips.Add(c);
             }
-            if (!any) { var c = aiChips.Find(q => q.Key == "codex"); if (c != null) c.Checked = true; }
+            if (!any) { var c = aiChips.Find(q => q.Key == "claudecode"); if (c != null) c.Checked = true; }
             y += tileH + (low ? 4 : 8);
             Text(f, "Trợ lý AI dùng tài khoản trả phí của hãng: ChatGPT Plus, Google AI Plus hoặc Claude Pro trở lên.", Lb(12, false), Muted, M - 2, y, CW + 4, 34); y += 34 + (eula == null ? 10 : 8);
         }

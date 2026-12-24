@@ -28,10 +28,10 @@ function Fits($f) {   # every label shows all its text, nothing leaves the windo
     if ($l -is [Windows.Forms.Label]) { $h = [Windows.Forms.TextRenderer]::MeasureText($l.Text, $l.Font, (New-Object Drawing.Size $l.Width, 0), [Windows.Forms.TextFormatFlags]::WordBreak).Height; if ($h -gt $l.Height + 2) { throw "cắt chữ: $($l.Text)" } } } }
 $cad = @(@{ cad = 'zwcad'; label = 'ZWCAD 2026'; info = 'ZWCAD 2026'; running = $true }, @{ cad = 'autocad'; label = 'AutoCAD 2026'; info = '' }, @{ cad = 'adscivil'; label = 'ADSCivil 2027'; info = '' }, @{ cad = 'revit'; label = 'Revit 2027'; info = '' })
 foreach ($c in $cad) { $q = Join-Path $env:TEMP "SteveAI-logos\cad-$($c.cad).png"; if (Test-Path $q) { $c.icon = [string]::Copy($q) } }   # pictures of the last detection on this PC, when there are any
-$ai0 = @(@{ id = 'codex'; label = 'ChatGPT'; installed = $false }, @{ id = 'antigravity'; label = 'Antigravity'; installed = $false }, @{ id = 'claudecode'; label = 'Claude Code'; installed = $false })
+$ai0 = @(@{ id = 'claudecode'; label = 'Claude Code'; installed = $false }, @{ id = 'codex'; label = 'ChatGPT'; installed = $false }, @{ id = 'antigravity'; label = 'Antigravity'; installed = $false })
 $ai1 = @(@{ id = 'codex'; label = 'ChatGPT'; installed = $false }, @{ id = 'claudecode'; label = 'Claude Code'; installed = $true })
 Check 'mở ra: phần mềm đã chọn sẵn; một nút Cài đặt bấm được ngay' { $p = Picker (List $cad) (List $ai0); Eq ($p.cads.Invoke() -join ' ') 'zwcad autocad adscivil revit'; Eq $p.ok.Text 'Cài đặt'; Eq $p.ok.Enabled $true; Fits $p.f; Shot $p.f 'setup-chon' }
-Check 'chưa có trợ lý nào: chọn sẵn ChatGPT' { $p = Picker (List $cad) (List $ai0); Eq $p.ais.Invoke() 'codex' }
+Check 'chưa có trợ lý nào: chọn sẵn Claude Code' { $p = Picker (List $cad) (List $ai0); Eq $p.ais.Invoke() 'claudecode' }
 Check 'đã có trợ lý: không cài thêm, ô khoá' { $p = Picker (List $cad) (List $ai1); Eq $p.ais.Invoke() ''; $c = @($p.f.Controls | Where-Object { $_.Key -eq 'claudecode' })[0]; $c.Toggle(); Eq $c.Checked $true; Fits $p.f; Shot $p.f 'setup-chon-da-co-tro-ly' }
 Check 'bỏ hết phần mềm: nút tắt' { $p = Picker (List @($cad[0])) (List $ai1); @($p.f.Controls | Where-Object { $_.Key -eq 'zwcad' })[0].Toggle(); Eq $p.ok.Enabled $false }
 $eula = Call 'PayloadText' @('app/dieu-khoan.txt')
