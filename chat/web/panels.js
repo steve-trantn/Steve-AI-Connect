@@ -466,9 +466,9 @@ const Panels = typeof document === 'undefined' ? null : (() => {
       if (r.excel) note.append(' ', btn('Mở Excel', () => post({ t: 'open', path: r.excel })));
     }
   }
-  const kcsSoon = what => () => { bars.replaceChildren(); say(`Phần kiểm tra ${what} đang làm, sẽ có trong bản sau. Hiện dùng được: Tuyến & trắc dọc.`); };
+  const kcsSoon = what => () => { bars.replaceChildren(); say(`Phần kiểm tra ${what} đang làm, sẽ có trong bản sau. Hiện dùng được: Kiểm tra tuyến.`); };
 
-  const list = { 'xuat-ifc': ['Export IFC', ifc], 'chuan-layer': ['Chuẩn layer', layers], 'kiem-tra-ban-ve': ['Kiểm tra bản vẽ', audit], 'boc-khoi-luong': ['Bóc khối lượng', quantities], 'khung-ten': ['Khung tên', titles],
+  const list = { 'xuat-ifc': ['Xuất IFC', ifc], 'chuan-layer': ['Chuẩn layer', layers], 'kiem-tra-ban-ve': ['Kiểm tra bản vẽ', audit], 'boc-khoi-luong': ['Bóc khối lượng', quantities], 'khung-ten': ['Khung tên', titles],
     'kcs-tuyen': ['Kiểm tra tuyến & trắc dọc', kcsRoute], 'kcs-sieu-cao': ['Kiểm tra siêu cao', kcsSoon('siêu cao, mở rộng')], 'kcs-trac-ngang': ['Kiểm tra trắc ngang', kcsSoon('trắc ngang')],
     'kcs-vach-son': ['Kiểm tra vạch sơn', kcsSoon('vạch sơn theo QCVN 41')], 'kcs-bien-bao': ['Kiểm tra biển báo', kcsSoon('biển báo theo QCVN 41')] };
   function open(name) {

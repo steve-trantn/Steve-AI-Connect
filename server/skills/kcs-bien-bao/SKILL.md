@@ -2,6 +2,7 @@
 name: kcs-bien-bao
 title: Biển báo
 group: Kiểm tra KCS
+ribbon: no
 order: 5
 description: Kiểm tra biển báo theo QCVN 41:2024/BGTVT (đang làm).
 ---

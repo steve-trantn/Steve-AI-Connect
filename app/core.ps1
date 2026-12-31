@@ -935,7 +935,8 @@ function Get-SkillList {
     if ($name -notmatch '^[\w\-]+$' -or @($out | Where-Object { $_.name -eq $name }).Count) { continue }
     if (-not $title) { $title = ($name -replace '-', ' '); $title = $title.Substring(0, 1).ToUpper() + $title.Substring(1) }
     $order = 50; if ($t -match '(?m)^order:\s*(\d+)\s*$') { $order = [int]$Matches[1] }   # place on the ribbon; else by name
-    $out += @{ name = $name; title = $title; description = $desc; group = $group; order = $order }
+    # "ribbon: no": not finished yet, or a button does the same: the typed command stays, no button and not in the chat's menu
+    $out += @{ name = $name; title = $title; description = $desc; group = $group; order = $order; hide = [bool]($t -match '(?m)^ribbon:\s*no\s*$') }
   }
   return @($out | Sort-Object { $_.order }, { $_.name })
 }

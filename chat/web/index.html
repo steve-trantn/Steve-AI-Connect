@@ -10,12 +10,18 @@
   <button id="new" class="ic" title="Phiên mới" aria-label="Phiên mới">✚</button>
   <button id="more" class="ic" title="Tuỳ chọn" aria-label="Tuỳ chọn">⋯</button>
 </header>
-<main id="term"></main>
+<main id="term"><div id="tw"><div id="tx"></div><div id="cover" hidden></div></div></main>
 <div id="vi" hidden role="status" aria-live="polite"></div>
 <footer>
-  <button id="add" class="ic" title="Skill và câu gợi ý" aria-label="Skill và câu gợi ý">＋</button>
-  <textarea id="box" rows="1" placeholder="Nhập yêu cầu…" title="Enter gửi, Shift+Enter xuống dòng. Ô trống: ↑ ↓ Enter Esc và số 1–9 để trả lời khi AI hỏi."></textarea>
-  <button id="send" class="ic pri" title="Gửi (Enter)" aria-label="Gửi">➤</button>
+  <div id="att" hidden></div>
+  <textarea id="box" rows="2" aria-label="Nhập yêu cầu" title="Enter gửi, Shift+Enter xuống dòng, Ctrl+V dán ảnh, ↑ lấy lại câu đã gửi. Khi AI hỏi: ↑ ↓ Enter Esc và số 1–9 để trả lời."></textarea>
+  <div class="frow">
+    <button id="add" class="ic" title="Skill và câu gợi ý" aria-label="Skill và câu gợi ý">＋</button>
+    <button id="pic" class="ic" title="Kèm ảnh (hoặc Ctrl+V để dán)" aria-label="Kèm ảnh"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M4 18l6-5 4 3 3-3 4 4"/></svg></button>
+    <button id="mode" hidden></button>
+    <button id="send" class="ic pri" title="Gửi (Enter)" aria-label="Gửi">➤</button>
+  </div>
+  <input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" multiple hidden>
 </footer>
 <div id="pop" hidden></div>
 <script src="vendor/xterm.js"></script><script src="vendor/addon-fit.js"></script><script src="chat.js"></script><script src="panels.js"></script><script src="guide.js"></script><script src="adscivil.js"></script><script src="about.js"></script><script src="ui.js"></script><script src="boot.js"></script>

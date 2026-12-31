@@ -2,6 +2,7 @@
 name: tdtn2ntd
 title: TDT sang NTD
 group: Chuyển đổi
+ribbon: no
 description: Chuyển số liệu trắc ngang TDT (vnroad, file .tdtn) sang file NTD để nạp vào ADSCivil, giữ tên cọc, lý trình, cao độ, góc và mã địa vật từng điểm; một file hoặc cả thư mục.
 ---
 

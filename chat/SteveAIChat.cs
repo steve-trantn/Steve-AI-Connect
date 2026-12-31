@@ -46,7 +46,7 @@ class ChatForm : Form
     [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
 
     readonly WebView2 web = new WebView2();
-    readonly JavaScriptSerializer json = new JavaScriptSerializer();
+    readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 64 * 1024 * 1024 };   // a pasted picture is a long message
     readonly string appDir = AppDomain.CurrentDomain.BaseDirectory;
     readonly string ps1;
     readonly IntPtr parent = IntPtr.Zero;
@@ -231,6 +231,7 @@ class ChatForm : Form
             case "ui": RunUi(m); break;
             case "connect": OpenConnect((string)m["part"]); break;
             case "savefile": SaveDialog(m); break;
+            case "pic": Post(new { t = "pic", id = m["id"], path = SavePic((string)m["d"]) }); break;
             case "open": OpenExcel((string)m["path"]); break;
             case "snap": SaveSnap(); break;
         }
@@ -316,7 +317,7 @@ class ChatForm : Form
     }
     void OpenConnect(string part)
     {
-        if (part != "home" && part != "update") return;
+        if (part != "home" && part != "update" && part != "options") return;
         try
         {
             var si = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
@@ -391,6 +392,22 @@ class ChatForm : Form
         }
         catch (Exception ex) { LogError(ex); }
         Post(new { t = "savedpath", id = m["id"], path = path, dir = path == "" ? "" : Path.GetDirectoryName(path) });
+    }
+    // a picture pasted into the box -> Steve-CAD-AI\Anh (inside the assistant's own folder, so it may read it without asking).
+    // Only our own files there older than 14 days are cleared. "" = not saved.
+    static string SavePic(string base64)
+    {
+        try
+        {
+            byte[] b = Convert.FromBase64String(base64);
+            if (b.Length < 8 || b.Length > 40 * 1024 * 1024 || b[0] != 0x89 || b[1] != 'P' || b[2] != 'N' || b[3] != 'G') return "";
+            string dir = Path.Combine(Environment.GetEnvironmentVariable("USERPROFILE") ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"Steve-CAD-AI\Anh");
+            Directory.CreateDirectory(dir);
+            foreach (string f in Directory.GetFiles(dir, "dan-*.png")) try { if (File.GetLastWriteTime(f) < DateTime.Now.AddDays(-14)) File.Delete(f); } catch { }
+            string p = Path.Combine(dir, "dan-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N").Substring(0, 6) + ".png");
+            File.WriteAllBytes(p, b); return p;
+        }
+        catch (Exception ex) { LogError(ex); return ""; }
     }
     // only the Excel and IFC files these tables wrote
     void OpenExcel(string path)

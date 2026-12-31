@@ -2,6 +2,7 @@
 name: kcs-trac-ngang
 title: Trắc ngang
 group: Kiểm tra KCS
+ribbon: no
 order: 3
 description: Kiểm tra bề rộng làn, lề, dải phân cách, dốc ngang theo quy mô mặt cắt (đang làm).
 ---

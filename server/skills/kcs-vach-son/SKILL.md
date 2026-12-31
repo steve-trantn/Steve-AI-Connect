@@ -2,6 +2,7 @@
 name: kcs-vach-son
 title: Vạch sơn
 group: Kiểm tra KCS
+ribbon: no
 order: 4
 description: Kiểm tra vạch sơn theo QCVN 41:2024/BGTVT (đang làm).
 ---

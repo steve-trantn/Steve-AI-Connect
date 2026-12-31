@@ -21,7 +21,7 @@ Sau khi kết nối, bạn chỉ cần trò chuyện với trợ lý AI bằng t
 3. **Đăng nhập trợ lý (lần đầu):** trợ lý hỏi tài khoản của hãng ngay trong khung chat, bằng tiếng Anh; dòng chữ vàng phía dưới dịch sang tiếng Việt và chỉ cần bấm gì. Trợ lý nào cũng cần **tài khoản trả phí** (gói miễn phí không dùng được): ChatGPT Plus/Pro, Google AI Plus trở lên hoặc Claude Pro/Max.
 4. **Trong CAD:** mở bản vẽ, sang tab **Steve AI** trên ribbon, bấm **Steve AI** (hoặc gõ `AI`). Lần đầu hiện trang **Hướng dẫn** có sẵn câu lệnh mẫu: bấm một câu rồi gửi, hoặc tự gõ bằng tiếng Việt, ví dụ *"Bản vẽ đang mở có những layer nào?"*.
 
-Muốn thêm hoặc nối lại trợ lý: nút **Thiết lập** trên ribbon (lệnh `STEVECAD`) hoặc menu **⋯ → Thiết lập** trong khung chat. Máy chưa có trợ lý nào thì trang này tự mở.
+Muốn thêm hoặc nối lại trợ lý: nút **Thiết lập** trên ribbon (lệnh `STEVECAD`) hoặc menu **⋯ → Thiết lập trợ lý AI** trong khung chat. Máy chưa có trợ lý nào thì trang này tự mở.
 
 ### Cửa sổ Steve AI Connect (Start menu)
 
@@ -106,9 +106,10 @@ Chi tiết: [server/README.md](server/README.md).
 
 ## Steve AI: làm việc với AI ngay trong CAD
 
+- **Một ô nhập, viết như ô chat thường:** ô tự cao lên theo chữ, Shift+Enter xuống dòng, **Ctrl+V dán ảnh** (ảnh lưu trong `Steve-CAD-AI\Anh`, tự xoá sau 14 ngày), ↑ lấy lại câu đã gửi, Tab dùng câu Claude gợi ý. Khi AI hỏi (xin phép, chọn model) thì trả lời bằng ↑ ↓, số, Enter.
 - **Khung chat:** trong ZWCAD, AutoCAD / Civil 3D (2021-2024, 2026-2027), gõ `AI` là khung Steve AI tự gắn cạnh bản vẽ (`STEVEAIPANEL` để ẩn/hiện). Từ công cụ, shortcut hoặc AutoCAD 2025 thì khung chat mở thành cửa sổ riêng. Cần Windows 10 1809+ và Microsoft Edge WebView2; thiếu thì dùng cửa sổ terminal như trước (hoặc tự chọn trong ••• → Tùy chọn).
 - **Bảng không cần AI:** *Kiểm tra bản vẽ*, *Bóc khối lượng*, *Khung tên*, *Chuẩn layer* mở thành bảng ngay trong khung gắn vào CAD (ribbon hoặc nút **＋**): quét, zoom, sửa, xuất Excel, không tốn lượt AI. Việc khó hơn thì bấm **Nhờ AI** trong bảng.
-- **Kiểm tra KCS (bản thử, miễn phí):** nhóm nút *Kiểm tra KCS* trên ribbon. *Tuyến & trắc dọc* đọc file đã lưu của bản vẽ đang mở (hiện đọc được tim tuyến và trắc dọc vẽ bằng ADSCivil, không cần cài ADSCivil), so từng chỉ tiêu với **TCVN 5729:2012** (đường cao tốc) hoặc **TCVN 4054:2005** (đường ô tô) theo cấp đường bạn chọn, ghi *Không đạt / Cần giải trình / Khuyến nghị / Lệch số liệu*, zoom tới chỗ lỗi, đánh dấu lên bản vẽ (mỗi dấu một block trên layer `KCS-…`), đưa bảng kết quả lên bản vẽ và xuất Excel. Mỗi dòng có nút *Kết quả đúng / Báo sai* để góp ý (lưu trên máy bạn, `Steve-CAD-AI\KCS\phan-hoi.jsonl`). Kết quả là gợi ý kiểm tra, kỹ sư quyết định. Siêu cao, trắc ngang, vạch sơn, biển báo: đang làm.
+- **Kiểm tra KCS (bản thử, miễn phí):** nút *Kiểm tra tuyến* trên ribbon đọc file đã lưu của bản vẽ đang mở (hiện đọc được tim tuyến và trắc dọc vẽ bằng ADSCivil, không cần cài ADSCivil), so từng chỉ tiêu với **TCVN 5729:2012** (đường cao tốc) hoặc **TCVN 4054:2005** (đường ô tô) theo cấp đường bạn chọn, ghi *Không đạt / Cần giải trình / Khuyến nghị / Lệch số liệu*, zoom tới chỗ lỗi, đánh dấu lên bản vẽ (mỗi dấu một block trên layer `KCS-…`), đưa bảng kết quả lên bản vẽ và xuất Excel. Mỗi dòng có nút *Kết quả đúng / Báo sai* để góp ý (lưu trên máy bạn, `Steve-CAD-AI\KCS\phan-hoi.jsonl`). Kết quả là gợi ý kiểm tra, kỹ sư quyết định. Siêu cao, trắc ngang, vạch sơn, biển báo: đang làm.
 - **Sửa font tiếng Việt (không cần AI):** nút *Sửa font* trên ribbon hoặc gõ `SUAFONT`. Chuyển chữ dùng bảng mã cũ **TCVN3** (`.VnTime`, `.VnArialH`…), **VNI** (`VNI-Times`…) và font SHX tiếng Việt trong cả bản vẽ sang **Unicode**: chữ đơn, MTEXT, chữ trong block, thuộc tính khung tên, chữ kích thước, ghi chú, bảng, cả trên các layout. Kiểu chữ đổi sang Arial, Times New Roman hoặc Courier New nên máy khác mở không cần cài font cũ. Bản vẽ trộn nhiều bảng mã vẫn được; chữ đã là Unicode, `%%c`, `Ø20`, `2×3` giữ nguyên. Chương trình cho xem trước rồi mới hỏi, không lưu file, gõ `U` để hoàn tác. Chưa sửa chữ trong xref (mở file đó ra để sửa), tên layer và tên block; chữ quá ngắn, đọc kiểu nào cũng có nghĩa thì để nguyên; font mới có thể rộng hơn nên hãy xem lại khung tên và bảng.
 
   ![Sửa font: trước và sau](docs/sua-font.png)
@@ -117,7 +118,7 @@ Chi tiết: [server/README.md](server/README.md).
 - **Mở Steve AI:** mở cửa sổ Claude Code / ChatGPT Codex / Antigravity đã nối sẵn với CAD, có thể chọn kèm một skill (ví dụ `cong-3d`).
 - **Sang NTD (không cần AI):** nút *Sang NTD* trên ribbon hoặc gõ `CHUYENNTD`. Chọn file trắc ngang `.tkd` hoặc `.tdtn` (TDT), chương trình chuyển sang file NTD để nạp vào ADSCivil, nằm trong thư mục `<tên>_NTD` cạnh file gốc, rồi hiện hộp thoại kết quả. File `.tkd` có tên cọc, lý trình và các điểm mặt đất tự nhiên; mọi cọc đi thẳng (file không có góc chuyển hướng), không có mã địa vật, và cao độ thiết kế, rãnh, hố ga, cống trong file không đưa vào NTD.
 - **Trong ZWCAD / AutoCAD:** tab ribbon **Steve AI**, hoặc gõ lệnh `AI` (mở ngay trợ lý), `STEVEAI` (chọn trợ lý), `STEVEAI-SKILL` (chạy skill), `AI-CONG-3D`, `SUAFONT` (sửa font tiếng Việt), `TKBLOCK` (thống kê block), `CHUYENNTD` (file trắc ngang sang NTD), `STEVECAD` (trang Thiết lập trong khung chat). Lệnh được nạp tự động mỗi khi mở CAD.
-- **Cập nhật:** nút **Cập nhật** trên ribbon kiểm tra, tải (đối chiếu SHA-256) và cài bản mới ngay trong khung chat; cài xong đóng hẳn CAD rồi mở lại.
+- **Cập nhật:** menu **⋯ → Kiểm tra bản mới** trong khung chat (lệnh `STEVEAI-UPDATE`) kiểm tra, tải (đối chiếu SHA-256) và cài bản mới ngay trong khung chat; cài xong đóng hẳn CAD rồi mở lại.
 - Shortcut **Steve AI** trong Start menu mở cửa sổ AI ngoài CAD.
 
 ## Trợ lý AI hỗ trợ
@@ -155,8 +156,8 @@ ChatGPT bản web không dùng được vì chỉ nhận MCP server từ xa qua 
 ## Dòng lệnh (cho IT, cài hàng loạt)
 
 ```bat
-Steve-AI-Connect-Setup-v1.16.2.exe                                                   :: cai het, khong mo cong cu (bam dup cung vay)
-Steve-AI-Connect-Setup-v1.16.2.exe -Connect                                          :: cai + ket noi, ghi nhat ky ra man hinh
+Steve-AI-Connect-Setup-v1.16.3.exe                                                   :: cai het, khong mo cong cu (bam dup cung vay)
+Steve-AI-Connect-Setup-v1.16.3.exe -Connect                                          :: cai + ket noi, ghi nhat ky ra man hinh
 powershell -ExecutionPolicy Bypass -File app\SteveCADConnect.ps1 -Connect                 :: moi CAD + moi tro ly co tren may
 powershell -ExecutionPolicy Bypass -File app\SteveCADConnect.ps1 -Connect -Cad zwcad -Client codex,claude -Test
 powershell -ExecutionPolicy Bypass -File app\SteveCADConnect.ps1 -Connect -Ads2026

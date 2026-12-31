@@ -1,6 +1,6 @@
 ---
 name: xuat-ifc
-title: Export IFC
+title: Xuất IFC
 group: Mô hình 3D / BIM
 description: Xuất khối 3D trong bản vẽ ra file IFC4 hoặc IFC4X3 (IFC 4.3), kèm vật liệu, màu, khối lượng và thông tin phi hình học.
 ---

@@ -104,27 +104,30 @@ function script:Invoke-UpdateCheckNow { $script:hits += 'update' }
 & $try 'OPEN khi đang bận: không mở gì' { $script:Busy = $true; try { Req 'diag' } finally { $script:Busy = $false }; if ($script:hits.Count) { throw 'đã mở' } }
 & $try 'OPEN lần đầu (-Open khi chưa có cửa sổ)' { $script:hits = @(); $script:OpenNext = 'diag'; $e = [DateTime]::Now.AddSeconds(2); while ([DateTime]::Now -lt $e) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 30 }; if ("$($script:hits)" -ne 'diag') { throw 'x' } }
 & $try 'OPEN giá trị lạ bị từ chối' { $q = Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$me`" -Open xyz" -PassThru -WindowStyle Hidden -Wait; if ($q.ExitCode -eq 0) { throw 'nhận' } }
-& $try 'RIBBON sinh menu: XML hợp lệ, 7 nút, icon, lệnh có thật' {
+& $try 'RIBBON sinh menu: XML hợp lệ, gọn (dưới 20 nút), icon, lệnh có thật' {
   Write-CadMenu
   Add-Type -AssemblyName System.IO.Compression.FileSystem
   $z = [IO.Compression.ZipFile]::OpenRead($script:CadMenu); $uids = @()
   try { foreach ($e in $z.Entries) { if ($e.FullName -notlike '*.cui') { continue }; $r = New-Object IO.StreamReader $e.Open(); $x = [xml]$r.ReadToEnd(); $r.Dispose()
       foreach ($n in $x.SelectNodes('//RibbonCommandButton|//RibbonRowPanel|//RibbonRow|//MenuMacro|//PopMenuItem')) { $uids += $n.UID }
-      if ($e.FullName -like '*RibbonRoot*') { $n7 = @($x.SelectNodes("//RibbonPanelSource[@UID='RBN_SAI_P_CONN']//RibbonCommandButton")).Count; $miss = @($x.SelectNodes('//RibbonCommandButton') | ForEach-Object { $_.MenuMacroID }) }
+      if ($e.FullName -like '*RibbonRoot*') { $n7 = @($x.SelectNodes("//RibbonPanelSource[@UID='RBN_SAI_P_CONN3']//RibbonCommandButton")).Count; $miss = @($x.SelectNodes('//RibbonCommandButton') | ForEach-Object { $_.MenuMacroID }) }
       if ($e.FullName -like '*MenuGroup*') { $mm = @($x.SelectNodes('//MenuMacro') | ForEach-Object { $_.UID }) } } } finally { $z.Dispose() }
-  if ($n7 -ne 7) { throw "nút: $n7" }
+  if ($n7 -ne 3) { throw "nút hỗ trợ: $n7" }
+  if ($miss.Count -gt 20) { throw "ribbon có $($miss.Count) nút" }
   if (@($uids | Group-Object | Where-Object { $_.Count -gt 1 }).Count) { throw 'UID trùng' }
   foreach ($m in $miss) { if ($mm -notcontains $m) { throw "thiếu macro $m" } }
   $lsp = [IO.File]::ReadAllText((Join-Path $script:Root 'templates\SteveAI.lsp'))
   $rows = @([IO.File]::ReadAllLines((Join-Path $script:AppHome 'ribbon.txt')) | Where-Object { $_ -like "Hỗ trợ`t*" })
   $tit = @([IO.File]::ReadAllLines((Join-Path $script:AppHome 'ribbon.txt')) | ForEach-Object { ($_ -split "`t")[0] } | Select-Object -Unique)
-  if (($tit -join '|') -ne 'Trợ lý AI|Bản vẽ|Khối lượng|Mô hình 3D / BIM|Kiểm tra KCS|Chuyển đổi|Skill của tôi|Không cần AI|Giải pháp|Hỗ trợ') { throw "nhóm: $($tit -join '|')" }
+  if (($tit -join '|') -ne 'Trợ lý AI|Bản vẽ|Mô hình và kiểm tra|Chuyển đổi|Skill của tôi|Giải pháp|Hỗ trợ') { throw "nhóm: $($tit -join '|')" }
   if (@($miss).Count -ne @([IO.File]::ReadAllLines((Join-Path $script:AppHome 'ribbon.txt'))).Count) { throw 'ribbon.txt và cuix khác số nút' }
-  if ($rows.Count -ne 7) { throw "ribbon.txt $($rows.Count)" }
-  $rows += @([IO.File]::ReadAllLines((Join-Path $script:AppHome 'ribbon.txt')) | Where-Object { $_ -like "Không cần AI`tlarge`t*TKBLOCK`tSAI_TKB" })
-  $rows += @([IO.File]::ReadAllLines((Join-Path $script:AppHome 'ribbon.txt')) | Where-Object { $_ -like "Không cần AI`tlarge`t*CHUYENNTD`tSAI_NTD" })
-  $rows += @([IO.File]::ReadAllLines((Join-Path $script:AppHome 'ribbon.txt')) | Where-Object { $_ -like "Không cần AI`tlarge`t*SUAFONT`tSAI_FONT" })
-  if ($rows.Count -ne 10) { throw 'thiếu nút Sửa font (SUAFONT), Thống kê block (TKBLOCK) hoặc Sang NTD (CHUYENNTD)' }
+  if ($rows.Count -ne 3) { throw "ribbon.txt $($rows.Count)" }
+  $rows += @([IO.File]::ReadAllLines((Join-Path $script:AppHome 'ribbon.txt')) | Where-Object { $_ -like "Bản vẽ`tsmall`t*TKBLOCK`tSAI_TKB" })
+  $rows += @([IO.File]::ReadAllLines((Join-Path $script:AppHome 'ribbon.txt')) | Where-Object { $_ -like "Chuyển đổi`tsmall`t*CHUYENNTD`tSAI_NTD" })
+  $rows += @([IO.File]::ReadAllLines((Join-Path $script:AppHome 'ribbon.txt')) | Where-Object { $_ -like "Bản vẽ`tlarge`t*SUAFONT`tSAI_FONT" })
+  if (@([IO.File]::ReadAllLines((Join-Path $script:AppHome 'ribbon.txt')) | Where-Object { $_ -match 'đang làm' }).Count) { throw 'có nút chưa làm xong' }
+  foreach ($c in 'STEVEAI-CLAUDE', 'STEVEAI-CODEX', 'STEVEAI-ANTIGRAVITY', 'STEVEAI-SKILL', 'STEVEAI-UPDATE', 'STEVEAI-OPTIONS', 'STEVEAI-SHARE', 'STEVEAI-FEATURE') { if (-not $lsp.Contains("(defun c:$c ")) { throw "mất lệnh $c" } }   # off the ribbon, still typed
+  if ($rows.Count -ne 6) { throw 'thiếu nút Sửa font (SUAFONT), Thống kê block (TKBLOCK) hoặc Sang NTD (CHUYENNTD)' }
   foreach ($l in $rows) { $f = $l -split "`t"; $c = ($f[4] -split ' ')[-1]; if (-not $lsp.Contains("(defun c:$c ")) { throw "thiếu lệnh $c" }; if (-not (Test-Path (Join-Path $script:AppHome "icons\$($f[5])16.png"))) { throw "thiếu icon $($f[5])" } }
   $d = 0; foreach ($ch in ($lsp -replace '"(\\.|[^"\\])*"|;[^\r\n]*', '').ToCharArray()) { if ($ch -eq '(') { $d++ } elseif ($ch -eq ')') { $d-- } }; if ($d) { throw "ngoặc LISP lệch $d" }
   # sheet of the new icons, for a look

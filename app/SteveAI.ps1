@@ -40,7 +40,7 @@ try {
   }
   $exe = @{ claudecode = (Find-Exe 'claude'); codex = (Find-Codex); antigravity = (Find-Exe 'agy') }
   if ($Info) {
-    $o = @{ default = [string](Get-Setting 'DefaultAI' ''); skills = @(Get-SkillList | ForEach-Object { @{ name = $_.name; title = $_.title; description = $_.description } })
+    $o = @{ default = [string](Get-Setting 'DefaultAI' ''); skills = @(Get-SkillList | Where-Object { -not $_.hide } | ForEach-Object { @{ name = $_.name; title = $_.title; description = $_.description } })
       clients = @($script:LaunchClients | ForEach-Object { @{ id = $_; label = $script:ClientLabel[$_]; ok = [bool]$exe[$_] } }) }
     [Console]::Out.Write(($o | ConvertTo-Json -Depth 5 -Compress)); exit 0
   }

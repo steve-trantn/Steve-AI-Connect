@@ -38,34 +38,26 @@ function Write-CadMenu {
   $btn = [ordered]@{}
   function Add-Btn($id, $text, $tipText, $cmd, $ico, $bg, $fg) { $btn[$id] = @{ id = $id; text = $text; tip = $tipText; cmd = $cmd; ico = $ico; bg = $bg; fg = $fg } }
   Add-Btn 'OPEN'   "Steve AI"        'Mở cửa sổ chat với trợ lý AI mặc định (lệnh tắt: AI)' 'AI' 'AI' $blue $gold
-  Add-Btn 'CLAUDE' 'Claude Code'     'Mở Claude Code nối với bản vẽ (STEVEAI-CLAUDE)' 'STEVEAI-CLAUDE' 'CL' ([Drawing.Color]::FromArgb(204, 120, 92)) $white
-  Add-Btn 'CODEX'  'ChatGPT Codex'   'Mở ChatGPT Codex nối với bản vẽ (STEVEAI-CODEX)' 'STEVEAI-CODEX' 'CO' ([Drawing.Color]::FromArgb(16, 163, 127)) $white
-  Add-Btn 'GEMINI' 'Antigravity (Gemini)' 'Mở Antigravity (Gemini) nối với bản vẽ (STEVEAI-ANTIGRAVITY)' 'STEVEAI-ANTIGRAVITY' 'AG' ([Drawing.Color]::FromArgb(52, 168, 83)) $white
   $skills = @(Get-SkillList)
   $i = 0
-  foreach ($s in $skills) {
+  foreach ($s in @($skills | Where-Object { -not $_.hide })) {
     $i++
     $c = 'AI-' + ((ConvertTo-Ascii $s.name).ToUpper() -replace '[^A-Z0-9\-]', '-')
     $d = $s.description; if ($d.Length -gt 220) { $d = $d.Substring(0, 217).TrimEnd() + '...' }
     Add-Btn "SK$i" $s.title "$d ($c)" $c '' $gold $dark
     $btn["SK$i"].draw = $s.name; $btn["SK$i"].group = $s.group
   }
-  Add-Btn 'SKILL'  'Chọn skill…'     'Chọn một skill trong danh sách rồi mở AI chạy skill đó (STEVEAI-SKILL)' 'STEVEAI-SKILL' '≡' $gold $dark
   Add-Btn 'TKB'    'Thống kê block'  'Chọn block / đối tượng (1 hoặc nhiều, Enter), đếm số lượng, vẽ bảng vào CAD và xuất Excel (TKBLOCK)' 'TKBLOCK' 'TK' $gold $dark
   Add-Btn 'FONT'   'Sửa font'        'Chuyển chữ font cũ TCVN3 (.VnTime), VNI trong cả bản vẽ sang Unicode: chữ, block, thuộc tính, kích thước, bảng; xem trước rồi mới đổi, không cần AI (SUAFONT)' 'SUAFONT' 'F' $gold $dark
   Add-Btn 'NTD'    'Sang NTD'        'Chọn file trắc ngang .tkd hoặc .tdtn, chuyển sang file NTD để nạp vào ADSCivil, không cần AI (CHUYENNTD)' 'CHUYENNTD' 'N' $gold $dark
   Add-Btn 'CONN'   "Thiết lập"       'Chọn hoặc cài trợ lý AI, kết nối lại, ngay trong khung chat (STEVECAD)' 'STEVECAD' 'S' $blue $white
-  Add-Btn 'UPD'    'Cập nhật'        'Kiểm tra và cài bản mới của Steve AI Connect; cài xong cần đóng rồi mở lại CAD (STEVEAI-UPDATE)' 'STEVEAI-UPDATE' '^' $blue $white
-  Add-Btn 'OPT'    'Tùy chọn'        'Mở Tùy chọn nâng cao của Steve AI Connect (STEVEAI-OPTIONS)' 'STEVEAI-OPTIONS' 'O' $blue $white
-  Add-Btn 'SHARE'  'Chia sẻ skill'   'Gửi skill bạn tự tạo cho Steve duyệt (STEVEAI-SHARE)' 'STEVEAI-SHARE' 'S' $gold $dark
-  Add-Btn 'FEAT'   'Đề xuất'         'Đề xuất tính năng mới hoặc góp ý (STEVEAI-FEATURE)' 'STEVEAI-FEATURE' '!' $gold $dark
   Add-Btn 'DIAG'   'Báo lỗi'         'Báo lỗi cho Steve: mô tả, xem trước thông tin chẩn đoán rồi gửi (STEVEAI-DIAG)' 'STEVEAI-DIAG' '+' $blue $white
   Add-Btn 'HELP'   'Hướng dẫn'       "Các lệnh Steve AI và liên hệ hỗ trợ: $($script:Contact) (STEVEAI-HELP)" 'STEVEAI-HELP' '?' ([Drawing.Color]::FromArgb(95, 99, 104)) $white
 
   Add-Btn 'ADSC'   'ADSCivil BIM'    'Giới thiệu giải pháp ADSCivil BIM và đăng ký dùng thử miễn phí (STEVEAI-ADSCIVIL)' 'STEVEAI-ADSCIVIL' 'A' ([Drawing.Color]::FromArgb(22, 163, 74)) $white
 
   # drawn icons (app\icons.ps1); the assistants keep their real logos
-  foreach ($p0 in @(@('OPEN', 'open'), @('ADSC', 'adscivil'), @('TKB', 'table'), @('NTD', 'tdtn2ntd'), @('FONT', 'font'), @('SKILL', 'list'), @('CONN', 'connect'), @('HELP', 'help'), @('UPD', 'update'), @('OPT', 'options'), @('SHARE', 'share'), @('FEAT', 'feature'), @('DIAG', 'diag'))) { $btn[$p0[0]].draw = $p0[1] }
+  foreach ($p0 in @(@('OPEN', 'open'), @('ADSC', 'adscivil'), @('TKB', 'table'), @('NTD', 'tdtn2ntd'), @('FONT', 'font'), @('CONN', 'connect'), @('HELP', 'help'), @('DIAG', 'diag'))) { $btn[$p0[0]].draw = $p0[1] }
 
   $hdr = '<?xml version="1.0"?>'
   $ns = 'xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"'
@@ -110,27 +102,32 @@ $body
       </RibbonRow>
     </RibbonPanelSource>
 "@ }
-  $skillIds = @($btn.Keys | Where-Object { $_ -like 'SK*' -and $_ -ne 'SKILL' })
-  $pAi = & $panel 'AI' 'Trợ lý AI' ((& $rbtn 'OPEN' 'LargeWithText') + (& $stack 'AI' @('CLAUDE', 'CODEX', 'GEMINI')))
-  # one panel per type of work, small buttons in columns of three; "Chọn skill" ends the last one
-  $groups = @(); $gi = 0; $pSk = ''
-  foreach ($gn in $script:SkillGroups) {
-    $ids = @($skillIds | Where-Object { $btn[$_].group -eq $gn }); if ($gn -eq $script:SkillGroups[-1]) { $ids += 'SKILL' }
-    if (-not $ids) { continue }
-    $gi++; $body = ''
-    for ($j = 0; $j -lt $ids.Count; $j += 3) { $body += (& $stack "G${gi}_$j" @($ids[$j..([Math]::Min($j + 2, $ids.Count - 1))])) + "`r`n" }
-    $pSk += & $panel "G$gi" $gn $body
-    $groups += @{ key = "G$gi"; title = $gn; ids = $ids }
+  # The number in the keys: change it when panels are added or moved. ZWCAD keeps the place of a panel it has seen before and
+  # puts new ones behind, so an updated PC would show them in another order than a new one.
+  # The tab, left to right: key, title, large buttons, small buttons (columns of three). Few buttons on purpose: the assistant is
+  # chosen inside the chat; update, options, sharing a skill and suggestions are in its menu. A skill goes to the panel of its group.
+  $of = { param($names) @($btn.Keys | Where-Object { $_ -match '^SK\d+$' -and $btn[$_].group -in $names }) }
+  $layout = @(
+    @{ key = 'AI3';   title = 'Trợ lý AI';           large = @('OPEN'); small = @() }
+    @{ key = 'DW3';   title = 'Bản vẽ';              large = @('FONT'); small = @(& $of 'Bản vẽ') + @(& $of 'Khối lượng') + 'TKB' }
+    @{ key = 'BM3';   title = 'Mô hình và kiểm tra'; large = @();       small = @(& $of @('Mô hình 3D / BIM', 'Kiểm tra KCS')) }
+    @{ key = 'CV3';   title = 'Chuyển đổi';          large = @();       small = @(& $of 'Chuyển đổi') + 'NTD' }
+    @{ key = 'SK3';   title = 'Skill của tôi';       large = @();       small = @(& $of 'Skill của tôi') }
+    @{ key = 'ADSC3'; title = 'Giải pháp';           large = @('ADSC'); small = @() }
+    @{ key = 'CONN3'; title = 'Hỗ trợ';              large = @();       small = @('CONN', 'HELP', 'DIAG') }
+  ) | Where-Object { $_.large.Count + $_.small.Count }
+  $panels = foreach ($p in $layout) {
+    $body = ''
+    foreach ($id in $p.large) { $body += (& $rbtn $id 'LargeWithText') }
+    for ($j = 0; $j -lt $p.small.Count; $j += 3) { $body += (& $stack "$($p.key)_$j" @($p.small[$j..([Math]::Min($j + 2, $p.small.Count - 1))])) + "`r`n" }
+    & $panel $p.key $p.title $body
   }
-  $pTk = & $panel 'TK' 'Không cần AI' ((& $rbtn 'FONT' 'LargeWithText') + (& $rbtn 'TKB' 'LargeWithText') + (& $rbtn 'NTD' 'LargeWithText'))
-  $pAd = & $panel 'ADSC' 'Giải pháp' (& $rbtn 'ADSC' 'LargeWithText')
-  $pCn = & $panel 'CONN' 'Hỗ trợ' ((& $stack 'CN' @('CONN', 'UPD', 'OPT')) + "`r`n" + (& $stack 'CN2' @('SHARE', 'FEAT', 'DIAG')) + "`r`n" + (& $stack 'CN3' @('HELP')))
-  $refs = foreach ($p in @('AI') + @($groups | ForEach-Object { $_.key }) + 'TK' + 'ADSC' + 'CONN') { "      <RibbonPanelSourceReference UID=`"RBN_SAI_PR_$p`" PanelId=`"RBN_SAI_P_$p`" ResizeStyle=`"Default`">`r`n        $rev`r`n      </RibbonPanelSourceReference>" }
+  $refs = foreach ($p in @($layout | ForEach-Object { $_.key })) { "      <RibbonPanelSourceReference UID=`"RBN_SAI_PR_$p`" PanelId=`"RBN_SAI_P_$p`" ResizeStyle=`"Default`">`r`n        $rev`r`n      </RibbonPanelSourceReference>" }
   $ribbon = @"
 $hdr
 <RibbonRoot>
   <RibbonPanelSourceCollection $ns>
-$pAi$pSk$pTk$pAd$pCn  </RibbonPanelSourceCollection>
+$($panels -join '')  </RibbonPanelSourceCollection>
   <RibbonTabSourceCollection>
     <RibbonTabSource Text="Steve AI" UID="RBN_SAI_TAB" DisplayType="Full" DefaultDisplay="AddToWorkSpace" WorkspaceBehavior="MergeOrAddTab">
       $rev
@@ -146,7 +143,7 @@ $($refs -join "`r`n")
   $pmi = { param($id) "    <PopMenuItem IsSeparator=`"false`" hasDiesel=`"false`" UID=`"PMI_SAI_$id`">`r`n      $rev`r`n      <NameRef UID=`"XLS_SAI_M_$id`" xlate=`"true`">$(ConvertTo-Xml $btn[$id].text)</NameRef>`r`n      <MenuItem>`r`n        <MacroRef MenuMacroID=`"MMU_SAI_$id`" />`r`n      </MenuItem>`r`n    </PopMenuItem>" }
   $sepItem = { $script:SaiSep++; "    <PopMenuItem IsSeparator=`"true`" hasDiesel=`"false`" UID=`"PMI_SAI_S$($script:SaiSep)`">`r`n      $rev`r`n    </PopMenuItem>" }
   $script:SaiSep = 0
-  $items = @('OPEN', 'CLAUDE', 'CODEX', 'GEMINI' | ForEach-Object { & $pmi $_ }) + (& $sepItem) + @($groups | ForEach-Object { @($_.ids | ForEach-Object { & $pmi $_ }) + (& $sepItem) }) + (& $pmi 'FONT') + (& $pmi 'TKB') + (& $pmi 'NTD') + (& $sepItem) + (& $pmi 'ADSC') + (& $sepItem) + @('CONN', 'UPD', 'OPT', 'SHARE', 'FEAT', 'DIAG', 'HELP' | ForEach-Object { & $pmi $_ })
+  $items = @(foreach ($p in $layout) { if ($p -ne $layout[0]) { & $sepItem }; foreach ($id in @($p.large) + @($p.small)) { & $pmi $id } })
   $pop = "$hdr`r`n<PopMenuRoot $ns>`r`n  <PopMenu hasDiesel=`"false`" UID=`"PMU_SAI_ROOT`">`r`n    $rev`r`n    <Alias>POP1</Alias>`r`n    <Name xlate=`"true`" UID=`"XLS_SAI_POP`">Steve AI</Name>`r`n$($items -join "`r`n")`r`n  </PopMenu>`r`n</PopMenuRoot>`r`n"
 
   $parts = [ordered]@{
@@ -162,17 +159,11 @@ $($refs -join "`r`n")
     $parts["$n.cui"] = "$hdr`r`n<$n $ns />`r`n"
   }
   $images = [ordered]@{}
-  # the assistants' buttons use their real logos (installed apps / shipped Gemini logo), the others a lettered icon
-  $aiOf = @{ CLAUDE = 'claudecode'; CODEX = 'codex'; GEMINI = 'antigravity' }
   foreach ($b in $btn.Values) {
     foreach ($sz in 16, 32) {
       $png = $null
-      if ($aiOf[$b.id]) {
-        $bm = Get-IconBitmap (Get-AiIconSource $aiOf[$b.id]) $sz
-        if ($bm) { $ms = New-Object IO.MemoryStream; $bm.Save($ms, [Drawing.Imaging.ImageFormat]::Png); $bm.Dispose(); $png = $ms.ToArray() }
-      }
       if (-not $png -and $b.draw) {
-        $bm = if ($b.id -like 'SK*' -and $b.id -ne 'SKILL') { New-SkillIcon $b.draw $sz } else { New-DrawnIcon $b.draw $sz }
+        $bm = if ($b.id -like 'SK*') { New-SkillIcon $b.draw $sz } else { New-DrawnIcon $b.draw $sz }
         $ms = New-Object IO.MemoryStream; $bm.Save($ms, [Drawing.Imaging.ImageFormat]::Png); $bm.Dispose(); $png = $ms.ToArray()
       }
       $images["SAI_$($b.id)$sz.png"] = $(if ($png) { , $png } else { , (New-MenuIcon $b.ico $b.bg $b.fg $sz) })
@@ -182,8 +173,8 @@ $($refs -join "`r`n")
   # the same buttons for the AutoCAD / Civil 3D plugin (chat\SteveAIRibbon.cs): a text file and the icons
   $icoDir = Join-Path $script:AppHome 'icons'; New-Item -ItemType Directory -Force $icoDir | Out-Null
   foreach ($n in $images.Keys) { try { [IO.File]::WriteAllBytes((Join-Path $icoDir $n), [byte[]]$images[$n]) } catch {} }
-  $rows = foreach ($d0 in @(, @('Trợ lý AI', @('OPEN', 'CLAUDE', 'CODEX', 'GEMINI'))) + @($groups | ForEach-Object { , @($_.title, $_.ids) }) + @(, @('Không cần AI', @('FONT', 'TKB', 'NTD'))) + @(, @('Giải pháp', @('ADSC'))) + @(, @('Hỗ trợ', @('CONN', 'UPD', 'OPT', 'SHARE', 'FEAT', 'DIAG', 'HELP')))) {
-    foreach ($id in $d0[1]) { $b = $btn[$id]; (@($d0[0], $(if ($id -in 'OPEN', 'FONT', 'TKB', 'NTD', 'ADSC') { 'large' } else { 'small' }), $b.text, $b.tip, "(if (not steveai-run) (load `"$lisp`")) $($b.cmd)", "SAI_$id") | ForEach-Object { $_ -replace '[\t\r\n]+', ' ' }) -join "`t" }
+  $rows = foreach ($p in $layout) {
+    foreach ($id in @($p.large) + @($p.small)) { $b = $btn[$id]; (@($p.title, $(if ($id -in $p.large) { 'large' } else { 'small' }), $b.text, $b.tip, "(if (not steveai-run) (load `"$lisp`")) $($b.cmd)", "SAI_$id") | ForEach-Object { $_ -replace '[\t\r\n]+', ' ' }) -join "`t" }
   }
   [IO.File]::WriteAllLines((Join-Path $script:AppHome 'ribbon.txt'), [string[]]$rows, (New-Object Text.UTF8Encoding $false))
 

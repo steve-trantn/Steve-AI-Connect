@@ -247,7 +247,8 @@ const Ui = typeof document === 'undefined' ? null : (() => {
       el('div', { className: 'aask' }, el('p', { textContent: A.name + ' · ' + A.phone }), web('Nhắn qua Facebook', A.facebook, '✓ Đã mở Facebook trong trình duyệt.', 'pri')),
       el('h2', { className: 'ahead', textContent: A.headline }), list(A.points), el('p', { className: 'dim', textContent: A.proof }),
       el('h2', { className: 'ahead', textContent: P.title }), el('p', { textContent: P.lead }),
-      el('div', { className: 'ubtn' }, web('Tải S-Studio', P.url, '✓ Đã mở trang S-Studio trong trình duyệt.', 'pri')), el('img', { src: P.image, alt: 'S-Studio', className: 'aimg' }), list(P.points));
+      el('div', { className: 'ubtn' }, web('Tải S-Studio', P.url, '✓ Đã mở trang S-Studio trong trình duyệt.', 'pri')), el('img', { src: P.image, alt: 'S-Studio', className: 'aimg' }), list(P.points),
+      el('div', { className: 'ubtn' }, btn('Xem ' + ADSCIVIL.title, () => open('ui-adscivil'))));
     body.scrollTop = 0;
   }
   // short silent clips, one after the other; the picture alone when there are none, they cannot play, or Windows animations are off
