@@ -133,6 +133,7 @@ $('more').onclick = () => popup($('more'), [
   { text: 'Chữ lớn hơn', keep: true, act: () => zoom(1) }, { text: 'Chữ nhỏ hơn', keep: true, act: () => zoom(-1) },
   { text: 'Thiết lập', sub: 'Chọn hoặc cài trợ lý AI', act: () => Ui.open('ui-setup') },
   { text: 'ADSCivil BIM', sub: 'Giới thiệu, dùng thử miễn phí', act: () => Ui.open('ui-adscivil') },
+  { text: 'Giới thiệu', sub: 'Đào tạo AI, làm app theo yêu cầu, S-Studio', act: () => Ui.open('ui-about') },
   { text: 'Hướng dẫn, câu lệnh mẫu', sub: 'Bấm ví dụ là dùng được ngay', act: () => Ui.open('ui-help') }, { text: 'Báo lỗi cho Steve', act: () => Ui.open('ui-diag') },
   { head: 'AI có thể nhầm. Sai thì gõ UNDO trong CAD.' },
 ]);
@@ -141,7 +142,7 @@ $('more').onclick = () => popup($('more'), [
 // The assistant's own screen stays as it is; the bar under it says in Vietnamese what to press.
 const VI = [
   [/Choose the text style/i, 'Chọn màu chữ cho khung này: cứ bấm <b>Enter</b> (giữ mặc định).'],
-  [/Select login method|Claude account with subscription/i, 'Chọn cách đăng nhập: bấm <b>1</b> (tài khoản Claude Pro/Max) rồi <b>Enter</b>. Trình duyệt mở trang đăng nhập Claude.'],
+  [/Select login method|Claude account with subscription/i, 'Chọn cách đăng nhập: bấm <b>1</b> (tài khoản Claude Pro/Max) rồi <b>Enter</b>. Trình duyệt mở trang đăng nhập Claude. Chưa có tài khoản: <span class="lnk" data-signup="1">đăng ký tại đây</span> (cần gói Pro hoặc Max).'],
   [/Sign in with ChatGPT/i, 'Chọn <b>Sign in with ChatGPT</b> (dòng 1) rồi <b>Enter</b>. Trình duyệt mở ra: đăng nhập tài khoản ChatGPT, bấm <b>Continue</b>, rồi quay lại đây.'],
   [/(Sign|Log) ?in with Google|accounts\.google\.com/i,'Đăng nhập Google: trình duyệt mở ra, chọn tài khoản Gmail, bấm <b>Allow / Cho phép</b>, rồi quay lại đây.'],
   [/Sign in required|Please sign in|not signed in|(Sign|Log) ?in to continue/i, 'Trợ lý cần đăng nhập tài khoản của hãng. Làm theo các dòng trên, trình duyệt sẽ mở trang đăng nhập.'],
@@ -165,6 +166,7 @@ function viScan() {
   const bar = $('vi'), html = out.map(x => '<div>🇻🇳 ' + x + '</div>').join('');
   if (bar.innerHTML !== html) { bar.innerHTML = html; bar.hidden = !out.length; try { fit.fit(); } catch (e) {} }
 }
+$('vi').onclick = e => { if (e.target.closest('[data-signup]')) post({ t: 'link', u: CLAUDE_SIGNUP }); };
 const viLater = () => { clearTimeout(viT); viT = setTimeout(viScan, 250); };
 
 host.addEventListener('message', ev => {

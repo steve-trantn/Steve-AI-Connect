@@ -16,6 +16,11 @@ $script:Author    = 'Steve Tran'
 $script:Phone     = '0987 779 228'
 $script:Contact   = "$($script:Author) | $($script:Phone)"
 $script:RepoUrl   = 'https://github.com/steve-trantn/Steve-AI-Connect'
+# the author's page and S-Studio: the same addresses are in chat\web\about.js
+$script:FacebookUrl = 'https://web.facebook.com/s.trantrungnguyen'
+$script:SStudioUrl  = 'https://github.com/steve-trantn/Sstudio'
+# Claude's own sign-up page (no referral link: Anthropic forbids handing those out by automated means) for people without a Claude account; the same address is in chat\web\guide.js
+$script:ClaudeSignupUrl = 'https://claude.ai/login'
 # server for feedback, shared skills and opt-in error reports (register\Code.gs deployed as a web app, the .../exec address)
 $script:RegisterUrl = 'https://script.google.com/macros/s/AKfycbxxGPIt7HH86zXb0LUuc4nDyPKUPjdZn0vUT8df73YQha0gQfTZahNctXeyKDUraFXh3Q/exec'
 if ($env:STEVECAD_REGURL) { $script:RegisterUrl = $env:STEVECAD_REGURL }   # tests
@@ -788,6 +793,37 @@ function Install-ClaudeCode {
   if (-not (Find-Exe 'claude')) { throw 'Chưa cài được Claude Code (kiểm tra Internet, phần mềm diệt virus). Tải tại claude.com/claude-code rồi mở lại công cụ.' }
   Write-Log '  Đã cài Claude Code.' 'ok'
 }
+# $false only when Claude Code itself says nobody is signed in; anything unclear (old version, no answer in time) counts as signed in
+function Test-ClaudeSignedIn([string]$exe) {
+  if ($env:ANTHROPIC_API_KEY -or $env:ANTHROPIC_AUTH_TOKEN -or $env:CLAUDE_CODE_OAUTH_TOKEN) { return $true }
+  $p = $null
+  try {
+    $psi = New-Object Diagnostics.ProcessStartInfo $exe, 'auth status'
+    $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+    $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    $p = [Diagnostics.Process]::Start($psi); $p.StandardInput.Close()
+    $o = $p.StandardOutput.ReadToEndAsync(); $null = $p.StandardError.ReadToEndAsync()
+    if (-not $p.WaitForExit(10000)) { $p.Kill(); return $true }
+    if (-not $o.Wait(2000)) { return $true }
+    return -not ($o.Result -match '"loggedIn"\s*:\s*false')
+  } catch { return $true } finally { if ($p) { $p.Dispose() } }
+}
+# Chrome when this PC has it, else the default browser
+function Open-InChrome([string]$url) {
+  $chrome = foreach ($h in 'HKCU:', 'HKLM:') { (Get-ItemProperty "$h\Software\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe" -ErrorAction SilentlyContinue).'(default)' }
+  $chrome = @($chrome | Where-Object { $_ -and (Test-Path -LiteralPath $_) })[0]
+  if ($chrome) { Start-Process $chrome -ArgumentList $url } else { Start-Process $url }
+}
+# Claude Code starts and nobody is signed in: open the sign-up page, once per PC. Returns $true when it was opened. Never stops the start.
+function Open-ClaudeSignup([string]$exe) {
+  try {
+    if ((Get-Setting 'ClaudeSignupDone' $false) -or -not $exe) { return $false }
+    $in = Test-ClaudeSignedIn $exe
+    if (-not $in) { Open-InChrome $script:ClaudeSignupUrl }
+    Set-Setting 'ClaudeSignupDone' $true   # signed in already: no need to ask again at every start
+    return (-not $in)
+  } catch { return $false }
+}
 # npm.cmd (not npm.ps1, which "running scripts is disabled" blocks); installs Node.js LTS when missing
 function Get-NpmCmd {
   if (-not (Find-Exe 'npm.cmd')) {
@@ -1501,7 +1537,7 @@ function Get-LoginGuide([string]$client) {
   $g = switch ($client) {
     'codex'       { @("• Sign in with ChatGPT  →  Enter. Trình duyệt mở ra: đăng nhập tài khoản ChatGPT trả phí (Plus/Pro), bấm Continue, rồi quay lại cửa sổ.") }
     'antigravity' { @("• Trình duyệt mở trang đăng nhập Google: chọn tài khoản Gmail, bấm Allow / Cho phép, rồi quay lại cửa sổ.", "• Không thấy trình duyệt mở: chọn đường link trong cửa sổ, Ctrl+C, dán vào trình duyệt.") }
-    'claudecode'  { @("• Choose the text style  →  Enter (giữ mặc định).", "• Select login method  →  1 (tài khoản Claude Pro/Max), Enter. Trình duyệt mở ra để đăng nhập.", "• Login successful. Press Enter  →  Enter.") }
+    'claudecode'  { @("• Choose the text style  →  Enter (giữ mặc định).", "• Chưa có tài khoản Claude: đăng ký ở trang Claude vừa mở trong trình duyệt (cần gói Pro hoặc Max), rồi quay lại đây.", "• Select login method  →  1 (tài khoản Claude Pro/Max), Enter. Trình duyệt mở ra để đăng nhập.", "• Login successful. Press Enter  →  Enter.") }
     'gemini'      { @("• Gemini dùng API key đã lưu (dự án Google đã bật thanh toán). Lỗi 403 / free tier: đổi sang ChatGPT hoặc Antigravity.") }
     default       { @() }
   }

@@ -28,4 +28,15 @@ $rc = $null; $thrown = ''; try { $rc = Invoke-Exe "$tmp\fake" @('--version') -Qu
 Check 'chương trình bị Windows chặn: trả mã lỗi, không dừng cả bước' (-not $thrown -and $rc -is [int] -and $rc -ne 0)
 Check 'chương trình bị Windows chặn: lý do ghi tên chương trình' ((Get-ExeReason) -match 'fake')
 Check 'Find-Python nhận tham số bản con' ((Get-Command Find-Python).Parameters.ContainsKey('Minor'))
+# Claude sign-up page: opens once, only when Claude Code says nobody is signed in
+$script:urls = @(); function Open-InChrome([string]$url) { $script:urls += $url }
+foreach ($n in 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN') { [Environment]::SetEnvironmentVariable($n, $null) }
+function FakeClaude($n, $body) { $f = "$tmp\$n.cmd"; [IO.File]::WriteAllText($f, "@echo off`r`n$body`r`n"); return $f }
+$out = FakeClaude 'out' "echo { `"loggedIn`": false }`r`nexit /b 1"; $in = FakeClaude 'in' 'echo { "loggedIn": true }'; $old = FakeClaude 'old' "echo unknown command`r`nexit /b 1"
+function Signup($exe) { $script:urls = @(); Set-Setting 'ClaudeSignupDone' $false; [void](Open-ClaudeSignup $exe); return $script:urls.Count }
+Check 'đăng ký Claude: đã đăng nhập thì không mở' ((Signup $in) -eq 0)
+Check 'đăng ký Claude: bản cũ không trả lời được thì không mở' ((Signup $old) -eq 0)
+Check 'đăng ký Claude: file không chạy được thì không mở, không báo lỗi' ((Signup "$tmp\khong-co.exe") -eq 0)
+Check 'đăng ký Claude: chưa đăng nhập thì mở đúng link' ((Signup $out) -eq 1 -and $script:urls[0] -eq $script:ClaudeSignupUrl)
+[void](Open-ClaudeSignup $out); Check 'đăng ký Claude: chỉ mở một lần' ($script:urls.Count -eq 1)
 if ($fail) { "FAILED: $fail"; exit 1 } else { '=== ALL PASSED ===' }

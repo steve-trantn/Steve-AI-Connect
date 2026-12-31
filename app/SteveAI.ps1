@@ -79,17 +79,24 @@ try {
   # C:\Program Files\WindowsApps) through wt.exe loses the quotes. Windows 11 opens .cmd files in
   # the default terminal (Windows Terminal), older Windows in a console window.
   $q = { param($s) '"' + ($s -replace '%', '%%' -replace '"', '""') + '"' }
-  $cmdLine = (@($exe[$Client]) + $args0 | ForEach-Object { & $q $_ }) -join ' '
-  if ($exe[$Client] -match '\.(cmd|bat)$') { $cmdLine = 'call ' + $cmdLine }
+  $line = { param($a) $l = (@($exe[$Client]) + $a | ForEach-Object { & $q $_ }) -join ' '; if ($exe[$Client] -match '\.(cmd|bat)$') { "call $l" } else { $l } }
+  $run = @(& $line $args0)
+  # Codex can stop with "failed to open daemon process: Access is denied" when Windows blocks its
+  # background server: start it once more without that server (the screen cannot be read, so on any error)
+  if ($Client -eq 'codex' -and $args0 -notcontains '--no-daemon') {
+    $again = if ($Resume) { @('resume', '--no-daemon') + @($args0 | Select-Object -Skip 1) } else { @('--no-daemon') + $args0 }
+    $run += 'if not errorlevel 1 goto :eof', 'echo.', 'echo Codex dung vi loi. Dang mo lai, khong dung tien trinh nen...', (& $line $again)
+  }
   $runDir = Join-Path $script:AppHome 'run'
   New-Item -ItemType Directory -Force $runDir | Out-Null
   $bat = Join-Path $runDir "SteveAI-$Client.cmd"
   $body = @(
-    '@echo off', 'chcp 65001 >nul', "title $title", "cd /d `"$($script:Workspace)`"",
-    $cmdLine,
+    '@echo off', 'chcp 65001 >nul', "title $title", "cd /d `"$($script:Workspace)`"") + $run + @(
     'if errorlevel 1 (', '  echo.', "  echo Tro ly AI dung voi loi. Can ho tro: $((ConvertTo-Ascii $script:Contact) -replace '\|', '-')", '  pause', ')'
   ) -join "`r`n"
   [IO.File]::WriteAllText($bat, $body + "`r`n", $script:Utf8)
+  # no Claude account yet: the sign-up page opens in the browser, beside the sign-in screen
+  if ($Client -eq 'claudecode' -and -not $env:STEVECAD_DRYRUN -and -not $env:STEVECAD_SELFTEST) { [void](Open-ClaudeSignup $exe.claudecode) }
   if ($Prepare) { [Console]::Out.Write((@{ bat = $bat; dir = $script:Workspace; client = $Client; label = $script:ClientLabel[$Client] } | ConvertTo-Json -Compress)); exit 0 }
   # the first time an assistant opens in its own window: the Vietnamese steps for its English sign-in screens
   $seen = @(Get-Setting 'GuideShown' @())

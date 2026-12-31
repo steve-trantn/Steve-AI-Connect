@@ -262,10 +262,10 @@ function Show-Terms([switch]$Read) {
 # credit text people paste when they reuse or share the tool (Apache 2.0 asks them to keep the NOTICE)
 function Get-CreditText { "Dựa trên Steve AI Connect $($script:Version) của Steve Tran - $($script:RepoUrl) (giấy phép Apache 2.0)." }
 function Show-About {
-  $d = New-SmallDialog 'Giới thiệu & ghi nguồn' 480 318
-  $logo2 = Put (New-Object Windows.Forms.PictureBox) 20 18 44 44; $logo2.SizeMode = 'Zoom'; try { $logo2.Image = (New-AppIcon).ToBitmap() } catch {}
+  $d = New-SmallDialog 'Giới thiệu & ghi nguồn' 480 424
+  $logo2 = Put (New-Object Windows.Forms.PictureBox) 20 18 44 44; $logo2.SizeMode = 'Zoom'; try { $logo2.Image = [Drawing.Image]::FromStream((New-Object IO.MemoryStream (, [IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'logos\steve.png'))))) } catch {}
   $a1 = Put (New-Label "$($script:AppName) $($script:Version)" $Fnt.h2 $Pal.text) 76 16 380 24
-  $a2 = Put (New-Label "Tác giả: Steve Tran  ·  $($script:Phone)" $Fnt.n $Pal.muted) 76 42 380 20
+  $a2 = Put (New-Label "Tác giả: Trung Nguyên  ·  $($script:Phone)" $Fnt.n $Pal.muted) 76 42 380 20
   $a3 = Put (New-Link $script:RepoUrl $Fnt.n $Pal.accent) 76 64 380 20; $a3.add_LinkClicked({ Start-Process $script:RepoUrl })
   $a4 = Put (New-Label 'Miễn phí, mã nguồn mở theo giấy phép Apache 2.0. Bạn được dùng, sửa và chia sẻ lại, với điều kiện ghi nguồn tác giả. Khi chia sẻ hoặc dùng lại, vui lòng dán dòng sau:' $Fnt.n $Pal.text) 20 98 440 60
   $tb = Put (New-Object Windows.Forms.TextBox) 20 162 440 50; $tb.Multiline = $true; $tb.ReadOnly = $true; $tb.Text = Get-CreditText
@@ -273,8 +273,12 @@ function Show-About {
   $cp = Put (New-Button '⧉  Chép thông tin ghi nguồn' 'primary') 20 226 220 36
   $msg = Put (New-Label '' $Fnt.s $Pal.green) 250 236 210 20
   $cp.add_Click({ [Windows.Forms.Clipboard]::SetText((Get-CreditText)); $msg.Text = '✓ Đã chép, dán (Ctrl+V) vào bài viết.' })
-  $ok = Put (New-Button 'Đóng') 360 272 100 34; $ok.DialogResult = 'OK'
-  $d.Controls.AddRange(@($logo2, $a1, $a2, $a3, $a4, $tb, $cp, $msg, $ok)); $d.AcceptButton = $ok; $d.CancelButton = $ok
+  $b1 = Put (New-Label 'Ứng dụng AI vào công việc của doanh nghiệp' $Fnt.b $Pal.text) 20 278 440 22
+  $b2 = Put (New-Label 'Đào tạo AI  ·  Làm app theo yêu cầu  ·  Triển khai BIM hạ tầng' $Fnt.n $Pal.text) 20 302 440 20
+  $b3 = Put (New-Link 'Nhắn qua Facebook' $Fnt.n $Pal.accent) 20 326 440 20; $b3.add_LinkClicked({ Start-Process $script:FacebookUrl })
+  $b4 = Put (New-Link 'S-Studio: xem và bàn giao mô hình IFC, miễn phí' $Fnt.n $Pal.accent) 20 350 440 20; $b4.add_LinkClicked({ Start-Process $script:SStudioUrl })
+  $ok = Put (New-Button 'Đóng') 360 378 100 34; $ok.DialogResult = 'OK'
+  $d.Controls.AddRange(@($logo2, $a1, $a2, $a3, $a4, $tb, $cp, $msg, $b1, $b2, $b3, $b4, $ok)); $d.AcceptButton = $ok; $d.CancelButton = $ok
   [void]$d.ShowDialog($form)
 }
 

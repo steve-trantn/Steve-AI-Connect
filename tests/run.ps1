@@ -40,6 +40,7 @@ try {
   if (-not $NoWindow) { & powershell -NoProfile -ExecutionPolicy Bypass -File "$copy\tests\orphan.ps1" "$copy\chat\bin\SteveAIChat.exe"; if ($LASTEXITCODE) { $fail++ } }
   & powershell -NoProfile -ExecutionPolicy Bypass -File "$copy\tests\office-gone.ps1" $copy; if ($LASTEXITCODE) { $fail++ }
   & powershell -NoProfile -ExecutionPolicy Bypass -File "$copy\tests\install.ps1" $copy; if ($LASTEXITCODE) { $fail++ }
+  & powershell -NoProfile -ExecutionPolicy Bypass -File "$copy\tests\launcher.ps1" $copy; if ($LASTEXITCODE) { $fail++ }
   & powershell -NoProfile -ExecutionPolicy Bypass -STA -File "$copy\tests\notify.ps1" $copy; if ($LASTEXITCODE) { $fail++ }
   if (-not $srv.WaitForExit(900000)) { $srv.Kill(); Write-Host 'FAIL  server tests did not finish'; $fail++ } else { $fail += $srv.ExitCode }
   foreach ($f in 'server.txt', 'server-err.txt') { [IO.File]::ReadAllLines("$t\$f") | ForEach-Object { Write-Host $_ } }

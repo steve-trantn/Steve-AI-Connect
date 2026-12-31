@@ -192,6 +192,11 @@ const Ui = typeof document === 'undefined' ? null : (() => {
         // without winget: Claude Code and Codex both have their maker's own installer
         b.disabled = !cads.length; acts.push(b);
         parts.push(el('div', { className: 'ubtn' }, el('span', { style: 'min-width:110px;align-self:center', textContent: c.label }), el('span', { className: 'dim', style: 'align-self:center;flex:1', textContent: s }), b));
+        if (c.id === 'claudecode' && !done) {
+          const t = el('button', { className: 'ulink', style: 'margin-top:0', textContent: 'Chưa có tài khoản Claude? Đăng ký tài khoản Claude (cần gói Pro hoặc Max)' });
+          t.onclick = () => { post({ t: 'link', u: CLAUDE_SIGNUP }); say('✓ Đã mở trang đăng ký trong trình duyệt. Đăng ký xong, quay lại đây.', 'ok'); };
+          parts.push(t);
+        }
         if (c.id === 'gemini' && !c.key) parts.push(field('Gemini API key (aistudio.google.com/apikey, dự án đã bật thanh toán)', key));
       }
       const ready = st.clients.some(c => c.installed && c.key && c.connected);
@@ -229,7 +234,20 @@ const Ui = typeof document === 'undefined' ? null : (() => {
     }, 'pri');
     // the way to the trial stays on top while scrolling: on a low screen the end of the page is out of sight
     body.replaceChildren(el('div', { className: 'aask' }, el('p', { textContent: A.ask }), go), ...media(A), el('p', { className: 'alead', textContent: A.lead }),
-      el('ul', { className: 'alist' }, ...A.points.map(([h, t]) => el('li', {}, el('b', { textContent: h }), el('span', { textContent: t })))));
+      el('ul', { className: 'alist' }, ...A.points.map(([h, t]) => el('li', {}, el('b', { textContent: h }), el('span', { textContent: t })))), toAbout());
+    body.scrollTop = 0;
+  }
+  const toAbout = () => { const b = el('button', { className: 'ulink', textContent: ABOUT.name + ': đào tạo AI, làm app theo yêu cầu ›' }); b.onclick = () => open('ui-about'); return b; };
+
+  // ---------------------------------------------------------------- the author (training, custom apps, BIM) and S-Studio
+  function about() {
+    const A = ABOUT, P = A.product, list = L => el('ul', { className: 'alist' }, ...L.map(([h, t]) => el('li', {}, el('b', { textContent: h }), el('span', { textContent: t }))));
+    const web = (label, u, done, cls) => btn(label, () => { post({ t: 'link', u }); say(done, 'ok'); }, cls);
+    body.replaceChildren(
+      el('div', { className: 'aask' }, el('p', { textContent: A.name + ' · ' + A.phone }), web('Nhắn qua Facebook', A.facebook, '✓ Đã mở Facebook trong trình duyệt.', 'pri')),
+      el('h2', { className: 'ahead', textContent: A.headline }), list(A.points), el('p', { className: 'dim', textContent: A.proof }),
+      el('h2', { className: 'ahead', textContent: P.title }), el('p', { textContent: P.lead }),
+      el('div', { className: 'ubtn' }, web('Tải S-Studio', P.url, '✓ Đã mở trang S-Studio trong trình duyệt.', 'pri')), el('img', { src: P.image, alt: 'S-Studio', className: 'aimg' }), list(P.points));
     body.scrollTop = 0;
   }
   // short silent clips, one after the other; the picture alone when there are none, they cannot play, or Windows animations are off
@@ -248,7 +266,7 @@ const Ui = typeof document === 'undefined' ? null : (() => {
     return [box];
   }
 
-  const list = { 'ui-adscivil': [ADSCIVIL.title, adscivil], 'ui-help': ['Hướng dẫn', help], 'ui-diag': ['Báo lỗi cho Steve', report], 'ui-feature': ['Đề xuất tính năng', feature], 'ui-share': ['Chia sẻ skill', share], 'ui-update': ['Cập nhật', update], 'ui-setup': ['Thiết lập Steve AI', setup] };
+  const list = { 'ui-adscivil': [ADSCIVIL.title, adscivil], 'ui-about': [ABOUT.title, about], 'ui-help': ['Hướng dẫn', help], 'ui-diag': ['Báo lỗi cho Steve', report], 'ui-feature': ['Đề xuất tính năng', feature], 'ui-share': ['Chia sẻ skill', share], 'ui-update': ['Cập nhật', update], 'ui-setup': ['Thiết lập Steve AI', setup] };
   function open(name) {
     if (!list[name]) return false;
     pop.hidden = true;

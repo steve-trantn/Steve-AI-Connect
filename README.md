@@ -125,7 +125,7 @@ Chi tiết: [server/README.md](server/README.md).
 | Trợ lý | Cần gì | Ghi chú |
 |---|---|---|
 | **Claude Desktop** | [Claude Desktop](https://claude.ai/download), đăng nhập | Hỗ trợ cả bản Microsoft Store và bản cài thường |
-| **Claude Code** | Claude Code | Nối ở phạm vi user, dùng được ở mọi thư mục |
+| **Claude Code** | Claude Code, tài khoản Claude Pro/Max | Nối ở phạm vi user, dùng được ở mọi thư mục. Lần đầu mở mà chưa đăng nhập, công cụ mở trang đăng ký của Claude trong Chrome (hoặc trình duyệt mặc định), một lần duy nhất. |
 | **ChatGPT (Codex)** | **Codex CLI** (công cụ tự cài bằng bộ cài chính thức của OpenAI, không cần winget hay Node.js: `irm https://chatgpt.com/codex/install.ps1 | iex`; lỗi thì thử npm. App Codex bản Microsoft Store không chạy được từ cửa sổ lệnh), đăng nhập tài khoản ChatGPT trả phí (Plus/Pro; gói Free không dùng được) | Mở thư mục làm việc `Steve-CAD-AI` trong Codex |
 | **Antigravity (Gemini)** | Tài khoản **Google (Gmail)**. Công cụ tự cài bằng bộ cài chính thức của Google (`irm https://antigravity.google/cli/install.ps1 \| iex`), không cần winget hay Node.js | Dùng Gemini của Google (thay cho Gemini CLI, đã bỏ từ v1.13). Nối bằng `agy mcp add`, thư mục `Steve-CAD-AI` được đánh dấu tin cậy sẵn |
 
@@ -155,8 +155,8 @@ ChatGPT bản web không dùng được vì chỉ nhận MCP server từ xa qua 
 ## Dòng lệnh (cho IT, cài hàng loạt)
 
 ```bat
-Steve-AI-Connect-Setup-v1.16.1.exe                                                   :: cai het, khong mo cong cu (bam dup cung vay)
-Steve-AI-Connect-Setup-v1.16.1.exe -Connect                                          :: cai + ket noi, ghi nhat ky ra man hinh
+Steve-AI-Connect-Setup-v1.16.2.exe                                                   :: cai het, khong mo cong cu (bam dup cung vay)
+Steve-AI-Connect-Setup-v1.16.2.exe -Connect                                          :: cai + ket noi, ghi nhat ky ra man hinh
 powershell -ExecutionPolicy Bypass -File app\SteveCADConnect.ps1 -Connect                 :: moi CAD + moi tro ly co tren may
 powershell -ExecutionPolicy Bypass -File app\SteveCADConnect.ps1 -Connect -Cad zwcad -Client codex,claude -Test
 powershell -ExecutionPolicy Bypass -File app\SteveCADConnect.ps1 -Connect -Ads2026
@@ -207,7 +207,11 @@ build/                      build-exe.ps1 + SteveCADSetup.cs: đóng gói thành
 
 ## Liên hệ
 
-**Steve Tran** · 0987 779 228 · [github.com/steve-trantn](https://github.com/steve-trantn)
+**Trung Nguyên** · 0987 779 228 · [Facebook](https://web.facebook.com/s.trantrungnguyen) · [github.com/steve-trantn](https://github.com/steve-trantn)
+
+**Ứng dụng AI vào công việc của doanh nghiệp:** đào tạo AI, làm app theo yêu cầu, triển khai BIM hạ tầng. Steve AI Connect và S-Studio đều được làm theo cách này.
+
+**Cùng tác giả:** [S-Studio](https://github.com/steve-trantn/Sstudio), xem và bàn giao mô hình IFC trên Windows, miễn phí: phủ ảnh bay lên địa hình, mặt cắt, đo đạc, xuất HTML 3D, kiểm IFC.
 
 Báo lỗi hoặc góp ý: gọi trực tiếp, hoặc mở [Issue](https://github.com/steve-trantn/Steve-AI-Connect/issues) trên GitHub.
 

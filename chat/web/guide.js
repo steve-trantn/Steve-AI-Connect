@@ -1,6 +1,8 @@
 'use strict';
 // Nội dung trang "Hướng dẫn" (nút Hướng dẫn trên ribbon, menu ⋯, và tự mở một lần ở lần dùng đầu tiên). Sửa câu mẫu ở đây.
 // Mỗi ví dụ: [việc cần làm, câu lệnh mẫu, ghi chú]. Bấm vào ví dụ thì câu mẫu vào ô nhập để sửa lại rồi mới gửi.
+// Trang đăng ký chính thức của Claude cho người chưa có tài khoản; cùng địa chỉ với ClaudeSignupUrl trong app/core.ps1
+const CLAUDE_SIGNUP = 'https://claude.ai/login';
 const GUIDE = {
   steps: [
     ['Mở bản vẽ trong CAD', 'Lần đầu nên thử trên một bản sao.'],
@@ -43,10 +45,10 @@ const GUIDE = {
   faq: [
     ['AI báo không thấy bản vẽ', 'Mở CAD và một bản vẽ, rồi gửi lại câu hỏi.'],
     ['AI báo CAD đang bận', 'Bấm Esc trong CAD, đóng các hộp thoại đang mở rồi gửi lại.'],
-    ['Màn hình tiếng Anh đòi đăng nhập', 'Làm theo dòng tiếng Việt ở phía dưới khung chat. Trợ lý AI cần tài khoản trả phí của hãng.'],
+    ['Màn hình tiếng Anh đòi đăng nhập', 'Làm theo dòng tiếng Việt ở phía dưới khung chat. Trợ lý AI cần tài khoản trả phí của hãng. Chưa có tài khoản Claude: menu ⋯, Thiết lập, bấm Đăng ký tài khoản Claude.'],
     ['Chữ tiếng Việt trong bản vẽ bị lỗi', 'Bấm nút Sửa font trên ribbon Steve AI (lệnh SUAFONT): chuyển font cũ TCVN3, VNI sang Unicode, không cần AI.'],
     ['Muốn dùng AI trong Word, Excel', 'Dùng add-in chính hãng: trong Office mở Add-ins, tìm Claude hoặc ChatGPT.'],
     ['Chưa có trợ lý AI', 'Mở menu ⋯, chọn Thiết lập, rồi bấm Cài và kết nối.'],
   ],
 };
-if (typeof module !== 'undefined') module.exports = { GUIDE };
+if (typeof module !== 'undefined') module.exports = { GUIDE, CLAUDE_SIGNUP };
